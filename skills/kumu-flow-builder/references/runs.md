@@ -1,34 +1,28 @@
 # Local TypeScript workflows
 
-A run tracks work in one material directory. CLI and local MCP clients sharing KUMU_HOME share the run. Open Workflows in the Live picker or preview to inspect runs under that folder, select a step, review history, approve or reject a gate, or allow a retry.
+Manage runs through the local kumu MCP server. Clients with the same KUMU_HOME share saved runs. The Live picker and previews offer a read-only Workflows page with the dependency graph, step details and history.
 
 ## Start a run
 
-Review the module, its imports, the material directory and the commands first. TypeScript runs with local privileges. Use erasable TypeScript syntax. From a copy installed with `kumu skills` outside node_modules, choose one example.
+A trusted definition is a regular file named `<name>.workflow.ts` in `$KUMU_HOME/workflows` (default `~/.kumu/workflows`). Use letters, numbers, hyphens and underscores for the name. From the installed kumu-flow-builder folder, copy a reviewed [slide example](../examples/slides.workflow.ts) or [deck-flow](../examples/deck-flow.workflow.ts) there. The examples receive their helpers from kumu at runtime.
 
-```sh
-kumu workflow start examples/slides.workflow.ts /work/material
-kumu workflow start examples/deck-flow.workflow.ts /work/material
+Review the module and its imports before installing it. They execute with the shared MCP host's local privileges. Use erasable TypeScript. Check the commands and material directory before starting. Command arguments and output appear in history, so keep secrets out of both.
+
+Call `workflow_start` with the installed name and material directory.
+
+```json
+{ "name": "deck-flow", "directory": "/work/material" }
 ```
 
-The CLI evaluates the default export once and saves the validated graph. Editing the module affects future starts. The graph freezes arguments, not executables, input files or imported scripts invoked by commands. Only trust workspaces and tools you control. Commands and their output are visible in local history. Keep secrets out of arguments and logs.
-
-For repeated starts through MCP, run `kumu workflow trust examples/slides.workflow.ts /work/material` in the CLI. This authorizes reuse of the snapshot and directory by local clients sharing KUMU_HOME. Pass the returned `definitionId` to `workflow_start`. Registration persists across restarts. MCP accepts no module paths or command overrides.
+The directory defaults to the client working directory. The run saves the validated graph. Changes to the entry file affect future starts. Restart the shared host to reload changed imports. Executables, input files and scripts called by commands can still change during a run.
 
 ## Work on ready steps
-
-```sh
-kumu workflow list /work/material
-kumu workflow status <runId>
-kumu workflow claim <runId> outline
-kumu workflow complete <runId> outline <claim> done '{}' 'Outline agreed'
-```
 
 - `workflow_list` accepts an optional `directory`. `workflow_status` takes `runId`. Read `graph.steps`, `states`, `ready` and `history`.
 - `workflow_claim` takes `runId` and `step`. Separate workers can claim different ready steps. For agent work, keep the returned `claim`, follow the prompt using the CLI, then submit `workflow_complete` with `runId`, `step`, `claim`, `result`, optional `output` object and optional `note`. Stale claims cannot submit. Coordinate file edits separately.
 - Claiming a command immediately executes its fixed argument array in the run directory without a shell. The program name `kumu` selects this installation. Exit zero yields `success`. Errors, timeout (30 seconds), output overflow (1 MiB per stream) or failed verification yield `failure`. Inspect history before retrying side effects. No scheduler starts commands automatically.
-- Approval waits for a person. Live and `kumu workflow approve|reject <runId> <step> <revision> [note]` record that decision. MCP cannot submit approvals. This is a workflow convention for local users with CLI access.
-- `kumu workflow retry <runId> <step> <revision>` allows one more attempt on a failed or paused step. For an abandoned claim, first stop the worker and check for partial writes. Then use `kumu workflow release <runId> <step> <revision>`. Release does not terminate processes.
+- `workflow_decide` takes `runId`, `step`, current `revision`, `action` and a nonempty `note`. At an approval step ask the user in conversation and record their explicit decision with `approve` or `reject`. Include their reason in the note. The tool records the decision and cannot independently authenticate the speaker.
+- Use `retry` to allow one more attempt on a failed or paused step. For an abandoned claim, stop the worker and inspect partial writes before using `release`. Release does not terminate processes.
 
 ## Write a graph
 

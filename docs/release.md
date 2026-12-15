@@ -2,7 +2,7 @@
 
 ## Next release notes
 
-- **Breaking (workflow preview).** [Local workflows](../skills/kumu-flow-builder/references/runs.md) use trusted TypeScript DAGs and step claims. Replace prototype JSON flows and start new runs. Previous SQLite data is left untouched. Live shows dependencies and accepts approval and retry decisions.
+- **Breaking (workflow preview).** [Local workflows](../skills/kumu-flow-builder/references/runs.md) use trusted TypeScript DAGs and step claims. Replace prototype JSON flows and start new runs. Previous SQLite data is left untouched. Workflow operations now use MCP exclusively. Install trusted definitions in the workflows folder under KUMU_HOME. Live displays progress and history only.
 
 - **Breaking (Live).** [Shared Live and MCP](../skills/kumu-core/references/live.md) uses one server per KUMU_HOME across CLI and agent connections. A second explicit port must match the running server. Preview paths can include a session ID. Derive API paths from the returned URL. The last client releases its previews and the host exits after a minute of inactivity.
 

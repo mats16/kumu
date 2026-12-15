@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -48,10 +47,7 @@ test("差し戻し先は並行コマンドの終了を待ち、古い結果と�
   expect(run.states.b!.status).toBe("waiting");
 });
 
-test("MCP と CLI が同じ状態を共有し、検証、差し戻し、停止、再開を経て完了する", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "kumu-run-")), home = japaneseHome(cwd);
-  const env = { ...process.env, KUMU_HOME: home };
-  const run = (...args: string[]) => JSON.parse(execFileSync(process.execPath, [cli, "workflow", ...args], { cwd, env, encoding: "utf8" }));
+async function connect(cwd: string, home: string) {
   const client = new Client({ name: "workflow-test", version: "1" });
   const call = async (name: string, args: Record<string, unknown>) => {
     const res = await client.callTool({ name, arguments: args });
@@ -59,72 +55,95 @@ test("MCP と CLI が同じ状態を共有し、検証、差し戻し、停止�
     if (res.isError) throw new Error(text);
     return JSON.parse(text);
   };
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, "mcp"], cwd, env: { KUMU_HOME: home } }));
+  return { client, call };
+}
+
+function install(home: string) {
+  mkdirSync(join(home, "workflows"));
+  const file = join(home, "workflows/review.workflow.ts");
+  writeFileSync(file, "export default " + JSON.stringify(graph));
+  return file;
+}
+
+test("MCP だけで定義を読み込み、検証、差し戻し、停止、再開を経て完了する", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kumu-run-")), home = japaneseHome(cwd);
+  const { client, call } = await connect(cwd, home);
   try {
     mkdirSync(join(cwd, "material"));
-    writeFileSync(join(cwd, "flow.ts"), "export default " + JSON.stringify(graph));
-    const { definitionId } = run("trust", "flow.ts", "material");
-    writeFileSync(join(cwd, "flow.ts"), 'throw Error("changed")');
-    await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, "mcp"], cwd, env: { KUMU_HOME: home } }));
-    const { runId, ready } = await call("workflow_start", { definitionId });
+    const definition = install(home);
+    await expect(call("workflow_start", { name: "../review" })).rejects.toThrow("without a path");
+    const { runId, ready } = await call("workflow_start", { name: "review", directory: "material" });
+    writeFileSync(definition, 'throw Error("changed")');
+    await expect(call("workflow_start", { name: "review" })).rejects.toThrow("changed");
+    const status = () => call("workflow_status", { runId });
+    const decide = (step: string, revision: number, action: string) =>
+      call("workflow_decide", { runId, step, revision, action, note: "User feedback" });
     expect(ready.sort()).toEqual(["draft", "sources"]);
     const claim = (step: string) => call("workflow_claim", { runId, step });
     const done = (step: string, claim: string) => call("workflow_complete", { runId, step, claim, result: "done" });
     expect(await call("workflow_list", {})).toHaveLength(1);
-    expect(run("list", home)).toEqual([]);
+    expect(await call("workflow_list", { directory: home })).toEqual([]);
     const [{ claim: draft }, { claim: sources }] = await Promise.all([claim("draft"), claim("sources")]);
     await expect(claim("draft")).rejects.toThrow("ready");
     await expect(done("draft", draft)).rejects.toThrow("required file");
     expect(JSON.stringify(await call("workflow_status", { runId }))).not.toContain(draft);
     const file = join(cwd, "material/input.json");
     writeFileSync(file, '{"apiVersion":"canvas/v1"}');
-    expect(run("complete", runId, "draft", draft, "done").ready).toEqual(["check"]);
+    expect((await done("draft", draft)).ready).toEqual(["check"]);
     await expect(done("draft", draft)).rejects.toThrow("Stale");
     const attempts = await Promise.allSettled([claim("check"), claim("check")]);
     expect(attempts.filter(r => r.status === "fulfilled")).toHaveLength(1);
-    expect(run("status", runId).ready).toEqual(["draft"]);
+    expect((await status()).ready).toEqual(["draft"]);
     writeFileSync(file, '{"apiVersion":"refs/v1","kind":"refs","sources":{}}');
     await done("draft", (await claim("draft")).claim);
     expect((await claim("check")).ready).toEqual([]);
     const gate = await done("sources", sources);
     expect(gate.ready).toEqual(["review"]);
     await expect(claim("review")).rejects.toThrow("approval");
-    const paused = run("reject", runId, "review", String(gate.revision));
+    await expect(decide("review", gate.revision - 1, "approve")).rejects.toThrow("Stale");
+    const paused = await decide("review", gate.revision, "reject");
     expect(paused.status).toBe("paused");
     expect(paused.states.sources.status).toBe("completed");
-    expect(run("retry", runId, "draft", String(paused.revision)).ready).toEqual(["draft"]);
+    expect((await decide("draft", paused.revision, "retry")).ready).toEqual(["draft"]);
     await done("draft", (await claim("draft")).claim);
     const again = await claim("check");
-    expect(run("approve", runId, "review", String(again.revision)).status).toBe("completed");
-    await client.close();
-    expect(run("status", runId).status).toBe("completed");
+    expect((await decide("review", again.revision, "approve")).status).toBe("completed");
+    const other = await connect(cwd, home);
+    try { expect((await other.call("workflow_status", { runId })).status).toBe("completed"); }
+    finally { await other.client.close(); }
   } finally { await client.close(); rmSync(cwd, { recursive: true, force: true }); }
 }, 30000);
 
-test.skipIf(!existsSync(CHROME))("Live の一覧から実行状況を開き CLI の更新と指摘を自動表示する", async () => {
+test.skipIf(!existsSync(CHROME))("Live は MCP の更新と指摘を自動表示し、操作を受け付けない", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "kumu-workflows-")), home = japaneseHome(cwd);
-  const env = { ...process.env, KUMU_HOME: home };
+  const { client, call } = await connect(cwd, home);
   const start = await startLive(["live", "--no-open"], { cwd, home });
   const chrome = await openChrome(join(cwd, ".profile"));
   try {
-    writeFileSync(join(cwd, "flow.ts"), "export default " + JSON.stringify(graph));
+    install(home);
     writeFileSync(join(cwd, "input.json"), "{}");
-    const { runId } = JSON.parse(execFileSync(process.execPath, [cli, "workflow", "start", "flow.ts"], { cwd, env, encoding: "utf8" }));
+    const { runId } = await call("workflow_start", { name: "review" });
+    const claim = (step: string) => call("workflow_claim", { runId, step });
     await chrome.open(start.url);
     const link = await chrome.evaluate<string>('document.querySelector("a[href$=workflows]").href');
     await chrome.open(link);
     await chrome.until('document.querySelector(".workflows article")?.textContent.includes("Write")', "現在の工程が表示されない");
-    const invoke = (...args: string[]) => JSON.parse(execFileSync(process.execPath, [cli, "workflow", ...args], { cwd, env, encoding: "utf8" }));
-    const { claim } = invoke("claim", runId, "draft");
-    invoke("complete", runId, "draft", claim, "done", "{}", "修正内容");
+    await call("workflow_complete", { runId, step: "draft", claim: (await claim("draft")).claim, note: "修正内容" });
     await chrome.until('document.querySelector(".workflows li")?.textContent.includes("修正内容")', "更新されない");
     expect(await chrome.evaluate("document.querySelectorAll('.workflow-graph g').length")).toBe(4);
     writeFileSync(join(cwd, "input.json"), '{"apiVersion":"refs/v1","kind":"refs","sources":{}}');
-    invoke("complete", runId, "sources", invoke("claim", runId, "sources").claim, "done");
-    invoke("claim", runId, "check");
+    await call("workflow_complete", { runId, step: "sources", claim: (await claim("sources")).claim });
+    const { revision } = await claim("check");
     await chrome.until('document.body.innerText.includes("Validate")', "承認待ちにならない");
     expect(await chrome.evaluate('document.querySelector(".workflow-graph path[stroke-dasharray] title")?.textContent')).toBe("reject → draft");
-    await chrome.evaluate('window.prompt = () => "OK"; document.querySelector(".workflows section button").click()');
-    await chrome.until('document.querySelector(".workflows .pick-badge").classList.contains("completed")', "承認できない");
-    expect(invoke("status", runId).status).toBe("completed");
-  } finally { await chrome.close(); await start.stop(); rmSync(cwd, { recursive: true, force: true }); }
+    expect(await chrome.evaluate('document.querySelector(".workflows section button")')).toBeNull();
+    const decision = { runId, revision, step: "review", action: "approve", note: "OK" };
+    const response = await fetch(new URL("/api" + new URL(link).pathname, link), {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(decision),
+    });
+    expect(response.status).toBe(404);
+    await call("workflow_decide", decision);
+    await chrome.until('document.querySelector(".workflows .pick-badge").classList.contains("completed")', "承認結果が表示されない");
+  } finally { await client.close(); await chrome.close(); await start.stop(); rmSync(cwd, { recursive: true, force: true }); }
 }, 30000);

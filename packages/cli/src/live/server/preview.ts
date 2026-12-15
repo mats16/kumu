@@ -117,7 +117,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
     return c.json({ ok: true });
   });
   o.routes?.(app, ctx);
-  mountWorkflows(app, dirname(file), "/" + o.kind, previewId);
+  mountWorkflows(app, dirname(file), "/" + o.kind);
   app.get(`/api/${o.kind}/events`, (c) => events.stream(c, () => [["session", snapshot()], ...(o.state ? [["state", o.state()] as ["state", unknown]] : [])]));
   if (!o.pickerUrl) app.get("/", (c) => c.redirect(new URL(url).pathname));
   app.get("/" + o.kind, (c) => sendShell(c, session.title || "kumu live", { devRevision: server.web?.revision }));

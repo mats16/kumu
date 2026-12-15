@@ -1,17 +1,27 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { realpathSync, statSync } from "node:fs";
-import { relative, resolve, sep, isAbsolute } from "node:path";
+import { lstatSync, realpathSync, statSync } from "node:fs";
+import { join, relative, resolve, sep, isAbsolute } from "node:path";
 import { promisify } from "node:util";
 import { KumuError } from "@kumu/core/errors";
 import { cliArgs } from "../cli-args.ts";
 import { ENV } from "../config.ts";
+import { importLocalModule } from "../source-file.ts";
+import { kumuHome } from "@kumu/core/home";
+import * as sdk from "../workflow.ts";
 import type { Output } from "../workflow.ts";
-import { current, discardCommand, finish, newRun, record, type Run } from "./graph.ts";
-import { readRun, saveRun, stale, updateRun, type Definition } from "./store.ts";
+import { current, discardCommand, finish, newRun, parseGraph, record, type Run } from "./graph.ts";
+import { readRun, saveRun, stale, updateRun } from "./store.ts";
 
-export function startWorkflow({ graph, root }: Definition) {
-  if (realpathSync.native(root) !== root || !statSync(root).isDirectory()) throw new KumuError("Restore the trusted material directory.");
+export async function startWorkflow(name: string, directory: string) {
+  if (!/^[a-zA-Z0-9_-]+$/.test(name)) throw new KumuError("Use a workflow name without a path or extension.");
+  const root = realpathSync.native(directory);
+  if (!statSync(root).isDirectory()) throw new KumuError("Pass a material directory.");
+  const file = join(kumuHome(), "workflows", name + ".workflow.ts");
+  if (!lstatSync(file, { throwIfNoEntry: false })?.isFile())
+    throw new KumuError(`Install a reviewed workflow as a regular file at ${file}.`);
+  const value = (await importLocalModule(file)).default;
+  const graph = parseGraph(typeof value === "function" ? await value(sdk) : value);
   return saveRun(newRun(graph, root, randomUUID()));
 }
 
@@ -30,8 +40,8 @@ export async function claimWorkflow(id: string, key: string, settings = process.
   const claim = randomUUID();
   const snapshot = updateRun(id, run => {
     const state = run.states[key], step = run.graph.steps[key];
-    if (state?.status !== "ready" || !step) throw new KumuError("Choose a ready step from workflow status.");
-    if (step.kind === "approval") throw new KumuError("Wait for human approval in Live or the CLI.");
+    if (state?.status !== "ready" || !step) throw new KumuError("Choose a ready step from workflow_status.");
+    if (step.kind === "approval") throw new KumuError("Ask the user for approval, then record their decision with workflow_decide.");
     state.status = "running";
     state.visits++;
     state.claim = claim;

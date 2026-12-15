@@ -19,7 +19,6 @@ Author and preview
   pages        List slide numbers, titles and source files.
   lint         Check source and layout. Add Google checks with a remote ID.
   live         Preview a file or browse a folder. Use --feedback for an external agent.
-  workflow     Start, inspect or advance a local workflow.
   mcp          Connect an MCP client to shared Live over stdio.
   live-poll    Receive or acknowledge instructions from live --feedback.
   variants     Compare slide alternatives in HTML or apply one to the source.
@@ -136,17 +135,8 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       in $KUMU_HOME/config.json. The display defaults to the browser language.
       Reply language, highest priority first: Claude Code managed policy, agent.reply_language (en or ja),
       Claude Code local settings, then user settings. If none sets a language, Claude chooses.
-    workflow start <trusted.ts> [directory]
-      Load trusted local TypeScript once. Claims can execute declared commands in the material directory.
-      workflow trust <trusted.ts> [directory] registers a snapshot for repeated MCP starts.
-      workflow list [directory] lists runs in that folder and below.
-      workflow status <runId> shows steps, readiness, revision and history.
-      workflow claim <runId> <step> reserves agent work or runs a command.
-      workflow complete <runId> <step> <claim> <result> [outputJSON] [note] submits agent work.
-      workflow approve|reject|retry <runId> <step> <revision> [note] decides a gate or retries a stopped step.
-      workflow release <runId> <step> <revision> [note] releases abandoned work. Stop its process first.
     mcp          Start or reuse Live under KUMU_HOME and relay MCP over stdio.
-      Open, list and close previews, receive feedback and propose slide variants.
+      Open, list and close previews, receive feedback, propose slide variants and manage local workflows.
     live-poll <URL> (--out <dir> | --ack <instruction-id> [--out <dir>])
       Wait up to 50 seconds for feedback. Save images and JSON (kind slides or canvas). Acknowledge completion
       with --ack. Use --out to receive the next instruction. Follow next in the result.
@@ -204,7 +194,6 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   html: ["--out", ...COMPILE],
   variants: ["--target", "--candidates", "--out", "--apply", "--variant", ...COMPILE],
   live: ["--root-dir", "--port", "--no-open", "--feedback", "--claude", ...COMPILE],
-  workflow: [],
   mcp: [],
   "live-poll": ["--out", "--ack"],
   new: COMPILE,

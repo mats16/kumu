@@ -1,7 +1,7 @@
 ---
 name: kumu-flow-builder
 description: >-
-  Define and track local runs with kumu workflow and MCP. Create, adapt or compare project workflows and audience recipes for kumu slides
+  Define and track local runs through the local kumu MCP server. Create, adapt or compare project workflows and audience recipes for kumu slides
   and documents, or review correction records across materials. Use for requests like
   「資料作成の手順をスキルにしたい」「月報のレシピを作りたい」「制作フローを改善したい」.
   For creating, reviewing or editing a particular deck or document, use the relevant authoring skill.

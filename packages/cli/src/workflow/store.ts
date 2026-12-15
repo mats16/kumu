@@ -17,7 +17,7 @@ function database<T>(readOnly: boolean, fn: (db: DatabaseSync) => T) {
     }
     db = new DatabaseSync(file, { readOnly });
     db.exec("PRAGMA busy_timeout=3000");
-    if (!readOnly) db.exec("CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY, root TEXT, revision INTEGER, data TEXT); CREATE TABLE IF NOT EXISTS definitions(id TEXT PRIMARY KEY, data TEXT)");
+    if (!readOnly) db.exec("CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY, root TEXT, revision INTEGER, data TEXT)");
     return fn(db);
   } catch (e) {
     if (e instanceof KumuError) throw e;
@@ -27,24 +27,13 @@ function database<T>(readOnly: boolean, fn: (db: DatabaseSync) => T) {
 
 function get(db: DatabaseSync, id: string): Run {
   const row = db.prepare("SELECT data FROM runs WHERE id=?").get(id);
-  if (!row) throw new KumuError(`Unknown run ${id}. Use kumu workflow list in the material folder.`);
+  if (!row) throw new KumuError(`Unknown run ${id}. Use workflow_list in the material folder.`);
   return JSON.parse(String(row.data));
 }
 
 export function readRun(id: string) {
   if (!existsSync(storePath())) throw new KumuError("No saved workflows. Start a workflow first.");
   return database(true, db => get(db, id));
-}
-
-export type Definition = Pick<Run, "root" | "graph">;
-export function trust(id: string, definition: Definition) {
-  database(false, db => db.prepare("INSERT OR IGNORE INTO definitions VALUES (?, ?)").run(id, JSON.stringify(definition)));
-}
-
-export function trusted(id: string): Definition {
-  const row = database(false, db => db.prepare("SELECT data FROM definitions WHERE id=?").get(id));
-  if (!row) throw new KumuError("Unknown definition. Register a reviewed workflow with kumu workflow trust first.");
-  return JSON.parse(String(row.data));
 }
 
 export function saveRun(run: Run) {
@@ -64,7 +53,7 @@ export function updateRun(id: string, change: (run: Run) => void) {
   });
 }
 
-export const stale = () => new KumuError("Stale workflow revision or claim. Read workflow status and check the step before retrying.");
+export const stale = () => new KumuError("Stale workflow revision or claim. Read workflow_status and check the step before retrying.");
 
 export function runsUnder(dir: string) {
   const root = realpathSync.native(dir);

@@ -54,4 +54,4 @@ button.live-title:hover, button.kumu-canvas-title:hover { background: #2030400d;
 .workflow-graph .skipped { opacity: .6; }
 .workflow-graph .failed { --c: #bf3927; }
 .workflow-graph g[aria-pressed=true] rect, .workflow-graph g:hover rect { stroke: currentColor; stroke-width: 3; }
-.workflows section button, .workflow-steps button { cursor: pointer; border: 1px solid var(--kumu-line); padding: 7px 12px; margin: 8px 6px 8px 0; background: var(--kumu-panel); color: inherit; border-radius: 8px; }
+.workflow-steps button { cursor: pointer; border: 1px solid var(--kumu-line); padding: 7px 12px; margin: 8px 6px 8px 0; background: var(--kumu-panel); color: inherit; border-radius: 8px; }

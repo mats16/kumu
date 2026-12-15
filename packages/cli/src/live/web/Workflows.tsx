@@ -12,10 +12,8 @@ export function WorkflowButton() {
 export function Workflows() {
   const base = location.pathname.slice(0, -"/workflows".length);
   const api = hc<WorkflowApi>("/api" + base);
-  const [data, setData] = useState<InferResponseType<typeof api.workflows.$get>>();
-  const runs = data?.runs;
+  const [runs, setRuns] = useState<InferResponseType<typeof api.workflows.$get>>();
   const [focus, setFocus] = useState("");
-  const [problem, setProblem] = useState("");
   const [selected, select] = useState("");
   const [error, setError] = useState(false);
   const title = tr("Workflows", "ワークフロー");
@@ -27,8 +25,8 @@ export function Workflows() {
       if (!document.hidden) {
         try {
           const data = await call(api.workflows.$get({}, { init: { signal: controller.signal } }));
-          setData(data);
-          select(previous => previous || data.runs[0]?.runId || "");
+          setRuns(data);
+          select(previous => previous || data[0]?.runId || "");
           setError(false);
         } catch { if (!controller.signal.aborted) setError(true); }
       }
@@ -62,24 +60,12 @@ export function Workflows() {
   }, [active, run?.runId]);
   const returns = Object.entries(step?.on ?? {}).flatMap(([result, action]) =>
     action.type === "revise" ? [{ result, target: action.target }] : []);
-  async function act(action: "approve" | "reject" | "retry") {
-    if (!run || !data) return;
-    const note = window.prompt(tr("Optional note for", "申し送り（任意）") + " " + active, "");
-    if (note === null) return;
-    try {
-      const updated = await call(api.workflows.$post({ json: { action, note, runId: run.runId, step: active, revision: run.revision } },
-        { headers: { "X-Kumu-Preview": data.previewId, "X-Kumu-Language": document.documentElement.lang } }));
-      setData({ ...data, runs: data.runs.map(r => r.runId === updated.runId ? updated : r) });
-      setFocus("");
-      setProblem("");
-    } catch (e) { setProblem((e as Error).message); }
-  }
   const date = (at: string) => new Date(at).toLocaleString(document.documentElement.lang);
   return <main class="kumu-light pick workflows">
     <header><strong>kumu</strong><h1>{title}</h1></header>
     <aside>
       <h2>{tr("Runs", "実行一覧")}</h2>
-      {runs?.map(r => <button class="pick-card" key={r.runId} aria-pressed={run?.runId === r.runId} onClick={() => { select(r.runId); setFocus(""); setProblem(""); }}>
+      {runs?.map(r => <button class="pick-card" key={r.runId} aria-pressed={run?.runId === r.runId} onClick={() => { select(r.runId); setFocus(""); }}>
         <span class="pick-body"><span class="pick-title">{r.name}</span>
           <span class="pick-meta">{labels[r.status]} · {r.ready.join(", ")}</span><span class="pick-meta">{date(r.updatedAt)}</span>
         </span>
@@ -105,12 +91,6 @@ export function Workflows() {
           {state.waitingFor?.length ? <p>{tr("Waiting for writes", "書き込みの終了待ち")} · {state.waitingFor.join(", ")}</p> : null}
           {state.invalidated && <p>{tr("Returned upstream. This result will be discarded.", "差し戻し済みのため、この結果は破棄されます。")}</p>}
           {returns.length > 0 && <p>{tr("Return paths", "差し戻し先")} · {returns.map(r => r.result + " → " + r.target).join(", ")}</p>}
-          {step.kind === "approval" && state.status === "ready" && <>
-            <button onClick={() => act("approve")}>{tr("Approve", "承認")}</button>
-            <button onClick={() => act("reject")}>{tr("Reject", "却下")}</button>
-          </>}
-          {["failed", "paused"].includes(state.status) && <button onClick={() => act("retry")}>{tr("Allow retry", "再試行を許可")}</button>}
-          {problem && <p role="alert">{problem}</p>}
         </section>}
         <h2>{tr("Dependencies", "依存関係")}</h2>
         <div class="workflow-graph" ref={graph}>

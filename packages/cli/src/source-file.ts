@@ -1,3 +1,5 @@
+import { pathToFileURL } from "node:url";
+import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import type { VirtualFS } from "@kumu/core/fs";
@@ -8,6 +10,16 @@ export class ConflictError extends KumuError {}
 export class ForbiddenError extends KumuError {}
 
 export const sha256 = (text: string | Uint8Array): string => `sha256:${createHash("sha256").update(text).digest("hex")}`;
+
+export function importLocalModule(f: string): Promise<Record<string, unknown>> {
+  // 共有ホストではプレビューを開き直しても ESM のキャッシュが残る。
+  const url = pathToFileURL(f);
+  url.searchParams.set("revision", sha256(readFileSync(f)));
+  // Node の CommonJS キャッシュはクエリを含まない実パスがキー。
+  if (!process.versions.bun) delete createRequire(import.meta.url).cache[realpathSync(f)];
+  // Bun は file: URL のクエリをモジュールの識別に使わない。
+  return import(process.versions.bun ? f + url.search : url.href);
+}
 
 // 同じ組版の中で原稿を読み直すときは、保存をまたいでも最初の内容と実体パスでそろえる。
 export function snapshotFs(base = nodeFs()): VirtualFS {

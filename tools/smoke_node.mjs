@@ -1,5 +1,7 @@
 // 公開する tarball（dist/npm を npm pack したもの）を空のフォルダに入れ、Node のライブラリ・npx・bunx の CLI を通す。
 // node tools/smoke_node.mjs [フォルダ]。フォルダを渡すと、tarball をそこに残す（リリースで上げるもの）。SDK を含む tarball だけでレジストリに繋がずに入る。
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -135,20 +137,33 @@ import type { BuiltinElementJson } from "${entry}";
   const skillsRes = JSON.parse(run("npx", ["--no-install", "kumu", "skills", "--out", join(d, "skills-out")]));
   const flow = join(d, "skills-out/kumu-flow-builder/examples/slides.workflow.ts");
   const deskFlow = join(d, "skills-out/kumu-flow-builder/examples/deck-flow.workflow.ts");
-  assert.deepEqual(search("workflow", "start", deskFlow, d).ready, ["request"]);
-  const { runId } = search("workflow", "start", flow, d);
-  const claim = step => search("workflow", "claim", runId, step);
-  const done = step => search("workflow", "complete", runId, step, claim(step).claim, "done");
-  writeFileSync(join(d, "outline.md"), "Outline");
-  assert.deepEqual(done("outline").ready.sort(), ["draft", "sources"]);
-  copyFileSync(cover, join(d, "deck.json"));
-  searchEnv.KUMU_COPYRIGHT = "Node smoke";
-  assert.ok(done("draft").ready.includes("check"));
-  assert.ok(claim("check").ready.includes("render"));
-  writeFileSync(join(d, "flow.ts"), `import { defineWorkflow, agent } from "@mats16/kumu/workflow";
+  const workflows = join(searchEnv.KUMU_HOME, "workflows");
+  mkdirSync(workflows, { recursive: true });
+  copyFileSync(flow, join(workflows, "slides.workflow.ts"));
+  copyFileSync(deskFlow, join(workflows, "deck-flow.workflow.ts"));
+  writeFileSync(join(workflows, "trial.workflow.ts"), `import { defineWorkflow, agent } from "@mats16/kumu/workflow";
 export default defineWorkflow({name: "Trial", steps: {draft: agent({prompt: "Write"})}});`);
-  assert.deepEqual(search("workflow", "start", "flow.ts", d).ready, ["draft"]);
-  run(join(root, "node_modules/.bin/tsc"), ["--noEmit", "--strict", "--module", "nodenext", "--skipLibCheck", "flow.ts", flow, deskFlow]);
+  run(join(root, "node_modules/.bin/tsc"), ["--noEmit", "--strict", "--module", "nodenext", "--skipLibCheck", join(workflows, "trial.workflow.ts"), flow, deskFlow]);
+  const mcp = new Client({ name: "node-smoke", version: "1" });
+  try {
+    await mcp.connect(new StdioClientTransport({ command: process.execPath, args: ["node_modules/@mats16/kumu/cli.js", "mcp"],
+      cwd: d, env: { KUMU_HOME: searchEnv.KUMU_HOME, KUMU_COPYRIGHT: "Node smoke" } }));
+    const call = async (name, args) => {
+      const res = await mcp.callTool({ name, arguments: args });
+      assert.ok(!res.isError, res.content[0].text);
+      return JSON.parse(res.content[0].text);
+    };
+    assert.deepEqual((await call("workflow_start", { name: "trial" })).ready, ["draft"]);
+    assert.deepEqual((await call("workflow_start", { name: "deck-flow" })).ready, ["request"]);
+    const { runId } = await call("workflow_start", { name: "slides" });
+    const claim = step => call("workflow_claim", { runId, step });
+    const done = async step => call("workflow_complete", { runId, step, claim: (await claim(step)).claim });
+    writeFileSync(join(d, "outline.md"), "Outline");
+    assert.deepEqual((await done("outline")).ready.sort(), ["draft", "sources"]);
+    copyFileSync(cover, join(d, "deck.json"));
+    assert.ok((await done("draft")).ready.includes("check"));
+    assert.ok((await claim("check")).ready.includes("render"));
+  } finally { await mcp.close(); }
   assert.deepEqual(skillsRes.skills, ["kumu-canvas", "kumu-core", "kumu-docs", "kumu-flow-builder", "kumu-slides", "kumu-slides-composers"]);
   assert.ok(files.includes("skills/kumu-flow-builder/SKILL.md"));
   assert.ok(files.includes("skills/kumu-flow-builder/examples/deck-workflow.md"));

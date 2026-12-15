@@ -1,8 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { resolve } from "node:path";
-import { claimWorkflow, completeWorkflow, startWorkflow, workflowStatus } from "../workflow/run.ts";
+import { claimWorkflow, completeWorkflow, decide, startWorkflow, workflowStatus } from "../workflow/run.ts";
 import { outputSchema } from "../workflow/graph.ts";
-import { listRuns, trusted } from "../workflow/store.ts";
+import { listRuns } from "../workflow/store.ts";
 import { z } from "zod";
 import { KumuError } from "@kumu/core/errors";
 import { version } from "../../package.json";
@@ -72,9 +72,9 @@ export function liveMcp(live: Sessions, client: LiveClient) {
   });
   const runId = z.string().uuid(), directory = z.string().min(1).optional();
   server.registerTool("workflow_start", {
-    description: "Start a snapshot registered by kumu workflow trust. The definition fixes the material directory and commands.",
-    inputSchema: z.strictObject({ definitionId: z.string().regex(/^[a-f0-9]{64}$/) }),
-  }, async ({ definitionId }) => result(startWorkflow(trusted(definitionId))));
+    description: "Load a trusted TypeScript workflow by name from $KUMU_HOME/workflows/<name>.workflow.ts. Use a trusted material directory (default: client working directory).",
+    inputSchema: z.strictObject({ name: z.string().min(1), directory }),
+  }, async args => result(await startWorkflow(args.name, resolve(client.cwd, args.directory ?? "."))));
   server.registerTool("workflow_list", {
     description: "Find saved workflow runs in a directory and its subfolders. Defaults to the client working directory.",
     inputSchema: z.strictObject({ directory }),
@@ -93,5 +93,10 @@ export function liveMcp(live: Sessions, client: LiveClient) {
     inputSchema: z.strictObject({ runId, step, claim: z.string().uuid(), result: z.string().min(1).default("done"),
       output: outputSchema.optional(), note: z.string().optional() }),
   }, async args => result(completeWorkflow(args.runId, args.step, args.claim, args.result, args.output, args.note)));
+  server.registerTool("workflow_decide", {
+    description: "Record the user's explicit approval or rejection of a gate, allow a retry on a stopped step, or release abandoned work after its worker stops. Use the current revision and include the reason.",
+    inputSchema: z.strictObject({ runId, step, revision: z.int().nonnegative(),
+      action: z.enum(["approve", "reject", "retry", "release"]), note: z.string().trim().min(1) }),
+  }, async args => result(decide(args.runId, args.step, args.revision, args.action, args.note)));
   return server;
 }

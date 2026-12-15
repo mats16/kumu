@@ -19,7 +19,7 @@ The first `kumu mcp` or `kumu live` starts a loopback server. Other connections 
 - `live_wait` takes `{sessionId}` and waits up to 50 seconds for a Slides or Canvas instruction. A timeout permits another wait. The feedback includes the user's prompt, imagePath, feedbackPath and baseHash. Check the source against baseHash before editing. `live_ack` takes `{sessionId,id}` after handling an instruction. Until acknowledged, the instruction can be delivered again. Use one receiver per shared preview.
 - `live_propose` takes `{sessionId,target,variants?}` for Slides. A target such as `p01.json#/body/0` identifies the element. Omitting variants generates alternatives. See [slide feedback](../../kumu-slides/references/live.md) for the variant format.
 
-The `workflow_start`, `workflow_list`, `workflow_status`, `workflow_claim` and `workflow_complete` tools share [saved workflows](../../kumu-flow-builder/references/runs.md) with the CLI. Open Workflows from the picker or a preview to see progress.
+The `workflow_start`, `workflow_list`, `workflow_status`, `workflow_claim`, `workflow_complete` and `workflow_decide` MCP tools manage [saved workflows](../../kumu-flow-builder/references/runs.md). Open Workflows from the picker or a preview to see progress and history. This view is read-only.
 
 ## Direct connections
 

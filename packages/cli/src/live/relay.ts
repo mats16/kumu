@@ -1,14 +1,16 @@
 import { spawn } from "node:child_process";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { connect, type Socket } from "node:net";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { kumuHome } from "@kumu/core/home";
 import { KumuError } from "@kumu/core/errors";
 import { version } from "../../package.json";
 import { one, type Args } from "../args.ts";
 
+export const claudeConfigDir = () => resolve(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"));
 const statePath = () => join(kumuHome(), "state", "live.json");
 type State = { port: number; token: string; url: string; version: string; pid: number };
 export type Hello = { docs: boolean; argv: string[]; cwd: string; env: NodeJS.ProcessEnv; proof: string };
@@ -75,6 +77,10 @@ async function attach(argv: string[], docs: boolean) {
     throw new KumuError(`Live is running kumu ${state.version}. Close its clients before starting kumu ${version}.`);
   }
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith("KUMU_")));
+  if (argv[0] === "mcp" && argv[1] === "--claude-channel") {
+    env.CLAUDE_CODE_SESSION_ID = process.env.CLAUDE_CODE_SESSION_ID;
+    env.CLAUDE_CONFIG_DIR = claudeConfigDir();
+  }
   socket.write(JSON.stringify({ docs, argv, cwd: process.cwd(), env, proof: proof(state.token, challenge) }) + "\n");
   if (argv[0] === "mcp" && await readLine(socket) !== "ok") throw new KumuError("Live authentication failed.");
   socket.setTimeout(0);

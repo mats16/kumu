@@ -9,6 +9,7 @@ import { repairLabel } from "./chat/Chat.tsx";
 import { Metadata } from "./Metadata.tsx";
 import { DocsApp } from "./docs/App.tsx";
 import { useLive } from "./events.ts";
+import { WorkflowButton, Workflows } from "./Workflows.tsx";
 import { PickApp } from "./pick/App.tsx";
 import { SlidesApp } from "./slides/App.tsx";
 import { Settings, SettingsButton, SettingsDialog } from "./settings.tsx";
@@ -17,11 +18,11 @@ import type { UiSettings } from "../../config.ts";
 function Live({ onHome }: { onHome(e: MouseEvent): void }) {
   const session = useLive();
   const [editing, setEditing] = useState("");
-  const api = useMemo(() => clients(session?.previewId ?? ""), [session?.previewId]);
+  const api = useMemo(() => clients(session?.previewId ?? "", session?.mode === "channel"), [session?.previewId, session?.mode]);
   if (!session) return <div class="live-wait"><Spinner>{tr("Loading…", "読み込み中…")}</Spinner></div>;
   document.title = session.title || "kumu live";
   // 最初の組み立てに失敗したときは、直して保存するまで理由だけを見せる（組めたら同じタブで描く）
-  if (!session.input) return <><SettingsButton /><pre class="live-failed" role="alert">{session.error}</pre></>;
+  if (!session.input) return <><SettingsButton /><WorkflowButton /><pre class="live-failed" role="alert">{session.error}</pre></>;
   const edit = () => setEditing(session.previewId);
   const title = session.metadata ? <button type="button" class="live-title" aria-haspopup="dialog" title={tr("Edit file details", "ファイル情報を編集")} onClick={edit}>{session.title || tr("Untitled", "無題")}</button>
     : <strong class="live-title">{session.title}</strong>;
@@ -33,16 +34,16 @@ function Live({ onHome }: { onHome(e: MouseEvent): void }) {
           : <DocsApp home={home} input={session.input} title={title} revision={session.revision} error={session.error} />}
       {editing === session.previewId && session.metadata && <Metadata session={session} close={() => setEditing("")} />}
       {/* チャットを開くと詳細の表示先が変わるので、読み上げ先は固定する。 */}
-      {session.mode === "claude" && <div class="live-preview-alert" role="alert">
+      {(session.mode === "claude" || session.mode === "channel") && <div class="live-preview-alert" role="alert">
         {session.error && <span key={session.error}>{repairLabel()}</span>}
       </div>}
       {session.error && <pre class={session.kind === "canvas" ? "live-canvas-error" : "live-build-error"}
-        role={session.mode === "claude" ? undefined : "alert"}>{session.error}</pre>}
+        role={(session.mode === "claude" || session.mode === "channel") ? undefined : "alert"}>{session.error}</pre>}
     </LiveApi.Provider>
   );
 }
 
-const boot: { ui: UiSettings } & Partial<PickData> = JSON.parse(document.getElementById("kumu-boot")!.textContent!);
+const boot: { ui: UiSettings; workflows?: boolean } & Partial<PickData> = JSON.parse(document.getElementById("kumu-boot")!.textContent!);
 
 function App() {
   const [ui, setUi] = useState(boot.ui);
@@ -80,6 +81,7 @@ function App() {
       if (!pending.current && ok) location.assign(href);
     }
   }
+  if (boot.workflows) return <Workflows />;
   return <Settings.Provider value={{ ui, save, saving, open: () => { setError(""); setOpened(true); } }}>
     {boot.pick ? <PickApp pick={boot.pick} /> : <Live onHome={onHome} />}
     {opened ? <SettingsDialog error={error} close={() => { setOpened(false); setError(""); }} /> : error && <div class="live-build-error" role="alert">{tr("Could not save preferences", "設定を保存できません")} · {error}</div>}

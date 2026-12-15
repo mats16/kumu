@@ -2,13 +2,19 @@
 import { hc } from "hono/client";
 import { createContext } from "preact";
 import { useContext } from "preact/hooks";
+import type { Conversation } from "../claude-history.ts";
 import type { ChatApi } from "../server/chat.ts";
 import type { CanvasApi } from "../server/canvas.ts";
 import type { SlidesApi } from "../server/slides.ts";
 
-export function clients(previewId: string) {
+export function clients(previewId: string, channel = false) {
   const options = { headers: () => ({ "X-Kumu-Preview": previewId, "X-Kumu-Language": document.documentElement.lang }) };
   return {
+    channel,
+    async history(signal: AbortSignal): Promise<Conversation | null> {
+      const response = await fetch("/api" + location.pathname + "/history", { headers: options.headers(), signal });
+      return response.ok ? (await response.json()).conversation : null;
+    },
     chatApi: hc<ChatApi>("/api" + location.pathname, options),
     slidesApi: hc<SlidesApi>("/api" + location.pathname, options),
     canvasApi: hc<CanvasApi>("/api" + location.pathname, options),

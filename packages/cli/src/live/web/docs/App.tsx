@@ -4,6 +4,7 @@ import type { ViewerInput } from "@kumu/render/viewer-input";
 import { IconButton, tr } from "@kumu/ui";
 import { DocumentView } from "@kumu/viewer/document";
 import { Chat, CHAT_ICON } from "../chat/Chat.tsx";
+import { WorkflowButton } from "../Workflows.tsx";
 import { SettingsButton } from "../settings.tsx";
 
 export function DocsApp({ input, revision, title, home, error }: {
@@ -21,7 +22,7 @@ export function DocsApp({ input, revision, title, home, error }: {
     toggle.current?.focus({ preventScroll: true });
   }
   return <DocumentView syncHash input={source} title={title} home={home} closeSidebar={open ? () => setOpen(false) : undefined}
-    actions={<><SettingsButton />{revision && <IconButton ref={toggle} class="live-chat-toggle" d={CHAT_ICON}
+    actions={<><SettingsButton /><WorkflowButton />{revision && <IconButton ref={toggle} class="live-chat-toggle" d={CHAT_ICON}
       label={tr("Chat", "チャット")} aria-pressed={open} onClick={() => setOpen(!open)} />}</>}
     sidebar={revision ? (shown, index) => {
       const page = index + 1, context = tr(`Page ${page}`, `ページ ${page}`);

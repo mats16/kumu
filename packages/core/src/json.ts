@@ -14,7 +14,7 @@ class Stop {
 }
 
 /** JSON の値を読む。読めなければ、何がどこで違うかを書いた JsonError で止める。 */
-export function parseJson(text: string): unknown {
+export function parseJson(text: string, options?: { rejectDuplicateKeys?: boolean }): unknown {
   const s = codePoints(text), n = s.length;
   const fail = (msg: string, pos: number): never => {
     let line = 1, last = -1;
@@ -78,6 +78,7 @@ export function parseJson(text: string): unknown {
       for (;;) {
         if (s[i] !== '"') fail(s[i] === "}" ? "Trailing comma after the last item" : "Enclose the key in double quotes", i);
         const [k, j] = str(i + 1);
+        if (options?.rejectDuplicateKeys && Object.hasOwn(o, k)) fail(`Duplicate key "${k}". Use a unique key.`, i);
         i = ws(j);
         if (s[i] !== ":") fail("Missing colon after key", i);
         const [v, j2] = value(ws(i + 1));

@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
@@ -11,6 +10,7 @@ import type { CanUseTool, EffortLevel, HookCallback, Options, SDKUserMessage } f
 import { KumuError } from "@kumu/core/errors";
 import { imageSize } from "@kumu/core/image";
 import { isDict } from "@kumu/elements/spec/schema";
+import { cliArgs } from "../../cli-args.ts";
 import { ENV, saveSettings, uiSettings } from "../../config.ts";
 import { ConflictError } from "../../source-file.ts";
 import { installSkills, whichInPath } from "../../skills.ts";
@@ -72,12 +72,6 @@ function chatImages(input: unknown) {
       throw liveError("Invalid attachment. Paste the image again.", "添付画像の形式が正しくありません。貼り付け直してください");
     return { type: "image", source: { type: "base64", media_type, data } } as const;
   });
-}
-
-// dev の argv[1] は tools/dev.ts なので、lint とシェルの両方でこのモジュールから CLI を引く。
-function cliArgs() {
-  return import.meta.url.includes("/$bunfs/") ? [] :
-    [fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "../../cli.ts" : "./cli.js", import.meta.url))];
 }
 
 function chatEnv(dir: string, settings?: NodeJS.ProcessEnv) {
@@ -167,8 +161,37 @@ Preserve the language of the source unless the user requests a change. Reply con
 type ToolRequest = { id: string; tool: string; input: Record<string, unknown> };
 export type ChatStatus = { steps: ChatStep[]; permission?: ToolRequest };
 
+// 通知の送信後に接続が切れても、同じ指示を別の接続へ再送しない。
+function instructionSender(send: NonNullable<PreviewContext["sendInstruction"]>, file: string, lifetime: AbortSignal) {
+  const sent = new Set<string>();
+  let attachments: string | undefined;
+  return async (requestId: unknown, prompt: string, context: { selection?: unknown; buildError?: string }, images: ReturnType<typeof chatImages>) => {
+    if (typeof requestId !== "string" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(requestId))
+      throw liveError("Provide a request UUID.", "指示の ID が必要です");
+    if (sent.has(requestId)) throw liveError("Already submitted. Check Claude Code.", "送信済みです。Claude Code を確認してください", ConflictError);
+    lifetime.throwIfAborted();
+    sent.add(requestId);
+    try {
+      if (images.length && !attachments) {
+        const dir = mkdtempSync(join(tmpdir(), "kumu-live-images-"));
+        attachments = dir;
+        lifetime.addEventListener("abort", () => rmSync(dir, { recursive: true, force: true }), { once: true });
+      }
+      const paths = images.map(({ source }, i) => {
+        const path = join(attachments!, `${requestId}-${i}.${IMAGE_FORMATS[source.media_type]}`);
+        writeFileSync(path, source.data, { encoding: "base64", mode: 0o600, flag: "wx" });
+        return path;
+      });
+      await send({ requestId, file, prompt, ...context, images: paths });
+    } catch {
+      throw liveError("Could not confirm sending. Check Claude Code before retrying.", "送信を確認できません。再送前に Claude Code を確認してください", ConflictError);
+    }
+  };
+}
+
 export function chatApi(skill: Skill, ctx: PreviewContext, file: string, selection: (body: Record<string, unknown>) => unknown, lintArgs: LintArgs = path => [path]) {
   const lifetime = ctx.signal;
+  const forward = ctx.sendInstruction && instructionSender(ctx.sendInstruction, file, lifetime);
   let active: { requestId?: string; steps(): ChatStep[] } | undefined;
   const sessions = new Set<string>();
   const waiting = new Map<string, { ask: ToolRequest; decide(allow: boolean): void }>();
@@ -188,7 +211,12 @@ export function chatApi(skill: Skill, ctx: PreviewContext, file: string, selecti
     if (body.effort !== undefined && !effort) throw liveError("Choose a reasoning effort supported by this model.", "このモデルで指定できる思考量を選んでください");
     return { model: chosen.value === "default" ? undefined : chosen.value, effort };
   }
-  const api = new Hono().post("/models", jsonBody, async (c) => c.json({ models: await models() }))
+  const api = new Hono();
+  if (forward) {
+    for (const path of ["/models", "/preferences", "/permission", "/chat/:requestId/events"])
+      api.all(path, c => c.notFound());
+  }
+  const routes = api.post("/models", jsonBody, async (c) => c.json({ models: await models() }))
     .post("/preferences", jsonBody, async (c) => {
       const body = c.req.valid("json");
       if (typeof body.model !== "string" || Object.keys(body).some((key) => key !== "model" && key !== "effort"))
@@ -215,7 +243,7 @@ export function chatApi(skill: Skill, ctx: PreviewContext, file: string, selecti
     lifetime.removeEventListener("abort", close);
     changes.removeEventListener(key, send);
   }));
-  return api.post("/permission", jsonBody, (c) => {
+  return routes.post("/permission", jsonBody, (c) => {
     const { id, allow } = c.req.valid("json");
     const item = typeof id === "string" && waiting.get(id);
     if (!item || typeof allow !== "boolean") throw liveError("Choose a pending action.", "確認中の操作を選んでください");
@@ -228,12 +256,16 @@ export function chatApi(skill: Skill, ctx: PreviewContext, file: string, selecti
     const resume = body.sessionId;
     if (resume !== undefined && (typeof resume !== "string" || !sessions.has(resume)))
       throw liveError("This conversation has ended. Reload the preview.", "会話が終了しました。画面を再読み込みしてください");
-    const { model, effort } = await choice(body);
+    const { model, effort } = forward ? {} : await choice(body);
     if (active) throw liveError("Claude is editing. Try again when the edit is complete.", "Claude が編集中です。完了後にもう一度送ってください", ConflictError);
     // 保存途中の原稿を修復できるよう、組めない間は古い画面の選択を渡さない。
     if (!!ctx.buildError !== (body.repair === true))
       throw liveError("The preview changed. Check the selection and try again.", "プレビューが変わりました。選択を確認して送り直してください", ConflictError);
     const context = ctx.buildError ? { buildError: ctx.buildError } : { selection: selection(body) };
+    if (forward) {
+      await forward(body.requestId, prompt, context, images);
+      return c.json({ sent: true as const });
+    }
     const controller = new AbortController(), signal = AbortSignal.any([lifetime, c.req.raw.signal]);
     const cancel = () => controller.abort();
     signal.throwIfAborted();

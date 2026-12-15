@@ -1,0 +1,44 @@
+{
+  "name": "Slide review",
+  "steps": [
+    {
+      "group": "Planning",
+      "steps": [{"id": "outline", "agent": "Record the audience, question and sequence.", "files": ["outline.md"]}]
+    },
+    {
+      "group": "Production",
+      "steps": [
+        {
+          "parallel": [
+            {"id": "sources", "agent": "Check the planned claims against original sources."},
+            [
+              {"id": "draft", "agent": "Write or correct the deck from outline.md.", "files": ["deck.json"]},
+              {
+                "id": "check",
+                "command": ["kumu", "lint", "deck.json", "--brief"],
+                "on": {"failure": {"revise": "draft"}}
+              },
+              {
+                "id": "render",
+                "command": ["kumu", "render", "deck.json", "--out", "render"],
+                "on": {"failure": "retry"}
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "group": "Review",
+      "steps": [
+        {
+          "id": "review",
+          "agent": {"instruction": "instructions/review-slides.md"},
+          "results": ["approved"],
+          "on": {"layout": {"revise": "draft"}, "storyline": {"revise": "outline"}}
+        },
+        {"id": "signoff", "approval": "Accept the reviewed deck?", "on": {"reject": {"revise": "draft"}}}
+      ]
+    }
+  ]
+}

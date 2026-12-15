@@ -1,5 +1,7 @@
 // 公開する tarball（dist/npm を npm pack したもの）を空のフォルダに入れ、Node のライブラリ・npx・bunx の CLI を通す。
 // node tools/smoke_node.mjs [フォルダ]。フォルダを渡すと、tarball をそこに残す（リリースで上げるもの）。SDK を含む tarball だけでレジストリに繋がずに入る。
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -133,6 +135,58 @@ import type { BuiltinElementJson } from "${entry}";
   assert.equal(search("search", "原稿検").matches[0].snippet, "原稿検索");
   assert.equal(search("index", "--status").files, 1);
   const skillsRes = JSON.parse(run("npx", ["--no-install", "kumu", "skills", "--out", join(d, "skills-out")]));
+  const examples = join(d, "skills-out/kumu-flow-builder/examples");
+  const workflows = join(searchEnv.KUMU_HOME, "workflows");
+  mkdirSync(workflows, { recursive: true });
+  for (const name of ["slides", "deck-flow", "release-notes"]) {
+    const file = name + ".workflow.json";
+    copyFileSync(join(examples, file), join(workflows, file));
+  }
+  cpSync(join(examples, "instructions"), join(workflows, "instructions"), { recursive: true });
+  const mcp = new Client({ name: "node-smoke", version: "1" });
+  try {
+    await mcp.connect(new StdioClientTransport({ command: process.execPath, args: ["node_modules/@mats16/kumu/cli.js", "mcp"],
+      cwd: d, env: { KUMU_HOME: searchEnv.KUMU_HOME, KUMU_COPYRIGHT: "Node smoke" } }));
+    const call = async (name, args) => {
+      const res = await mcp.callTool({ name, arguments: args });
+      assert.ok(!res.isError, res.content[0].text);
+      return JSON.parse(res.content[0].text);
+    };
+    assert.equal((await call("workflow_schema", {})).type, "object");
+    assert.match((await call("workflow_validate", { name: "slides" })).steps.review.prompt, /Review the slides/);
+    // スライドのない作業フォルダーで、コマンド失敗と承認却下の両方から復帰する。
+    {
+      const directory = join(d, "notes");
+      mkdirSync(directory);
+      const { runId, ready } = await call("workflow_start", { name: "release-notes", directory });
+      assert.deepEqual(ready.sort(), ["Draft notes", "Verify issues"]);
+      const claim = step => call("workflow_claim", { runId, step });
+      const done = async step => call("workflow_complete", { runId, step, claim: (await claim(step)).claim });
+      const decide = (revision, action) => call("workflow_decide", { runId, step: "Approve notes", revision, action, note: "Test" });
+      await done("Verify issues");
+      const check = async text => {
+        writeFileSync(join(directory, "changes.md"), text);
+        assert.deepEqual((await done("Draft notes")).ready, ["Check notes"]);
+        return claim("Check notes");
+      };
+      assert.deepEqual((await check("")).ready, ["Draft notes"]);
+      const gate = await check("First draft");
+      assert.deepEqual(gate.ready, ["Approve notes"]);
+      assert.deepEqual((await decide(gate.revision, "reject")).ready, ["Draft notes"]);
+      const final = await decide((await check("Edited draft")).revision, "approve");
+      assert.equal(final.status, "completed");
+      assert.equal(final.states["Verify issues"].visits, 1);
+    }
+    assert.deepEqual((await call("workflow_start", { name: "deck-flow" })).ready, ["Classify request"]);
+    const { runId } = await call("workflow_start", { name: "slides" });
+    const claim = step => call("workflow_claim", { runId, step });
+    const done = async step => call("workflow_complete", { runId, step, claim: (await claim(step)).claim });
+    writeFileSync(join(d, "outline.md"), "Outline");
+    assert.deepEqual((await done("outline")).ready.sort(), ["draft", "sources"]);
+    copyFileSync(cover, join(d, "deck.json"));
+    assert.ok((await done("draft")).ready.includes("check"));
+    assert.ok((await claim("check")).ready.includes("render"));
+  } finally { await mcp.close(); }
   assert.deepEqual(skillsRes.skills, ["kumu-canvas", "kumu-core", "kumu-docs", "kumu-flow-builder", "kumu-slides", "kumu-slides-composers"]);
   assert.ok(files.includes("skills/kumu-flow-builder/SKILL.md"));
   assert.ok(files.includes("skills/kumu-flow-builder/examples/deck-workflow.md"));

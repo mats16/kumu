@@ -7,13 +7,16 @@ import { one, parseArgs } from "../args.ts";
 import { ENV, uiSettings } from "../config.ts";
 import { main } from "../dispatch.ts";
 import { isDoc, main as docsMain } from "../docs.ts";
+import type { Conversation } from "./claude-history.ts";
+import type { LiveInstruction } from "./server/preview.ts";
 import { liveRouter } from "./server/listen.ts";
 import type { Hello } from "./relay.ts";
 
 type Notice = { url: string; file?: string; next?: string };
-type Client = { cwd: string; env: NodeJS.ProcessEnv; announce?: (notice: Notice | { warnings: string[] }) => void };
+type Client = { claudeSessionId?: string; claudeConfigDir?: string; cwd: string; env: NodeJS.ProcessEnv; announce?: (notice: Notice | { warnings: string[] }) => void };
 type Session = {
   id: string; refreshLocal(): void; key: string; file?: string; router: ReturnType<typeof liveRouter>;
+  history?: () => Promise<Conversation | null>;
   clients: Map<Client, AbortController>; ready: Promise<void | number>; notice: Notice; warnings?: string[];
 };
 
@@ -30,7 +33,7 @@ export function liveClient({ cwd, env }: Pick<Hello, "cwd" | "env">, announce?: 
     if (value) settings[name] = ["--theme-file", "--theme-dir"].includes(flag)
       ? value.split(delimiter).filter(Boolean).map(v => absolute(flag, v, cwd)).join(delimiter) : absolute(flag, value, cwd);
   }
-  return { cwd, env: settings, announce };
+  return { cwd, env: settings, announce, claudeSessionId: env.CLAUDE_CODE_SESSION_ID, claudeConfigDir: env.CLAUDE_CONFIG_DIR };
 }
 
 export function sessions(port: number) {
@@ -48,7 +51,10 @@ export function sessions(port: number) {
     void session.ready.catch(() => {}).then(() => session.router.close());
   }
 
-  async function open(client: Client, argv: string[], docsOnly = false) {
+  async function open(client: Client, argv: string[], docsOnly = false, channel?: {
+    send(sessionId: string, message: LiveInstruction): Promise<void>;
+    history(sessionId: string): (() => Promise<Conversation | null>) | undefined;
+  }) {
     const args = parseArgs(argv);
     if (args.pos[0] !== "live" || args.pos.length > 2) throw new KumuError("Pass at most one file to kumu live.");
     uiSettings();
@@ -60,15 +66,16 @@ export function sessions(port: number) {
     if (docsOnly && !file) throw new KumuError("Pass a docs/v1 document to kumu-docs live.");
     // kumu-docs は壊れた原稿も監視し、保存後の再ビルドで復帰する。
     const document = docsOnly || !!file && existsSync(file) && isDoc(file);
-    const previewOnly = document && !client.announce;
+    const previewOnly = document && !client.announce && !channel;
     if (previewOnly) args.bools.delete("--feedback");
     if (!args.bools.has("--feedback")) args.bools.delete("--claude");
     const flags = [...args.flags].sort().flatMap(([k, values]) => values.flatMap(v => [k, absolute(k, v, client.cwd)]));
     const command = ["live", ...(file ? [file] : []), ...flags, ...args.bools, "--no-open"];
     const { KUMU_ROOT_DIR, ...settings } = client.env;
     const shared = previewOnly ? !settings.KUMU_ASSETS : args.bools.has("--feedback") && !!file;
-    const key = JSON.stringify([command, document, previewOnly, file ? settings : client.env, shared ? "" : client.cwd]);
-    let session = list().find(s => s.key === key);
+    const key = JSON.stringify([command, document, previewOnly, !!channel, file ? settings : client.env, shared ? "" : client.cwd]);
+    // 通知先は原稿を開いた接続だけ。同じファイルを別の接続で開いても URL を共有しない。
+    let session = list().find(s => s.key === key && (!channel || s.clients.has(client)));
     const reused = !!session;
     if (!session) {
       const id = randomUUID();
@@ -78,6 +85,11 @@ export function sessions(port: number) {
       all.set(record.id, record);
       router.refreshBrand = () => { for (const s of all.values()) s.refreshLocal(); };
       record.ready = (document ? docsMain : main)(command, undefined, { server: router, cwd: client.cwd, env: client.env, previewOnly,
+        history: () => record.history?.() ?? Promise.resolve(null),
+        sendInstruction: channel && (message => {
+          if (!record.clients.has(client)) throw new KumuError("Preview detached. Open it again with live_open.");
+          return channel.send(id, message);
+        }),
         warnings(warnings) {
           if (file) record.warnings = warnings;
           if (warnings.length && (!file || record.notice.file))
@@ -90,6 +102,8 @@ export function sessions(port: number) {
       });
       session = record;
     }
+    // 同じ接続で再度開いたときも、直前の会話を新しいツール呼び出しの履歴として表示しない。
+    if (channel) session.history = channel.history(session.id);
     if (!session.clients.has(client)) session.clients.set(client, new AbortController());
     try { await session.ready; }
     catch (e) { release(client, session); throw e; }

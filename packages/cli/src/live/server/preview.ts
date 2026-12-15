@@ -1,13 +1,15 @@
 // 原稿を見張って組み直し、画面へ session（今の表示のデータ）を送る。
 import { randomUUID } from "node:crypto";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import type { Hono } from "hono";
 import type { VirtualFS } from "@kumu/core/fs";
 import type { CanvasInput, ViewerInput } from "@kumu/render/viewer-input";
 import { ConflictError, snapshotFs } from "../../source-file.ts";
 import { liveInbox, liveNext } from "../../live-feedback.ts";
 import { metadata, saveMetadata } from "./metadata.ts";
+import { mountWorkflows } from "./workflows.ts";
 import { createLocalApp, jsonBody, liveError, sendShell } from "./app.ts";
+import type { Conversation } from "../claude-history.ts";
 import { createEvents } from "./events.ts";
 import { listen, openInOs, type LocalServer } from "./listen.ts";
 import type { CanvasLayout } from "./canvas.ts";
@@ -17,24 +19,32 @@ export type LiveSlidesInput = ViewerInput & { pageSources?: Record<string, strin
 export type LiveCanvasInput = CanvasInput & CanvasLayout & { buildId: number; revision: string; viewRevisions: Record<string, string> };
 
 /** 画面が受け取る今の表示。組めなかったときも、最後に組めた input を残して error を出す。 */
-export type Session = { previewId: string; metadata?: ReturnType<typeof metadata>; file: string; title: string; error: string; pickerUrl?: string; mode?: "claude" | "feedback"; revision?: string } & (
+export type Session = { previewId: string; metadata?: ReturnType<typeof metadata>; file: string; title: string; error: string; pickerUrl?: string; mode?: "claude" | "feedback" | "channel"; revision?: string } & (
   | { kind: "slides"; input: LiveSlidesInput | null }
   | { kind: "docs"; input: ViewerInput | null }
   | { kind: "canvas"; input: LiveCanvasInput | null }
 );
 
+export type LiveInstruction = {
+  requestId: string; file: string; prompt: string; selection?: unknown; buildError?: string; images: string[];
+};
+
 export type PreviewStartOptions = {
+  history?: () => Promise<Conversation | null>;
+  sendInstruction?: (message: LiveInstruction) => Promise<void>;
   cwd?: string;
   env?: NodeJS.ProcessEnv;
   warnings?: (messages: string[]) => void;
   announce?: (message: { url: string; file: string; next?: string }) => void;
   rejectInitialBuildError?: boolean;
-  /** 選択画面が開いているサーバー。形式ごとの URL にアプリを載せる */
+  /** 選択画面が開いているサーバー。原稿ごとの URL にアプリを載せる */
   server?: LocalServer;
+  previewPath?: string;
   pickerUrl?: () => string;
 };
 
 export type PreviewContext = {
+  readonly sendInstruction?: PreviewStartOptions["sendInstruction"];
   readonly cwd?: string;
   readonly env?: NodeJS.ProcessEnv;
   readonly url: string;
@@ -65,7 +75,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
 }): Promise<{ url: string; rebuild(): Promise<void>; close(): Promise<void> }> {
   const file = resolve(o.file), events = createEvents();
   const previewId = randomUUID();
-  let session: Session = { previewId, kind: o.kind, file, title: "", error: "", input: null, mode: o.feedback ? "feedback" : o.routes ? "claude" : undefined } as Session;
+  let session: Session = { previewId, kind: o.kind, file, title: "", error: "", input: null, mode: o.sendInstruction ? "channel" : o.feedback ? "feedback" : o.routes ? "claude" : undefined } as Session;
   const snapshot = () => ({ ...session, pickerUrl: o.pickerUrl?.() });
   let brandRevision = o.server?.brandRevision;
   const watcher = await watchBuild<{ metadata: ReturnType<typeof metadata>; input: ViewerInput | CanvasInput; title: string; revision?: string }>({
@@ -94,14 +104,17 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
     }
   }
   catch (e) { watcher.close(); throw e; }
-  const url = server.url + o.kind;
+  const key = o.previewPath ?? o.kind;
+  const url = server.url + key;
   const lifetime = new AbortController();
-  const ctx: PreviewContext = { url, cwd: o.cwd, env: o.env, signal: lifetime.signal, get buildError() { return session.error; }, rebuild: watcher.rebuild, watchFiles: watcher.watchFiles, sendState: () => { if (o.state) events.send("state", o.state()); } };
-  const app = createLocalApp(() => server.port, server.refreshBrand);
+  const ctx: PreviewContext = { url, sendInstruction: o.sendInstruction, cwd: o.cwd, env: o.env, signal: lifetime.signal, get buildError() { return session.error; }, rebuild: watcher.rebuild, watchFiles: watcher.watchFiles, sendState: () => { if (o.state) events.send("state", o.state()); } };
+  const app = createLocalApp(() => server.port, server.refreshBrand, server.web);
   // 同じ URL に別の原稿を開いた後、古いタブの操作が届くことがある。外部 Agent は現在の URL を直接指定する。
   app.use("/api/*", async (c, next) => {
     const id = c.req.header("X-Kumu-Preview");
-    if ((id !== undefined || (c.req.method !== "GET" && c.req.header("origin") !== undefined)) && id !== previewId)
+    const browserWrite = c.req.method !== "GET" && c.req.header("origin") !== undefined;
+    const channelChat = o.sendInstruction && c.req.path === `/api/${o.kind}/chat`;
+    if ((id !== undefined || channelChat || browserWrite) && id !== previewId)
       return c.json({ error: c.req.header("X-Kumu-Language") === "en" ? "The file changed. Wait for the preview to refresh and try again." : "原稿が切り替わりました。画面の更新を待って操作し直してください" }, 409);
     await next();
   });
@@ -115,11 +128,18 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
     await watcher.rebuild();
     return c.json({ ok: true });
   });
+  if (o.sendInstruction) app.get(`/api/${o.kind}/history`, async c => {
+    if (c.req.header("X-Kumu-Preview") !== previewId) return c.notFound();
+    c.header("Cache-Control", "no-store");
+    try { return c.json({ conversation: await o.history?.() ?? null }); }
+    catch { return c.json({ conversation: null }, 503); }
+  });
   o.routes?.(app, ctx);
+  mountWorkflows(app, server.web, () => dirname(file), "/" + o.kind, previewId);
   app.get(`/api/${o.kind}/events`, (c) => events.stream(c, () => [["session", snapshot()], ...(o.state ? [["state", o.state()] as ["state", unknown]] : [])]));
   if (!o.pickerUrl) app.get("/", (c) => c.redirect(new URL(url).pathname));
-  app.get("/" + o.kind, (c) => sendShell(c, session.title || "kumu live", { devRevision: server.web?.revision }));
-  server.mount(o.kind, app, () => !!o.state?.().feedback.some((f) => f.status !== "completed"), () => { lifetime.abort(); watcher.close(); events.close(); }, o.kind === "canvas" ? undefined : watcher.rebuild);
+  app.get("/" + o.kind, (c) => sendShell(c, server.web, session.title || "kumu live"));
+  server.mount(key, app, () => !!o.state?.().feedback.some((f) => f.status !== "completed"), () => { lifetime.abort(); watcher.close(); events.close(); }, o.kind === "canvas" ? undefined : watcher.rebuild);
   const next = o.feedback ? liveNext.start(url, liveInbox(url)) : undefined;
   if (o.announce) o.announce({ url, file, next });
   else {

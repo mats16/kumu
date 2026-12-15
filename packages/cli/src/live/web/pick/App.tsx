@@ -64,21 +64,26 @@ export function PickApp({ pick: initial }: PickData) {
       : tr(`${c.pageCount} page${c.pageCount === 1 ? "" : "s"}`, `${c.pageCount} ページ`);
     const loading = opening === c.id;
     const badge = c.create ? <Icon d="M5 12h14M12 5v14" /> : LABEL[c.kind];
-    return (
-      <button key={c.id} type="button" title={c.create ? filenames(c) : undefined}
-        aria-label={c.create && !loading && !c.incompatible ? tr(`Create ${title}`, `${title}を作成`) : undefined}
-        class={`pick-card pick-${c.kind}${loading ? " pick-loading" : ""}`}
-        disabled={!!c.incompatible || saving || opening !== undefined} aria-busy={loading || undefined} onClick={() => void open(c.id)}>
-        <span class="pick-icon"><Icon d={SERVICE_ICON[c.kind]} size={c.create ? 21 : 24} /></span>
-        <span class="pick-body">
-          <span class="pick-title">{title}</span>
-          {!c.create && <span class="pick-meta"><span class="pick-file">{c.file}</span>{detail && <span>{detail}</span>}</span>}
-          {c.snippet && <span class="pick-snippet">{c.page && `p${c.page} · `}{c.snippet}</span>}
-          {c.incompatible && <span class="pick-reason">{c.incompatible.join(", ")} {tr("unavailable for this format", "はこの形式では使えません")}</span>}
-        </span>
-        <span class="pick-badge">{loading ? (c.create ? tr("Creating…", "作成中…") : tr("Opening…", "開いている…")) : c.incompatible ? tr("Unavailable", "選択不可") : badge}</span>
-      </button>
-    );
+    const disabled = !!c.incompatible || saving || opening !== undefined;
+    const style = `pick-card pick-${c.kind}${loading ? " pick-loading" : ""}`;
+    const content = <>
+      <span class="pick-icon"><Icon d={SERVICE_ICON[c.kind]} size={c.create ? 21 : 24} /></span>
+      <span class="pick-body">
+        <span class="pick-title">{title}</span>
+        {!c.create && <span class="pick-meta"><span class="pick-file">{c.file}</span>{detail && <span>{detail}</span>}</span>}
+        {c.snippet && <span class="pick-snippet">{c.page && `p${c.page} · `}{c.snippet}</span>}
+        {c.incompatible && <span class="pick-reason">{c.incompatible.join(", ")} {tr("unavailable for this format", "はこの形式では使えません")}</span>}
+      </span>
+      <span class="pick-badge">{loading ? (c.create ? tr("Creating…", "作成中…") : tr("Opening…", "開いている…")) : c.incompatible ? tr("Unavailable", "選択不可") : badge}</span>
+    </>;
+    if (!c.create && !disabled) return <a key={c.id} class={style} href={c.href} onClick={e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      void open(c.id);
+    }}>{content}</a>;
+    return <button key={c.id} type="button" title={c.create ? filenames(c) : undefined}
+      aria-label={c.create && !loading && !c.incompatible ? tr(`Create ${title}`, `${title}を作成`) : undefined}
+      class={style} disabled={disabled} aria-busy={loading || undefined} onClick={() => void open(c.id)}>{content}</button>;
   }
   async function revealFolder() {
     try {
@@ -96,6 +101,7 @@ export function PickApp({ pick: initial }: PickData) {
           <Icon d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zm-2 5 6 6" size={18} />
           <input type="search" aria-label={search} placeholder={search} value={draft} disabled={busy} onInput={(e) => searchFolder(e.currentTarget.value)} />
         </label>
+        <a href={location.pathname + "workflows" + location.search} target="_blank" rel="noopener">{tr("Workflows", "ワークフロー")}</a>
         <SettingsButton disabled={busy} />
       </header>
       <aside>

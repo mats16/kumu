@@ -127,7 +127,8 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       Reuse the Live server under KUMU_HOME. Use --port on first launch or match its port.
       Only the picker uses --root-dir. It creates the specified folder if missing.
       Without the flag, it uses KUMU_ROOT_DIR or the current folder.
-      Choose Document to create doc.json and a Markdown body file. Open doc.json at /docs with an outline and chat.
+      Open picker links in separate tabs. Paths such as /slides/team/deck.json are relative to the picker root.
+      Choose Document to create doc.json and a Markdown body file with an outline and chat.
       Use --no-open to print the URL without launching a browser. Only /slides and /canvas support --feedback.
       By default, --claude uses the Claude Agent SDK to edit files directly and run tools with your permissions.
       With --feedback, run in the background and follow the next command in stdout JSON to receive instructions,
@@ -135,8 +136,10 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       in $KUMU_HOME/config.json. The display defaults to the browser language.
       Reply language, highest priority first: Claude Code managed policy, agent.reply_language (en or ja),
       Claude Code local settings, then user settings. If none sets a language, Claude chooses.
-    mcp          Start or reuse Live under KUMU_HOME and relay MCP over stdio.
-      Open, list and close previews, receive feedback and propose slide variants.
+    mcp [--claude-channel]
+      Start or reuse Live under KUMU_HOME and relay MCP over stdio.
+      --claude-channel sends chat from live_open previews to this Claude Code connection.
+      Open, list and close previews, receive feedback, propose slide variants and manage local workflows.
     live-poll <URL> (--out <dir> | --ack <instruction-id> [--out <dir>])
       Wait up to 50 seconds for feedback. Save images and JSON (kind slides or canvas). Acknowledge completion
       with --ack. Use --out to receive the next instruction. Follow next in the result.
@@ -194,7 +197,7 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   html: ["--out", ...COMPILE],
   variants: ["--target", "--candidates", "--out", "--apply", "--variant", ...COMPILE],
   live: ["--root-dir", "--port", "--no-open", "--feedback", "--claude", ...COMPILE],
-  mcp: [],
+  mcp: ["--claude-channel"],
   "live-poll": ["--out", "--ack"],
   new: COMPILE,
   plan: ["--pages", ...COMPILE],

@@ -1,7 +1,7 @@
 ---
 name: kumu-flow-builder
 description: >-
-  Create, adapt or compare project workflows and audience recipes for kumu slides
+  Write JSON workflows for local tasks with agents, commands and approvals. Track runs through the kumu MCP server. Create, adapt or compare project workflows and audience recipes for kumu slides
   and documents, or review correction records across materials. Use for requests like
   「資料作成の手順をスキルにしたい」「月報のレシピを作りたい」「制作フローを改善したい」.
   For creating, reviewing or editing a particular deck or document, use the relevant authoring skill.
@@ -13,8 +13,9 @@ Choose by the requested result. If it is unclear whether the user wants a review
 
 | Request | Result |
 |---|---|
+| Define, run or inspect a graph with retries and returns | [Saved local workflows](references/runs.md) with [release notes](examples/release-notes.workflow.json) or [slides](examples/slides.workflow.json). |
 | Design or adapt a process | Work through the choices below. Write the project's `<name>/SKILL.md` and give an invocation. |
-| Reproduce the ai-desktools process | Adapt [deck-workflow](examples/deck-workflow.md) into a project skill. Keep its decisions unless the user changes them. |
+| Reproduce the ai-desktools process | For slides, run [deck-flow](examples/deck-flow.workflow.json) with [saved workflows](references/runs.md). For slides or documents, adapt [deck-workflow](examples/deck-workflow.md) into a project skill. Keep its decisions unless the user changes them. |
 | Vary the writing or review by audience or purpose | Add [project recipes](references/recipes.md) to the workflow. |
 | Review existing correction records and suggest improvements | Follow [review feedback](examples/review-feedback.md) now. Return findings and proposals only. Skip the design interview and create no skill. |
 | Create a reusable retrospective skill | Adapt [review feedback](examples/review-feedback.md) as a separate project skill. |
@@ -23,13 +24,13 @@ Choose by the requested result. If it is unclear whether the user wants a review
 
 ## Design together
 
-Design the reusable process with the user. By default, deliver a **project skill** that an agent can run without this builder. The team owns the decisions, review and handoff. The kumu CLI does not track a run.
+Design the reusable process with the user. By default, deliver a **project skill** that an agent can run without this builder. The team owns the decisions, review and handoff. A project can opt into saved runs through MCP.
 
 Read the existing process and a representative request if available. Start with the outcome, the error the team wants to catch and a proposed sequence. Ask about the **next undecided step** in the user's language, offer a concrete choice and its cost, then wait. Use the answer to update the sequence and shape the next question. Don't send the entire table as a questionnaire or write the finished workflow while decisions are pending.
 
 If the project already uses recipes or the team wants different treatments for different readers, read [project recipes](references/recipes.md). Keep the project's menu and connect selection to the brief and the final check. A team that also wants a retrospective can use the same private record.
 
-For each step, ask what it produces and what must be true before the next step starts. Distinguish a check that blocks work, a review that can overlap it, and a notice that needs no reply. Show how a rejection changes the route. If a required input or reviewer is missing, the workflow must stop and request a decision unless the team already agreed on a fallback. Never skip a required trial because the planned pages lack the selected form.
+For each step, ask what it produces and what must be true before the next step starts. Distinguish a check that blocks work, a review that can overlap it, and a notice that needs no reply. Show how a rejection changes the execution path. If a required input or reviewer is missing, the workflow must stop and request a decision unless the team already agreed on a fallback. Never skip a required trial because the planned pages lack the selected form.
 
 | Decision | What to settle with the user |
 |---|---|
@@ -42,7 +43,7 @@ For each step, ask what it produces and what must be true before the next step s
 
 For example, “Your diagrams and tables use different units. Shall we try one of each before writing the rest? We can wait for you to inspect both images, or let a reviewer check them against the source table and continue. Which should block production?” If the user chooses two pages and human review, ask next about who writes the **remaining** pages after acceptance.
 
-Show the resulting route, including skips, waits and returns, and confirm unresolved choices before saving. Reuse decisions already given. If the user selects a preset unchanged, supplies the choices or delegates the remaining decisions, proceed and identify any assumptions. A design interview never grants approval for a future run, delegation or publication.
+Show the resulting execution path, including skips, waits and returns, and confirm unresolved choices before saving. Reuse decisions already given. If the user selects a preset unchanged, supplies the choices or delegates the remaining decisions, proceed and identify any assumptions. A design interview never grants approval for a future run, delegation or publication.
 
 ## Save a project skill
 
@@ -64,7 +65,7 @@ policy:
 
 ## Write the workflow in SKILL.md
 
-Keep the routing, order, thresholds and gates in `SKILL.md`. Put long, stage-specific instructions in the skill's own `references/` only if needed. Link them at the step that uses them. The result must work without the builder or its example paths.
+For a saved run, keep transitions in the graph and link to it from the skill. For a prose workflow, keep routing, order, thresholds and gates in `SKILL.md`. Put long, stage-specific instructions in the skill's own `references/` only if needed. Link them at the step that uses them. The result must work without the builder or its example paths.
 
 Separate standing requirements from instructions for today's test. “Deliver local HTML” sets the destination. It says nothing about offline fonts, team size or who may review a future run. Keep test paths, model choices and temporary restrictions out of the reusable file unless the team adopts them. Keep estimates such as “usually 12–40 slides” advisory. Only agreed limits can block progress. When adapting a preset, replace superseded gates everywhere and preserve unrelated choices.
 

@@ -146,9 +146,9 @@
   .live-top .live-publish-button { padding: 0 8px; }
   .live-show:has(+ .live-publish-button) .live-menu { right: -40px; }
 }
-@media (max-width: 375px) {
+@media (max-width: 420px) {
   .live-top { padding-inline: 4px; gap: 2px; }
-  .live-top .kumu-icon-btn { width: 32px; }
-  .live-top .kumu-btn { padding-inline: 6px; }
+  .live-top .kumu-icon-btn { width: 28px; }
+  .live-top .kumu-btn { padding-inline: 4px; }
   .live-show:has(+ .live-publish-button) .live-menu { right: -32px; }
 }

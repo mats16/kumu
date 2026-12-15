@@ -11,7 +11,7 @@ Follow this file for one deck or document. It adapts the [Desk Tools production 
 
 The lead owns the outline, ledger, manifest and final integration. Record decisions, current version, open findings and the next step in the material's `outline.md`. On resuming, check this record against the current files. The user's choices override this example.
 
-## Route for a new assignment
+## Steps for a new assignment
 
 Count all planned slides, including cover and dividers. These are the Desk Tools thresholds. A short plan still gets reviewed.
 
@@ -43,7 +43,7 @@ Write the plan from the table above. Each detailed row names the heading and mai
 
 After brief confirmation and any human plan approval, continue through delivery without additional human pauses by default. Collect discretionary changes to agreed claims, order or scope for the final report. If an approved premise fails, return to its decision before relying on it.
 
-## 6. Test three pages when the route calls for it
+## 6. Test three pages when the workflow calls for it
 
 The lead picks three actual body pages with different risks, such as a diagram, a table and the densest explanation. Exclude covers and dividers. If fewer qualify, use all eligible pages and record why. If the user requires a particular count or form that the plan cannot supply, ask for a substitution or waiver at step 5 and wait. List only the trial pages in a local slide manifest in their intended order. Keep the full plan in the outline. Lint, render and inspect those pages.
 

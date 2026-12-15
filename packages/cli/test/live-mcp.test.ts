@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { firstSession, japaneseHome, ROOT, startLive } from "./live-server.ts";
+import { firstSession, japaneseHome, liveEvents, ROOT, startLive } from "./live-server.ts";
 
 test("同時起動した MCP と CLI が一つの Live を共有し、別原稿の指示と接続の寿命を分ける", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "kumu-mcp-")), home = japaneseHome(cwd);
@@ -126,10 +127,16 @@ test("初回の描画中に切断したら仮の URL を公開せず、遅れて
 test("kumu-docs live が先に起動しても kumu live と原稿を共有し、文書専用の引数を検査する", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "kumu-docs-mcp-")), home = japaneseHome(cwd);
   const bin = join(ROOT, "packages/cli/src/docs-bin.ts");
-  writeFileSync(join(cwd, "doc.json"), JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "Doc", title: "Title", body: ["body.md"] }));
+  writeFileSync(join(cwd, "doc.json"), "{");
   writeFileSync(join(cwd, "body.md"), "表: initial-caption\n\nParagraph.");
   const docs = await startLive([bin, "live", "doc.json", "--no-open"], { cwd, home, binary: process.execPath });
   try {
+    const events = await liveEvents(docs.url);
+    try {
+      expect((await events.next("session")).error).not.toBe("");
+      writeFileSync(join(cwd, "doc.json"), JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "Doc", title: "Title", body: ["body.md"] }));
+      expect((await events.next("session", s => !s.error)).kind).toBe("docs");
+    } finally { await events.close(); }
     const cli = await startLive(["live", "doc.json", "--no-open"], { cwd, home });
     try {
       expect(cli.url).toBe(docs.url);
@@ -147,6 +154,30 @@ test("kumu-docs live が先に起動しても kumu live と原稿を共有し、
   } finally {
     await docs.stop();
     process.kill(JSON.parse(readFileSync(join(home, "state/live.json"), "utf8")).pid);
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}, 30_000);
+
+test("初回の引数エラー直後は別ポートで再試行でき、接続中のエラーは共有ホストを止めない", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kumu-retry-")), home = japaneseHome(cwd);
+  const invalid = () => Bun.spawnSync([process.execPath, join(ROOT, "packages/cli/src/cli.ts"), "live", "--out", "tmp", "--no-open"],
+    { cwd, env: { ...process.env, KUMU_HOME: home }, timeout: 5000 });
+  const probe = createServer();
+  await new Promise<void>(resolve => probe.listen(0, "127.0.0.1", resolve));
+  const port = String((probe.address() as { port: number }).port);
+  try {
+    expect(invalid().stderr.toString()).toContain("live does not accept --out");
+    await new Promise<void>(resolve => probe.close(() => resolve()));
+    const cli = await startLive(["live", "--port", port, "--no-open"], { cwd, home });
+    try {
+      expect(new URL(cli.url).port).toBe(port);
+      expect(invalid().exitCode).toBe(2);
+      expect((await fetch(cli.url)).ok).toBe(true);
+    } finally { await cli.stop(); }
+  } finally {
+    if (probe.listening) probe.close();
+    const state = join(home, "state/live.json");
+    if (Bun.file(state).size) process.kill(JSON.parse(readFileSync(state, "utf8")).pid);
     rmSync(cwd, { recursive: true, force: true });
   }
 }, 30_000);

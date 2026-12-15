@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { delimiter, resolve } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { kumuHome } from "@kumu/core/home";
 import { one, parseArgs } from "../args.ts";
 import { ENV, uiSettings } from "../config.ts";
 import { main } from "../dispatch.ts";
-import { isDoc } from "../docs.ts";
+import { isDoc, main as docsMain } from "../docs.ts";
 import { liveRouter } from "./server/listen.ts";
 import type { Hello } from "./relay.ts";
 
@@ -13,7 +14,7 @@ type Notice = { url: string; file?: string; next?: string };
 type Client = { cwd: string; env: NodeJS.ProcessEnv; announce?: (notice: Notice | { warnings: string[] }) => void };
 type Session = {
   id: string; refreshLocal(): void; key: string; file?: string; router: ReturnType<typeof liveRouter>;
-  clients: Map<Client, AbortController>; ready: Promise<void>; notice: Notice; warnings?: string[];
+  clients: Map<Client, AbortController>; ready: Promise<void | number>; notice: Notice; warnings?: string[];
 };
 
 function absolute(flag: string, value: string, cwd: string) {
@@ -56,15 +57,17 @@ export function sessions(port: number) {
     args.flags.delete("--port");
     args.bools.delete("--no-open");
     const file = args.pos[1] === undefined ? undefined : resolve(client.cwd, args.pos[1]);
-    if (docsOnly && (!file || !isDoc(file))) throw new KumuError("Pass a docs/v1 document to kumu-docs live.");
-    const docs = !!file && !client.announce && isDoc(file);
-    if (docs) args.bools.delete("--feedback");
+    if (docsOnly && !file) throw new KumuError("Pass a docs/v1 document to kumu-docs live.");
+    // kumu-docs は壊れた原稿も監視し、保存後の再ビルドで復帰する。
+    const document = docsOnly || !!file && existsSync(file) && isDoc(file);
+    const previewOnly = document && !client.announce;
+    if (previewOnly) args.bools.delete("--feedback");
     if (!args.bools.has("--feedback")) args.bools.delete("--claude");
     const flags = [...args.flags].sort().flatMap(([k, values]) => values.flatMap(v => [k, absolute(k, v, client.cwd)]));
     const command = ["live", ...(file ? [file] : []), ...flags, ...args.bools, "--no-open"];
     const { KUMU_ROOT_DIR, ...settings } = client.env;
-    const shared = docs ? !settings.KUMU_ASSETS : args.bools.has("--feedback") && !!file;
-    const key = JSON.stringify([command, docs, file ? settings : client.env, shared ? "" : client.cwd]);
+    const shared = previewOnly ? !settings.KUMU_ASSETS : args.bools.has("--feedback") && !!file;
+    const key = JSON.stringify([command, document, previewOnly, file ? settings : client.env, shared ? "" : client.cwd]);
     let session = list().find(s => s.key === key);
     const reused = !!session;
     if (!session) {
@@ -74,7 +77,7 @@ export function sessions(port: number) {
       const record: Session = { id, refreshLocal: router.refreshBrand, key, file, router, notice: { url: router.url }, clients: new Map(), ready: Promise.resolve() };
       all.set(record.id, record);
       router.refreshBrand = () => { for (const s of all.values()) s.refreshLocal(); };
-      record.ready = main(command, undefined, { server: router, cwd: client.cwd, env: client.env, previewOnly: docs,
+      record.ready = (document ? docsMain : main)(command, undefined, { server: router, cwd: client.cwd, env: client.env, previewOnly,
         warnings(warnings) {
           if (file) record.warnings = warnings;
           if (warnings.length && (!file || record.notice.file))

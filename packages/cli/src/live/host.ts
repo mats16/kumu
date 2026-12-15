@@ -12,11 +12,16 @@ export async function host(token: string, requestedPort = "0") {
   const cwd = process.cwd();
   const idleMs = 60_000;
   let idle = setTimeout(() => process.exit(0), idleMs);
-  let connections = 0;
+  let connections = 0, started = false;
   function retain() {
     clearTimeout(idle);
     connections++;
-    return () => { if (--connections === 0) idle = setTimeout(() => process.exit(0), idleMs); };
+    return () => {
+      if (--connections) return;
+      // 初回起動が失敗しただけなら、別ポートでのやり直しを妨げない。
+      if (!started) process.exit(0);
+      idle = setTimeout(() => process.exit(0), idleMs);
+    };
   }
   let port: number;
   const app = createLocalApp(() => port, () => { for (const s of live.list()) s.refreshLocal(); });
@@ -37,7 +42,7 @@ export async function host(token: string, requestedPort = "0") {
     const touch = () => { clearTimeout(timer); timer = setTimeout(() => void server.close(), 300_000); };
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: randomUUID, enableJsonResponse: true,
-      onsessioninitialized(id) { http.set(id, { transport, touch }); },
+      onsessioninitialized(id) { started = true; http.set(id, { transport, touch }); },
     });
     server.server.onclose = () => {
       clearTimeout(timer);
@@ -76,9 +81,10 @@ export async function host(token: string, requestedPort = "0") {
       const server = liveMcp(live, client);
       socket.once("close", () => void server.close());
       await server.connect(new StdioServerTransport(socket, socket));
+      started = true;
       socket.write("ok\n");
     } else {
-      try { await live.open(client, hello.argv, hello.docs); }
+      try { await live.open(client, hello.argv, hello.docs); started = true; }
       catch (e) { socket.end(JSON.stringify({ error: (e as Error).message }) + "\n"); }
     }
   }

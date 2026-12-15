@@ -16,13 +16,14 @@ test("Claude の会話 ID とツール結果を照合し、別の会話や曖昧
   mkdirSync(project, { recursive: true });
   const file = "page.json", toolId = "toolu_1";
   writeFileSync(join(cwd, file), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題" }));
+  const host = await startLive(["live", "--no-open"], { cwd, home });
   const clients: Client[] = [];
-  async function open(claudeSessionId?: string) {
+  async function open(claudeSessionId?: string, profile = config) {
     const client = new Client({ name: "claude-code", version: "1" });
     clients.push(client);
     await client.connect(new StdioClientTransport({ command: process.execPath, cwd,
       args: [join(ROOT, "packages/cli/src/cli.ts"), "mcp", "--claude-channel"],
-      env: { KUMU_HOME: home, CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: claudeSessionId ?? "" },
+      env: { KUMU_HOME: home, CLAUDE_CONFIG_DIR: profile, CLAUDE_CODE_SESSION_ID: claudeSessionId ?? "" },
     }));
     const result = await client.callTool({ name: "live_open", arguments: { file }, _meta: { "claudecode/toolUseId": toolId } });
     const { url, sessionId } = JSON.parse((result.content as { text: string }[])[0]!.text);
@@ -31,16 +32,16 @@ test("Claude の会話 ID とツール結果を照合し、別の会話や曖昧
     expect((await fetch(endpoint)).status).toBe(404);
     return { sessionId, read: async () => (await (await fetch(endpoint, { headers: { "X-Kumu-Preview": previewId } })).json()).conversation };
   }
-  function save(id: string, live: string, tool = toolId) {
+  function save(id: string, live: string, tool = toolId, folder = project, prompt = "以前の依頼") {
     const rows = [
-      { role: "user", content: "以前の依頼" },
+      { role: "user", content: prompt },
       { role: "assistant", content: [{ type: "tool_use", id: tool, name: "mcp__kumu__live_open", input: { file } }] },
       { role: "user", content: [{ type: "tool_result", tool_use_id: tool, content: [{ type: "text", text: JSON.stringify({ sessionId: live }) }] }] },
       { role: "user", content: '<channel source="kumu">\n{"prompt":"変更","requestId":"req"}\n</channel>' },
       { role: "assistant", content: [{ type: "thinking", thinking: "非表示" }, { type: "text", text: "完了" }] },
     ];
     let parentUuid: string | null = null;
-    writeFileSync(join(project, id + ".jsonl"), rows.map(message => {
+    writeFileSync(join(folder, id + ".jsonl"), rows.map(message => {
       const uuid = crypto.randomUUID(), row = { parentUuid, uuid, sessionId: id, cwd, timestamp: new Date().toISOString(), type: message.role, message };
       parentUuid = uuid;
       return JSON.stringify(row);
@@ -58,6 +59,13 @@ test("Claude の会話 ID とツール結果を照合し、別の会話や曖昧
       { role: "user", text: "以前の依頼", tools: [] }, { role: "assistant", text: "", tools: ["mcp__kumu__live_open"] },
       { role: "user", text: "変更", requestId: "req", tools: [] }, { role: "assistant", text: "完了", tools: [] },
     ] });
+    const otherConfig = join(cwd, "other-profile"), otherProject = project.replace(config, otherConfig);
+    mkdirSync(otherProject, { recursive: true });
+    const other = await open(a, otherConfig);
+    save(a, other.sessionId, toolId, otherProject, "別の依頼");
+    const [first, second] = await Promise.all([direct.read(), other.read()]);
+    expect(first.entries[0].text).toBe("以前の依頼");
+    expect(second.entries[0].text).toBe("別の依頼");
     save(b, fallback.sessionId);
     const fork = crypto.randomUUID();
     save(fork, fallback.sessionId);
@@ -66,6 +74,7 @@ test("Claude の会話 ID とツール結果を照合し、別の会話や曖昧
     expect((await fallback.read()).claudeSessionId).toBe(b);
   } finally {
     await Promise.allSettled(clients.map(client => client.close()));
+    await host.stop();
     const state = join(home, "state/live.json");
     if (existsSync(state)) process.kill(JSON.parse(readFileSync(state, "utf8")).pid);
     rmSync(cwd, { recursive: true, force: true });

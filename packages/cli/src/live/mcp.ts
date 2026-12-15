@@ -35,7 +35,7 @@ export function liveMcp(live: Sessions, client: LiveClient, channel = false) {
     description: channel ? "Open a private Slides, Canvas or Docs preview. The URL grants access to this session’s chat history and sends instructions here. Give it only to the requesting user." : "Open or reuse a local kumu file. Share the returned URL. Slides and Canvas accept feedback. Docs is preview only.",
     inputSchema: z.strictObject({ file: z.string().min(1) }),
   }, async ({ file }, { _meta }) => result(await live.open(client, channel ? ["live", "--", file] : ["live", "--feedback", "--", file], false,
-    push && { send: push, history: id => claudeHistory(client.cwd, client.claudeSessionId, _meta?.["claudecode/toolUseId"], id) })));
+    push && { send: push, history: id => claudeHistory(client, _meta?.["claudecode/toolUseId"], id) })));
   server.registerTool("live_list", {
     description: "List previews attached to this connection.", inputSchema: z.strictObject({}),
   }, async () => result(attached().map(s => ({ sessionId: s.id, file: s.file, url: s.notice.url }))));

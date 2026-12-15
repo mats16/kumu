@@ -13,7 +13,7 @@ import { liveRouter } from "./server/listen.ts";
 import type { Hello } from "./relay.ts";
 
 type Notice = { url: string; file?: string; next?: string };
-type Client = { claudeSessionId?: string; cwd: string; env: NodeJS.ProcessEnv; announce?: (notice: Notice | { warnings: string[] }) => void };
+type Client = { claudeSessionId?: string; claudeConfigDir?: string; cwd: string; env: NodeJS.ProcessEnv; announce?: (notice: Notice | { warnings: string[] }) => void };
 type Session = {
   id: string; refreshLocal(): void; key: string; file?: string; router: ReturnType<typeof liveRouter>;
   history?: () => Promise<Conversation | null>;
@@ -33,7 +33,7 @@ export function liveClient({ cwd, env }: Pick<Hello, "cwd" | "env">, announce?: 
     if (value) settings[name] = ["--theme-file", "--theme-dir"].includes(flag)
       ? value.split(delimiter).filter(Boolean).map(v => absolute(flag, v, cwd)).join(delimiter) : absolute(flag, value, cwd);
   }
-  return { cwd, env: settings, announce, claudeSessionId: env.CLAUDE_CODE_SESSION_ID };
+  return { cwd, env: settings, announce, claudeSessionId: env.CLAUDE_CODE_SESSION_ID, claudeConfigDir: env.CLAUDE_CONFIG_DIR };
 }
 
 export function sessions(port: number) {

@@ -37,12 +37,12 @@ export function refsMerge(inputs: readonly { file: string; scope: ReferenceScope
   const docs = new Map<string, Set<string>>(); // 文書の鍵 → 「ID (ファイル)」
   for (const { file, scope } of inputs) {
     // 欠番よりも再取り込みを優先し、新しい番号は後続の台帳にもないものを選ぶ。
-    function availableId(id: string, kind: Rename["kind"], same: (key: string) => boolean): string {
+    function availableId(id: string, kind: Rename["kind"], canReuse: (key: string) => boolean): string {
       const merged = kind === "sources" ? sources : facts;
       const prefix = id + "-";
       for (const key of Object.keys(merged)) {
-        if (!key.startsWith(prefix) || Object.hasOwn(scope[kind] ?? {}, key)) continue;
-        if (/^(?:[2-9]|[1-9][0-9]+)$/.test(key.slice(prefix.length)) && same(key)) return key;
+        if (!key.startsWith(prefix)) continue;
+        if (/^(?:[2-9]|[1-9][0-9]+)$/.test(key.slice(prefix.length)) && canReuse(key)) return key;
       }
       for (let n = 2; ; n++) {
         const key = prefix + n;
@@ -66,7 +66,12 @@ export function refsMerge(inputs: readonly { file: string; scope: ReferenceScope
           const keys = diffKeys({ ...sources[id]!, location: prev.key }, { ...r, location: loc?.key }).map((k) => k === "location" ? "location (resolved)" : k);
           throw new KumuError(`Conflicting definitions for source ID "${id}" in ${prev.file} and ${file} (different keys: ${keys.join(", ")}). Facts using this ID in ${file}: ${users.join(", ") || "none"}. Prefix the ID in ${file} (for example, X-${id}) and update basis.refs and basis.quotes keys in those facts. For independent ledgers, --rename-conflicts can assign new IDs. ${AUTHORITY}`);
         }
-        id = availableId(id, "sources", same);
+        // 追加分が同じ ID を維持する場合だけ予約する。別々の引用を一つのキーに潰さない。
+        id = availableId(id, "sources", key => {
+          if (!same(key)) return false;
+          const other = scope.sources[key];
+          return !other || ident(other, other.location === undefined ? undefined : locate(other.location, file).key) !== ident(r, loc?.key);
+        });
         ids.set(original, id);
         renamed.push({ file, kind: "sources", from: original, to: id });
         if (from.has(id)) continue;
@@ -84,7 +89,11 @@ export function refsMerge(inputs: readonly { file: string; scope: ReferenceScope
         if (same(id)) continue;
         if (!renameConflicts)
           throw new KumuError(`Conflicting definitions for fact ID "${id}" in ${prev} and ${file} (different keys: ${diffKeys(facts[id]!, f).join(", ")}). Prefix the ID in ${file} (for example, X-${id}) and update the corresponding factIds and <!-- facts: … --> references. For independent ledgers, --rename-conflicts can assign new IDs. ${AUTHORITY}`);
-        id = availableId(id, "facts", same);
+        id = availableId(id, "facts", key => {
+          if (!same(key)) return false;
+          const other = scope.facts?.[key];
+          return !other || canonJson(remapFact(other, ids)) !== canonJson(f);
+        });
         renamed.push({ file, kind: "facts", from: original, to: id });
         if (factFrom.has(id)) continue;
       }

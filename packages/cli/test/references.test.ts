@@ -268,15 +268,19 @@ test("lint は台帳のファイルだけでも検証し、どのページも使
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("refs-merge は部分ファイルを 1 つにまとめ、場所を書き直し、衝突では何も書かずに止まる", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-refs-merge-"));
-  const write = (name: string, v: unknown) => { mkdirSync(join(dir, name, ".."), { recursive: true }); writeFileSync(join(dir, name), JSON.stringify(v)); };
-  const ledger = (sources: unknown, facts?: unknown) => ({ apiVersion: "refs/v1", kind: "refs", sources, ...(facts ? { facts } : {}) });
-  const run = async (...args: string[]) => {
+function mergeRunner(dir: string) {
+  return async (...args: string[]) => {
     const p = Bun.spawn([process.execPath, CLI, "refs-merge", ...args], { cwd: dir, stdout: "pipe", stderr: "pipe" });
     const [stdout, stderr, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
     return { stdout, stderr, code };
   };
+}
+
+test("refs-merge は部分ファイルを 1 つにまとめ、場所を書き直し、衝突では何も書かずに止まる", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-refs-merge-"));
+  const write = (name: string, v: unknown) => { mkdirSync(join(dir, name, ".."), { recursive: true }); writeFileSync(join(dir, name), JSON.stringify(v)); };
+  const ledger = (sources: unknown, facts?: unknown) => ({ apiVersion: "refs/v1", kind: "refs", sources, ...(facts ? { facts } : {}) });
+  const run = mergeRunner(dir);
   try {
     write("a/report.pdf", "a"); write("b/report.pdf", "b");
     write("a/part.json", ledger({ "A-S1": { title: "公式", location: "https://example.com/doc" }, "A-S2": { title: "A の PDF", location: "report.pdf" } }, { "A-F1": { claim: "3倍", category: "number", basis: { refs: ["A-S2"] } } }));
@@ -347,5 +351,45 @@ test("refs-merge は部分ファイルを 1 つにまとめ、場所を書き直
     expect(broken.code).toBe(2);
     expect(() => readFileSync(join(dir, "broken-out.json"))).toThrow();
     expect((await run("a/part.json")).stderr).toContain("--out");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("refs-merge は指定した事実と根拠だけを取り込み、衝突した出典の引用と事実 ID を一緒に直す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-import-"));
+  const run = mergeRunner(dir);
+  const base = join(dir, "base.json"), source = join(dir, "source.json");
+  const header = { apiVersion: "refs/v1", kind: "refs" };
+  const fact = { claim: "3倍", category: "number", basis: { refs: ["S"], quotes: { S: "three times" } }, verifiedAt: "2026-12-12" };
+  try {
+    writeFileSync(base, JSON.stringify({ ...header, sources: { S: { title: "元" }, keep: { title: "未使用" } }, facts: { F: fact } }));
+    writeFileSync(source, JSON.stringify({ ...header,
+      sources: { S: { title: "追加" }, "S-2": { title: "別" }, private: { title: "非公開" } },
+      facts: { F: fact, "F-2": { ...fact, basis: { refs: ["S", "S-2"] } }, H: { claim: "仮説", category: "hypothesis" },
+        skip: { ...fact, basis: { refs: ["private"] } } } }));
+    const alias = join(dir, "alias.json");
+    symlinkSync(base, alias);
+    const rejected = await run(alias, source, "--facts", "H", "--out", alias);
+    expect(rejected.code).toBe(2);
+    expect(rejected.stderr).toContain("real file path");
+    const args = [base, source, "--facts", "F,F-2,H", "--rename-conflicts", "--out", base];
+    const result = await run(...args);
+    expect(result.code, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout).renamed).toMatchObject([
+      { kind: "sources", from: "S", to: "S-3" }, { kind: "facts", from: "F", to: "F-3" },
+    ]);
+    const saved = readFileSync(base, "utf8"), data = JSON.parse(saved);
+    expect(readFileSync(alias, "utf8")).toBe(saved);
+    expect(data.sources).toEqual({ S: { title: "元" }, keep: { title: "未使用" }, "S-3": { title: "追加" }, "S-2": { title: "別" } });
+    expect(data.facts).toEqual({ F: fact, "F-3": { ...fact, basis: { refs: ["S-3"], quotes: { "S-3": "three times" } } },
+      "F-2": { ...fact, basis: { refs: ["S-3", "S-2"] } }, H: { claim: "仮説", category: "hypothesis" } });
+    expect((await run(...args)).code).toBe(0);
+    expect((await run(base, source, "--facts", "missing", "--out", base)).stderr).toContain('Unknown ID "missing"');
+    expect((await run(source, "--facts", "F,", "--out", base)).stderr).toContain("comma-separated");
+    expect((await run(base, "--facts", "F", "--out", base)).code).toBe(2);
+    expect((await run(source, "--facts", "F", "--out", base)).code).toBe(2);
+    expect(readFileSync(base, "utf8")).toBe(saved);
+    const out = join(dir, "one.json");
+    expect((await run(source, "--facts", "H", "--out", out)).code).toBe(0);
+    expect(JSON.parse(readFileSync(out, "utf8"))).toEqual({ ...header, sources: {}, facts: { H: data.facts.H } });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

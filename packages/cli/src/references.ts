@@ -1,13 +1,13 @@
 import { assertPageRange } from "@kumu/slides-google/presentation/page-selection";
 import { writeFileAtomic } from "@kumu/core/home";
-import { realpathSync } from "node:fs";
+import { lstatSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { inputFile, readJson } from "@kumu/core/fs";
 import { canonicalFile, nodeFs } from "@kumu/core/fs-node";
 import { resolveReferenceFile } from "./reference-file.ts";
 import { refsDump } from "@kumu/core/refs-dump";
-import { refsMerge } from "@kumu/core/refs-merge";
+import { refsMerge, selectFacts } from "@kumu/core/refs-merge";
 import { isRefsFile, referenceLinkKey, validateReferences, type ReferenceScope } from "@kumu/core/references";
 import { attachOrigins } from "@kumu/core/origin";
 import { resolveReferences } from "@kumu/slides-core/spec/references";
@@ -59,15 +59,26 @@ export function mergeReferences(a: Args): void {
   const inputs = files.map(readLedger);
   const dup = inputs.find((f, i) => inputs.findIndex((g) => g.file === f.file) !== i);
   if (dup) throw new KumuError(`Duplicate input: ${dup.file}. Pass it only once.`);
-  const { refs, warnings } = refsMerge(inputs, (location, ledger) => {
+  const selection = one(a, "--facts"), rename = a.bools.has("--rename-conflicts");
+  if (selection !== undefined) {
+    if (inputs.length > 2) throw new KumuError("With --facts, pass one source ledger and optionally one base ledger before it.");
+    const ids = selection.split(",").map(id => id.trim());
+    if (ids.includes("") || a.flags.get("--facts")!.length > 1) throw new KumuError("Pass --facts once with comma-separated fact IDs, e.g. --facts F1,F2.");
+    const source = inputs.at(-1)!;
+    source.scope = selectFacts(source.scope, ids, source.file);
+  }
+  if ((rename || selection !== undefined) && lstatSync(destination, { throwIfNoEntry: false }) &&
+      (destination !== inputs[0]!.file || (selection !== undefined && inputs.length === 1)))
+    throw new KumuError(`Cannot replace "${target}". Use a new --out path or specify the same real file path as the first unfiltered input and --out. A symbolic link cannot be the output.`);
+  const { refs, warnings, renamed } = refsMerge(inputs, (location, ledger) => {
     const url = /^[a-z][a-z\d+.-]*:\/\//i.test(location) && URL.canParse(location) ? new URL(location) : undefined;
     if (url && url.protocol !== "file:") return { location, key: `url:${referenceLinkKey(location)}` };
     const path = resolveReferenceFile(location, ledger);
     if (path) return { location: url || location.startsWith("~/") || isAbsolute(location) ? location : relative(outDir, path) || ".", key: `file:${path}` };
     // shortcut: / か拡張子があればパスとみなして警告する。会話のメモ（Interview: 定例）と見分けられない書き方が出たら、location の種類を台帳に持たせる
     return { location, key: `text:${location}`, unresolved: /[\\/]|\.[A-Za-z0-9]{1,5}$/.test(location) && dirname(ledger) !== outDir };
-  });
+  }, rename);
   writeFileAtomic(destination, JSON.stringify(refs, null, 2) + "\n");
   for (const w of warnings) console.error(`Warning: ${w}`);
-  return out({ file: target, inputs: files, sources: Object.keys(refs.sources).length, facts: Object.keys(refs.facts ?? {}).length, warnings });
+  return out({ file: target, inputs: files, sources: Object.keys(refs.sources).length, facts: Object.keys(refs.facts ?? {}).length, warnings, ...(rename && { renamed }) });
 }

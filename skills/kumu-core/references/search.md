@@ -2,7 +2,7 @@
 
 ```sh
 kumu search "Unity Catalog 価格" --root-dir Customers
-kumu search "Unity Catalog 価格" --kind refs Customers Research
+kumu search "Unity Catalog 価格" --kind refs Customers Products
 kumu index --root-dir Customers
 kumu dict download
 ```
@@ -25,6 +25,8 @@ The default JSON contains `matches` with absolute source paths, snippets, JSON p
 - All roots share `$KUMU_HOME/search-index.sqlite` (default `~/.kumu/search-index.sqlite`). It stores local text and ledger data outside `cache/`. Overlapping roots share the same rows. Clearing a child root removes those rows from its parent until the next sync. After indexing a parent document, a search or rebuild in a child folder still tracks its Markdown files. Sync the parent to pick up changes to its body list. Keep the index private.
 
 ## Ledger results
+
+For [research](research-methods.md), follow a matching ledger path to its folder and read any accompanying `research.md` for context. A standalone note and its folder name are not searchable ledger fields.
 
 `kumu search "<words>" --kind refs` prints Markdown. In place of `--root-dir`, one or more folder or ledger arguments select the union of those paths. Explicit aliases of a ledger count once.
 

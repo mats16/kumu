@@ -205,3 +205,19 @@ test("台帳をまとめる: 同じ文書の別 ID と、辿れない相対パ�
   expect(warnings.some((w) => w.includes("Multiple source IDs for the same document") && w.includes("S1 (a/refs.json), P1 (b/refs.json)"))).toBe(true);
   expect(warnings.some((w) => w.includes('location "notes/x.txt"') && w.includes("unchanged"))).toBe(true);
 });
+
+test("台帳の改名は後続入力の ID を残し、欠番があっても既存の出典と事実を再利用する", () => {
+  const ledger = (file: string, suffix = "") => ({ file, scope: {
+    sources: { ["S" + suffix]: { title: file } },
+    facts: { ["F" + suffix]: { claim: file, category: "name" as const, basis: { refs: ["S" + suffix] } } },
+  } });
+  const a = ledger("a"), b = ledger("b"), c = ledger("c", "-2");
+  const { refs } = refsMerge([a, b, c], locate, true);
+  expect(refs.sources["S-2"]).toEqual({ title: "c" });
+  expect(refs.facts!["F-3"]).toMatchObject({ claim: "b", basis: { refs: ["S-3"] } });
+  delete refs.sources["S-2"];
+  delete refs.facts!["F-2"];
+  const retry = refsMerge([{ file: "merged", scope: refs }, b], locate, true);
+  expect(retry.refs).toEqual(refs);
+  expect(retry.renamed.map(r => r.to)).toEqual(["S-3", "F-3"]);
+});

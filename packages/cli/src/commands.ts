@@ -96,9 +96,12 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       Includes ledger-only ref/* checks. It does not judge whether sources support claims. No Google requests,
       fonts or diagrams. Docs checks local images. A ledger alone omits pages. For slides, --pages limits the
       output to selected pages and the facts and sources they reference.
-    refs-merge <ledger>... --out <refs.json>
+    refs-merge <ledger>... --out <refs.json> [--facts <F1,F2>] [--rename-conflicts]
       Merge refs/v1 ledgers. Deduplicate identical IDs and values, warn about multiple IDs for a document and
       stop on conflicting IDs. Rebase relative locations. The atomic output may replace an input after validation.
+      --facts selects facts and their sources from one ledger, optionally preceded by a complete base ledger.
+      --rename-conflicts keeps earlier IDs and reports renamed later IDs in JSON. Neither option edits materials.
+      With either option, write to a new path or the real path of the first unfiltered input.
     search <query> [--root-dir <dir>] [--kind slides|canvas|docs|refs]
       Search local sources recursively. Match all whitespace-separated terms, ignoring case and character width.
       If the query starts with a dash, put options first and insert -- before the query.
@@ -175,7 +178,7 @@ const BUILD_SETTINGS = `  Build settings
     --composer <name|path>  Built-in default or sharp, or a .ts, .mjs or .js module exporting a composer as default
                             (KUMU_COMPOSER). Changing a saved presentation's composer requires a forced full build.`;
 
-const VALUES = new Set(["--kind", "--root-dir", "--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser",
+const VALUES = new Set(["--facts", "--kind", "--root-dir", "--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser",
   "--target", "--candidates", "--apply", "--variant", "--ack",
   ...BRAND_FLAGS, "--theme-dir", "--assets", "--composer", "--agent", "--scope"]);
 const COMPILE = [...BRAND_FLAGS, "--theme-dir", "--assets", "--composer"];
@@ -188,7 +191,7 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   pages: ["--brief"],
   lint: ["--presentation", "--pages", "--brief", "--external", "--no-suppress", "--hook", ...COMPILE],
   "refs-dump": ["--pages"],
-  "refs-merge": ["--out"],
+  "refs-merge": ["--out", "--facts", "--rename-conflicts"],
   search: ["--root-dir", "--kind"],
   index: ["--root-dir", "--status", "--rebuild", "--remove"],
   dict: [],

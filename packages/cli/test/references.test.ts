@@ -276,11 +276,15 @@ function mergeRunner(dir: string) {
   };
 }
 
-test("refs-merge は部分ファイルを 1 つにまとめ、場所を書き直し、衝突では何も書かずに止まる", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-refs-merge-"));
+function mergeFixture(dir: string) {
   const write = (name: string, v: unknown) => { mkdirSync(join(dir, name, ".."), { recursive: true }); writeFileSync(join(dir, name), JSON.stringify(v)); };
   const ledger = (sources: unknown, facts?: unknown) => ({ apiVersion: "refs/v1", kind: "refs", sources, ...(facts ? { facts } : {}) });
-  const run = mergeRunner(dir);
+  return { write, ledger, run: mergeRunner(dir) };
+}
+
+test("refs-merge は照合済みの正本に追記し、衝突や入力エラーでは何も書かない", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-refs-merge-"));
+  const { write, ledger, run } = mergeFixture(dir);
   try {
     write("a/report.pdf", "a"); write("b/report.pdf", "b");
     write("a/part.json", ledger({ "A-S1": { title: "公式", location: "https://example.com/doc" }, "A-S2": { title: "A の PDF", location: "report.pdf" } }, { "A-F1": { claim: "3倍", category: "number", basis: { refs: ["A-S2"] } } }));
@@ -309,6 +313,21 @@ test("refs-merge は部分ファイルを 1 つにまとめ、場所を書き直
     expect(stale.stderr).toContain("different keys: verifiedAt");
     expect(stale.stderr).toContain("Remove older partial files from the inputs");
     expect(readFileSync(join(dir, "refs.json"), "utf8")).toBe(before);
+    // 読めない入力があれば何も書かない
+    writeFileSync(join(dir, "broken.json"), "{");
+    const broken = await run("a/part.json", "broken.json", "--out", "broken-out.json");
+    expect(broken.code).toBe(2);
+    expect(() => readFileSync(join(dir, "broken-out.json"))).toThrow();
+    expect((await run("a/part.json")).stderr).toContain("--out");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("refs-merge は台帳の実体を基準に相対パスを比較して書き直す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-refs-merge-"));
+  const { write, ledger, run } = mergeFixture(dir);
+  try {
+    write("a/report.pdf", "a"); write("b/report.pdf", "b");
+    write("a/part.json", ledger({ "A-S2": { title: "A の PDF", location: "report.pdf" } }));
     // 同じ ID・同じ文字の report.pdf でも、別のフォルダーなら別の文書
     write("x/part.json", ledger({ S: { title: "PDF", location: "../a/report.pdf" } }));
     write("y/part.json", ledger({ S: { title: "PDF", location: "../b/report.pdf" } }));
@@ -320,6 +339,13 @@ test("refs-merge は部分ファイルを 1 つにまとめ、場所を書き直
     mkdirSync(join(dir, "out"));
     expect((await run("alias.json", "--out", "out/refs.json")).code).toBe(0);
     expect(JSON.parse(readFileSync(join(dir, "out/refs.json"), "utf8")).sources["A-S2"].location).toBe("../a/report.pdf");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("refs-merge と refs-dump はシンボリックリンクの後の .. を OS の順で解く", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-refs-merge-"));
+  const { write, ledger, run } = mergeFixture(dir);
+  try {
     // リンクの後の .. は、字面を縮める前に OS の順で解く。読む台帳と location の基準を同じ実体にする
     write("part.json", ledger({ S: { title: "外側", location: "report.pdf" } }));
     write("report.pdf", "外側の PDF");
@@ -345,12 +371,6 @@ test("refs-merge は部分ファイルを 1 つにまとめ、場所を書き直
       expect(readFileSync(join(target, "..", location), "utf8")).toBe(JSON.stringify("内側の PDF"));
       expect(readFileSync(join(dir, "merged.json"), "utf8")).toBe("変更しない");
     }
-    // 読めない入力があれば何も書かない
-    writeFileSync(join(dir, "broken.json"), "{");
-    const broken = await run("a/part.json", "broken.json", "--out", "broken-out.json");
-    expect(broken.code).toBe(2);
-    expect(() => readFileSync(join(dir, "broken-out.json"))).toThrow();
-    expect((await run("a/part.json")).stderr).toContain("--out");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

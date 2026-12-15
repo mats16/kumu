@@ -41,7 +41,7 @@ export async function claimWorkflow(id: string, key: string, settings = process.
   const snapshot = updateRun(id, run => {
     const state = run.states[key], step = run.graph.steps[key];
     if (state?.status !== "ready" || !step) throw new KumuError("Choose a ready step from workflow_status.");
-    if (step.kind === "approval") throw new KumuError("Ask the user for approval, then record their decision with workflow_decide.");
+    if (step.kind === "approval") throw new KumuError("Wait for approval in Live or record the user decision with workflow_decide.");
     state.status = "running";
     state.visits++;
     state.claim = claim;

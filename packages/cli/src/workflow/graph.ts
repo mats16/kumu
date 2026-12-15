@@ -9,6 +9,7 @@ const scalar = z.union([z.string(), z.number(), z.boolean()]);
 export const outputSchema = z.record(id, scalar);
 const condition: z.ZodType<Condition> = z.lazy(() => z.union([
   z.strictObject({ field: text, eq: scalar }), z.strictObject({ field: text, gt: z.number() }),
+  z.strictObject({ field: text, lte: z.number() }),
   z.strictObject({ all: z.array(condition).min(1) }), z.strictObject({ any: z.array(condition).min(1) }),
   z.strictObject({ not: condition }),
 ]));
@@ -67,7 +68,7 @@ export function parseGraph(value: unknown): Workflow {
       const input = steps[source]!;
       const types: Record<string, string> = { ...(input.kind === "agent" ? input.output : {}), result: "string" };
       if (!field || rest.length || !Object.hasOwn(types, field)) throw invalid(field ?? "", Object.keys(types));
-      if (types[field] !== typeof ("eq" in c ? c.eq : c.gt))
+      if (types[field] !== ("eq" in c ? typeof c.eq : "number"))
         throw new KumuError(`Check the value type for ${c.field}.`);
       if (field === "result" && "eq" in c && !outcomes(input).includes(String(c.eq))) throw invalid(String(c.eq), outcomes(input));
     }
@@ -103,7 +104,7 @@ function matches(run: Run, c: Condition): boolean {
   const [key, field] = c.field.split(".");
   const state = run.states[key!]!;
   const value = field === "result" ? state.result : state.output?.[field!];
-  return "eq" in c ? value === c.eq : typeof value === "number" && value > c.gt;
+  return "eq" in c ? value === c.eq : typeof value === "number" && ("gt" in c ? value > c.gt : value <= c.lte);
 }
 
 function refresh(run: Run) {

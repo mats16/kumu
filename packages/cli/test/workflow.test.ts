@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { agent, command, parallel, revise, when, workflow } from "../src/workflow.ts";
 import { current, finish, newRun, parseGraph } from "../src/workflow/graph.ts";
 import { CHROME, japaneseHome, openChrome, ROOT, startLive } from "./live-server.ts";
 
@@ -17,6 +18,39 @@ const graph = {
   },
 };
 const cli = join(ROOT, "packages/cli/src/cli.ts");
+
+test("配列の順序、並行工程の合流、分岐全体の除外をグラフに変換する", () => {
+  const graph = parseGraph(workflow("Draft", [
+    agent("plan", "Plan", { results: ["slides", "document"], output: { pages: "number" } }),
+    when({ plan: "slides", "plan.pages": { gt: 10 } }, [
+      agent("trial", "Test"),
+      command("lint", ["kumu", "lint", "deck.json"], { on: { failure: revise("trial") } }),
+    ], agent("short", "Short")),
+    parallel([agent("draft", "Draft"), agent("render", "Render")], agent("sources", "Sources")),
+    agent("review", "Review"),
+  ]));
+  expect(graph.steps.review!.dependsOn).toEqual(["render", "sources"]);
+  const run = newRun(graph, ".", "test");
+  finish(run, "plan", "slides", "", { pages: 10 });
+  expect(current(run).ready).toEqual(["short"]);
+  expect(run.states.lint!.status).toBe("skipped");
+  finish(run, "short", "done");
+  expect(current(run).ready).toEqual(["draft", "sources"]);
+  finish(run, "draft", "done");
+  finish(run, "render", "done");
+  expect(current(run).ready).toEqual(["sources"]);
+  finish(run, "sources", "done");
+  expect(current(run).ready).toEqual(["review"]);
+});
+
+test("明示的な依存は宣言順に依存せず、重複した工程名や空の分岐は拒否する", () => {
+  const draft = agent("draft", "Write");
+  const graph = parseGraph(workflow("DAG", parallel(agent("check", "Check", { dependsOn: ["draft"] }), draft)));
+  expect(current(newRun(graph, ".", "test")).ready).toEqual(["draft"]);
+  expect(() => workflow("Duplicate", [draft, draft])).toThrow("Duplicate");
+  expect(() => workflow("Empty", parallel())).toThrow("branches");
+  expect(() => parseGraph(workflow("Typo", [draft, when({ draft: "don" }, agent("check", "Read"))]))).toThrow("done");
+});
 
 test("工程名、条件、未知の設定、依存の循環を検査する", () => {
   const parse = (changes: object) => parseGraph({ ...graph, steps: { ...graph.steps, last: { kind: "agent", prompt: "Go", ...changes } } });
@@ -59,10 +93,10 @@ async function connect(cwd: string, home: string) {
   return { client, call };
 }
 
-function install(home: string) {
+function install(home: string, maxVisits = 2) {
   mkdirSync(join(home, "workflows"));
   const file = join(home, "workflows/review.workflow.ts");
-  writeFileSync(file, "export default " + JSON.stringify(graph));
+  writeFileSync(file, "export default " + JSON.stringify({ ...graph, steps: { ...graph.steps, draft: { ...graph.steps.draft, maxVisits } } }));
   return file;
 }
 
@@ -115,13 +149,13 @@ test("MCP だけで定義を読み込み、検証、差し戻し、停止、再�
   } finally { await client.close(); rmSync(cwd, { recursive: true, force: true }); }
 }, 30000);
 
-test.skipIf(!existsSync(CHROME))("Live は MCP の更新と指摘を自動表示し、操作を受け付けない", async () => {
+test.skipIf(!existsSync(CHROME))("Live で MCP の進捗を確認し、却下、再試行、承認を記録する", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "kumu-workflows-")), home = japaneseHome(cwd);
   const { client, call } = await connect(cwd, home);
   const start = await startLive(["live", "--no-open"], { cwd, home });
   const chrome = await openChrome(join(cwd, ".profile"));
   try {
-    install(home);
+    install(home, 1);
     writeFileSync(join(cwd, "input.json"), "{}");
     const { runId } = await call("workflow_start", { name: "review" });
     const claim = (step: string) => call("workflow_claim", { runId, step });
@@ -137,13 +171,23 @@ test.skipIf(!existsSync(CHROME))("Live は MCP の更新と指摘を自動表示
     const { revision } = await claim("check");
     await chrome.until('document.body.innerText.includes("Validate")', "承認待ちにならない");
     expect(await chrome.evaluate('document.querySelector(".workflow-graph path[stroke-dasharray] title")?.textContent')).toBe("reject → draft");
-    expect(await chrome.evaluate('document.querySelector(".workflows section button")')).toBeNull();
-    const decision = { runId, revision, step: "review", action: "approve", note: "OK" };
-    const response = await fetch(new URL("/api" + new URL(link).pathname, link), {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(decision),
+    const click = (index: number) => chrome.evaluate(`window.prompt = () => "Feedback"; document.querySelectorAll(".workflows section button")[${index}].click()`);
+    await click(1);
+    await chrome.until('document.querySelector(".workflows .pick-badge").classList.contains("paused")', "差し戻しで停止しない");
+    const url = new URL("/api" + new URL(link).pathname, link);
+    const post = (action: string) => fetch(url, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ runId, revision, step: "review", action }),
     });
-    expect(response.status).toBe(404);
-    await call("workflow_decide", decision);
+    expect((await post("approve")).ok).toBe(false);
+    expect((await post("release")).ok).toBe(false);
+    await click(0);
+    await chrome.until('document.querySelector(".workflows .pick-badge").classList.contains("running")', "再試行できない");
+    await call("workflow_complete", { runId, step: "draft", claim: (await claim("draft")).claim });
+    await claim("check");
+    await chrome.until('document.body.innerText.includes("Validate")', "再承認待ちにならない");
+    await click(0);
     await chrome.until('document.querySelector(".workflows .pick-badge").classList.contains("completed")', "承認結果が表示されない");
+    expect((await call("workflow_status", { runId })).history.at(-1)).toMatchObject({ result: "approve", note: "Feedback" });
   } finally { await client.close(); await chrome.close(); await start.stop(); rmSync(cwd, { recursive: true, force: true }); }
 }, 30000);

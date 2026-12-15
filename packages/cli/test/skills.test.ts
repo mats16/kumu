@@ -47,10 +47,10 @@ test("同梱の deck-flow は規模別の分岐、並行レビュー、修正と
     const path = join(cwd, "sample.ts");
     writeFileSync(path, file);
     const graph = parseGraph((await import(path)).default(sdk));
-    function follow(stop: string, pages = 10, request = "new", round = false) {
+    function follow(stop: string, pages = 10, request = "new", round = false, planReview = "accepted") {
       const run = newRun(graph, ".", "test");
       const results: Record<string, string> = { request, brief: "ready", plan: pages ? "slides" : "document",
-        planReview: "accepted", sourcePass1: "clear", sourcePass2: "clear", trialReview: "accepted", assign: "split",
+        planReview, sourcePass1: "clear", sourcePass2: "clear", trialReview: "accepted", assign: "split",
         inspect: "ready", review: round ? "fixes" : "clear", verifyFixes: "anotherRound", deliveryCheck: "ready", deliver: "delivered" };
       for (let i = 0; i < 100; i++) {
         const { ready } = current(run);
@@ -64,6 +64,9 @@ test("同梱の deck-flow は規模別の分岐、並行レビュー、修正と
     }
     expect(follow("planReview").ready).toEqual(["planReview", "sourcePass1"]);
     expect(follow("writeSlides").states.shortPlan!.status).toBe("completed");
+    expect(follow("writeSlides", 11).states.outline!.status).toBe("completed");
+    expect(follow("writeSlides", 30, "new", false, "validTrials").states.trials!.status).toBe("skipped");
+    expect(follow("", 31, "new", false, "outlineOnly").history.slice(-2).map(h => h.step)).toEqual(["deliverOutline", "close"]);
     expect(follow("writeSlides", 20).states.trials!.status).toBe("skipped");
     expect(follow("writeSlides", 21).states.trials!.status).toBe("completed");
     expect(follow("splitSlides", 31).ready).toEqual(["splitSlides"]);

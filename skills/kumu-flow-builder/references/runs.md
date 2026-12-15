@@ -1,6 +1,6 @@
 # Local TypeScript workflows
 
-Manage runs through the local kumu MCP server. Clients with the same KUMU_HOME share saved runs. The Live picker and previews offer a read-only Workflows page with the dependency graph, step details and history.
+Manage runs through the local kumu MCP server. Clients with the same KUMU_HOME share saved runs. Open Workflows in the Live picker or a preview to see the dependency graph, details and history for runs in that folder and below. A person can approve or reject a gate and allow a retry there. Live cannot start runs, claim work or execute commands.
 
 ## Start a run
 
@@ -21,31 +21,48 @@ The directory defaults to the client working directory. The run saves the valida
 - `workflow_list` accepts an optional `directory`. `workflow_status` takes `runId`. Read `graph.steps`, `states`, `ready` and `history`.
 - `workflow_claim` takes `runId` and `step`. Separate workers can claim different ready steps. For agent work, keep the returned `claim`, follow the prompt using the CLI, then submit `workflow_complete` with `runId`, `step`, `claim`, `result`, optional `output` object and optional `note`. Stale claims cannot submit. Coordinate file edits separately.
 - Claiming a command immediately executes its fixed argument array in the run directory without a shell. The program name `kumu` selects this installation. Exit zero yields `success`. Errors, timeout (30 seconds), output overflow (1 MiB per stream) or failed verification yield `failure`. Inspect history before retrying side effects. No scheduler starts commands automatically.
-- `workflow_decide` takes `runId`, `step`, current `revision`, `action` and a nonempty `note`. At an approval step ask the user in conversation and record their explicit decision with `approve` or `reject`. Include their reason in the note. The tool records the decision and cannot independently authenticate the speaker.
+- `workflow_decide` takes `runId`, `step`, current `revision`, `action` and a nonempty `note`. At an approval step wait for a decision in Live or ask the user in conversation and record their explicit decision with `approve` or `reject`. Check the latest status before submitting. Include their reason in the note. The tool records the decision and cannot independently authenticate the speaker.
 - Use `retry` to allow one more attempt on a failed or paused step. For an abandoned claim, stop the worker and inspect partial writes before using `release`. Release does not terminate processes.
 
-## Write a graph
+## Write a workflow
 
-Import from `@mats16/kumu/workflow` with the npm package installed, or export a factory receiving the same helpers as in the [slide example](../examples/slides.workflow.ts).
+An array runs in order. `parallel` opens independent branches and waits for all of them. `when` applies a condition to a step or a whole branch. A branch can be an array or the result of a TypeScript function. The [slide example](../examples/slides.workflow.ts) uses the helpers supplied by the MCP server. A module with a local npm installation can import them directly.
 
 ```ts
-import { defineWorkflow, agent, command, approval, fileExists, gt, revise } from "@mats16/kumu/workflow";
+import { workflow, agent, command, approval, parallel, when, revise } from "@mats16/kumu/workflow";
 
-export default defineWorkflow({
-  name: "Page review",
-  steps: {
-    accept: approval({ dependsOn: ["lint", "longReview"], prompt: "Accept this version?", on: { reject: revise("draft") } }),
-    draft: agent({ prompt: "Write deck.json and report pageCount.", output: { pageCount: "number" }, verify: [fileExists("deck.json")] }),
-    lint: command({ dependsOn: ["draft"], run: ["kumu", "lint", "deck.json"], on: { failure: revise("draft") } }),
-    longReview: agent({ dependsOn: ["draft"], when: gt("draft.pageCount", 20), prompt: "Check the chapter sequence." }),
-  },
-});
+export default workflow("Page review", [
+  agent("draft", "Write deck.json and report pageCount.", {
+    files: ["deck.json"], output: { pageCount: "number" },
+  }),
+  parallel(
+    command("lint", ["kumu", "lint", "deck.json"], { on: { failure: revise("draft") } }),
+    when({ "draft.pageCount": { gt: 20 } }, agent("chapters", "Check chapter order.")),
+  ),
+  approval("accept", "Accept this version?", { on: { reject: revise("draft") } }),
+]);
 ```
 
-- Step order is immaterial. Dependencies form a DAG. All parents must complete or skip. A false condition skips the step and satisfies its dependency. Repeat the guard downstream when the whole branch should skip.
-- Submit declared outputs as strings, numbers or booleans, e.g. `{"pageCount":22}`. Combine `eq("step.result", "done")`, `gt("step.field", 20)`, `all(...)`, `any(...)` and `not(...)` over ancestors. Missing values compare false. Conditions are serializable expressions.
-- Agent results are the keys of `on`, defaulting to `done`. Use `complete()`, `retry()`, `pause()`, `fail()` or `revise("ancestor")`. Commands default to completing on success and failing on failure. Approvals default to completing on approve and failing on reject. File checks require regular files inside the root.
-- A return resets the target and its descendants, including their outputs and outstanding agent claims. It preserves independent branches and history. Wait for affected commands to finish. A retry resets only that step. `maxVisits` defaults to three attempts per step across returns. A further attempt pauses for a decision.
+Each step has a unique ID. Agent and approval steps take a prompt. Commands take an argument array. The optional third argument holds checks and outcomes.
+
+- `files` requires regular files inside the material directory. `output` declares strings, numbers or booleans for agent work. Submit values such as `{"pageCount":22}` with `workflow_complete`.
+- `results` lists successful agent outcomes. `on` maps additional outcomes to `revise("ancestor")`, `retry()`, `pause()`, `fail()` or `complete()`. With neither option the result is `done`. Commands use `success` and `failure`. Approvals use `approve` and `reject`. Failure and rejection stop their branch unless mapped to another action.
+- `when({ plan: "slides" }, slides, document)` selects a route from the result of an earlier step. The third argument is optional. A list such as `{ request: ["new", "majorFix"] }` matches any listed value. Multiple fields must all match. Use `"step.field"` for an output, with an exact value, `{ gt: 20 }` or `{ lte: 10 }`. A missing value does not match. Both the selected and skipped paths appear in Live.
+- A return resets the target and all descendants including their outputs and agent claims. Independent branches keep their work. The return waits for affected commands to finish. A retry resets only its step. `maxVisits` defaults to three attempts per step across returns. A further attempt pauses for a decision.
+
+## Declare dependencies in any order
+
+For a DAG, put the nodes in one `parallel` block. Add edges with `dependsOn`. These dependencies are in addition to any preceding sequence. The loader rejects cycles, missing steps, invalid return targets and conditions on unrelated steps.
+
+```ts
+import { workflow, parallel, agent } from "@mats16/kumu/workflow";
+
+export default workflow("Independent checks", parallel(
+  agent("deliver", "Report findings.", { dependsOn: ["facts", "layout"] }),
+  agent("facts", "Verify claims."),
+  agent("layout", "Inspect page images."),
+));
+```
 
 ## Desk Tools example
 

@@ -141,8 +141,8 @@ import type { BuiltinElementJson } from "${entry}";
   mkdirSync(workflows, { recursive: true });
   copyFileSync(flow, join(workflows, "slides.workflow.ts"));
   copyFileSync(deskFlow, join(workflows, "deck-flow.workflow.ts"));
-  writeFileSync(join(workflows, "trial.workflow.ts"), `import { defineWorkflow, agent } from "@mats16/kumu/workflow";
-export default defineWorkflow({name: "Trial", steps: {draft: agent({prompt: "Write"})}});`);
+  writeFileSync(join(workflows, "trial.workflow.ts"), `import { workflow, agent } from "@mats16/kumu/workflow";
+export default workflow("Trial", [agent("draft", "Write")]);`);
   run(join(root, "node_modules/.bin/tsc"), ["--noEmit", "--strict", "--module", "nodenext", "--skipLibCheck", join(workflows, "trial.workflow.ts"), flow, deskFlow]);
   const mcp = new Client({ name: "node-smoke", version: "1" });
   try {

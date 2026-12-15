@@ -1,28 +1,41 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { lstatSync, realpathSync, statSync } from "node:fs";
+import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, relative, resolve, sep, isAbsolute } from "node:path";
 import { promisify } from "node:util";
 import { KumuError } from "@kumu/core/errors";
 import { cliArgs } from "../cli-args.ts";
 import { ENV } from "../config.ts";
-import { importLocalModule } from "../source-file.ts";
+import { inputFile } from "@kumu/core/fs";
+import { parseJson } from "@kumu/core/json";
 import { kumuHome } from "@kumu/core/home";
-import * as sdk from "../workflow.ts";
-import type { Output } from "../workflow.ts";
+import type { Output } from "./types.ts";
 import { current, discardCommand, finish, newRun, parseGraph, record, type Run } from "./graph.ts";
 import { readRun, saveRun, stale, updateRun } from "./store.ts";
 
-export async function startWorkflow(name: string, directory: string) {
+export function loadWorkflow(name: string) {
   if (!/^[a-zA-Z0-9_-]+$/.test(name)) throw new KumuError("Use a workflow name without a path or extension.");
+  const dir = join(kumuHome(), "workflows");
+  const file = join(dir, name + ".workflow.json");
+  if (!lstatSync(file, { throwIfNoEntry: false })?.isFile())
+    throw new KumuError(`Install a reviewed JSON workflow as a regular file at ${file}.`);
+  const value = inputFile(file, () => parseJson(readFileSync(file, "utf8"), { rejectDuplicateKeys: true }));
+  return parseGraph(value, path => {
+    const source = resolve(dir, path);
+    if (isAbsolute(path) || path.split(/[\\/]/).includes("..") || !lstatSync(source, { throwIfNoEntry: false })?.isFile())
+      throw new KumuError(`Use a relative Markdown instruction file inside ${dir}: ${path}`);
+    const rel = relative(realpathSync(dir), realpathSync(source));
+    if (isAbsolute(rel) || rel.startsWith(".." + sep)) throw new KumuError(`Keep instructions inside ${dir}: ${path}`);
+    const prompt = inputFile(source, () => readFileSync(source, "utf8")).trim();
+    if (!prompt) throw new KumuError(`Write an instruction in ${source}.`);
+    return prompt;
+  });
+}
+
+export function startWorkflow(name: string, directory: string) {
   const root = realpathSync.native(directory);
   if (!statSync(root).isDirectory()) throw new KumuError("Pass a material directory.");
-  const file = join(kumuHome(), "workflows", name + ".workflow.ts");
-  if (!lstatSync(file, { throwIfNoEntry: false })?.isFile())
-    throw new KumuError(`Install a reviewed workflow as a regular file at ${file}.`);
-  const value = (await importLocalModule(file)).default;
-  const graph = parseGraph(typeof value === "function" ? await value(sdk) : value);
-  return saveRun(newRun(graph, root, randomUUID()));
+  return saveRun(newRun(loadWorkflow(name), root, randomUUID()));
 }
 
 export const workflowStatus = (id: string) => current(readRun(id));
@@ -55,8 +68,11 @@ export async function claimWorkflow(id: string, key: string, settings = process.
   let result = "success", note = "";
   try {
     if (realpathSync.native(snapshot.root) !== snapshot.root) throw new KumuError("Restore the trusted material directory.");
+    const timeout = 30_000, deadline = performance.now() + timeout;
     const { stdout, stderr } = await promisify(execFile)(program === "kumu" ? process.execPath : program!,
-      program === "kumu" ? [...cliArgs(), ...args] : args, { cwd: snapshot.root, env, timeout: 30000, maxBuffer: 1024 * 1024 });
+      program === "kumu" ? [...cliArgs(), ...args] : args, { cwd: snapshot.root, env, timeout, killSignal: "SIGKILL", maxBuffer: 1024 * 1024 });
+    // 子孫が出力を開いたままだと、タイムアウト時にも親の終了コード 0 が返る。
+    if (performance.now() >= deadline) throw new KumuError("Workflow command timed out after 30 seconds.");
     note = stdout + stderr;
     verify(readRun(id), key);
   } catch (error) {

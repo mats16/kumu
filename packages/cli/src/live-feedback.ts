@@ -63,12 +63,12 @@ export function liveInbox(url: string): string {
 }
 
 const shellArg = (value: string): string => /^[a-zA-Z0-9_./:-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
-const pollCommand = (url: string, dir: string): string => `kumu live-poll ${url} --out ${shellArg(dir)}`;
+const pollCommand = (url: string, dir: string): string => `kumu live-poll ${shellArg(url)} --out ${shellArg(dir)}`;
 
 /** 次に打つコマンド。Agent が skill を読んでいなくても、出力の next だけで受信を続けられるようにする */
 export const liveNext = {
   start: (url: string, dir: string) => `Keep kumu live running. Run this command in the background if possible, otherwise in the foreground. It waits up to 50 seconds for user feedback. Follow next in the result.\n${pollCommand(url, dir)}`,
-  feedback: (url: string, dir: string, id: string, imagePath: string) => `Use the user's prompt, comments, strokes and image (${imagePath}) to edit the source or propose alternatives. When done, acknowledge completion, then wait for more feedback.\nkumu live-poll ${url} --ack ${id} --out ${shellArg(dir)}\n${pollCommand(url, dir)}`,
+  feedback: (url: string, dir: string, id: string, imagePath: string) => `Use the user's prompt, comments, strokes and image (${imagePath}) to edit the source or propose alternatives. When done, acknowledge completion, then wait for more feedback.\nkumu live-poll ${shellArg(url)} --ack ${id} --out ${shellArg(dir)}\n${pollCommand(url, dir)}`,
   timeout: (url: string, dir: string) => `No feedback yet. Repeat this command while the user is using kumu live. Stop when the user says the session is over.\n${pollCommand(url, dir)}`,
   ack: (url: string, dir: string) => `Completion acknowledged. Wait for more feedback.\n${pollCommand(url, dir)}`,
 };
@@ -77,7 +77,7 @@ export const liveNext = {
 export async function pollLiveFeedback(address: string, outDir?: string, ack?: string, signal?: AbortSignal): Promise<unknown> {
   let base: URL;
   try { base = new URL(address); } catch { throw new KumuError("Pass live-poll the /slides or /canvas URL printed by kumu live"); }
-  if (base.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(base.hostname) || base.username || base.password || base.search || base.hash || !/^\/(?:s\/[a-f0-9-]{36}\/)?(slides|canvas)$/.test(base.pathname))
+  if (base.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(base.hostname) || base.username || base.password || base.search || base.hash || !/^\/(?:s\/[a-f0-9-]{36}\/)?(slides|canvas)(?:\/(?:[^/]+\/)*[^/]+\.json)?$/i.test(base.pathname))
     throw new KumuError("Pass live-poll the URL printed by kumu live (http://127.0.0.1:<port>/slides or /canvas)");
   if (ack && !/^[a-f0-9]{12}$/.test(ack)) throw new KumuError("Pass the received instruction id to --ack");
   if (!ack && !outDir) throw new KumuError("Specify where to save annotated images with live-poll --out <dir>");

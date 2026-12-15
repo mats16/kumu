@@ -75,6 +75,7 @@ async function attach(argv: string[], docs: boolean) {
     throw new KumuError(`Live is running kumu ${state.version}. Close its clients before starting kumu ${version}.`);
   }
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith("KUMU_")));
+  if (argv[0] === "mcp" && argv[1] === "--claude-channel") env.CLAUDE_CODE_SESSION_ID = process.env.CLAUDE_CODE_SESSION_ID;
   socket.write(JSON.stringify({ docs, argv, cwd: process.cwd(), env, proof: proof(state.token, challenge) }) + "\n");
   if (argv[0] === "mcp" && await readLine(socket) !== "ok") throw new KumuError("Live authentication failed.");
   socket.setTimeout(0);

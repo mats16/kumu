@@ -18,7 +18,7 @@ import type { UiSettings } from "../../config.ts";
 function Live({ onHome }: { onHome(e: MouseEvent): void }) {
   const session = useLive();
   const [editing, setEditing] = useState("");
-  const api = useMemo(() => clients(session?.previewId ?? ""), [session?.previewId]);
+  const api = useMemo(() => clients(session?.previewId ?? "", session?.mode === "channel"), [session?.previewId, session?.mode]);
   if (!session) return <div class="live-wait"><Spinner>{tr("Loading…", "読み込み中…")}</Spinner></div>;
   document.title = session.title || "kumu live";
   // 最初の組み立てに失敗したときは、直して保存するまで理由だけを見せる（組めたら同じタブで描く）
@@ -34,11 +34,11 @@ function Live({ onHome }: { onHome(e: MouseEvent): void }) {
           : <DocsApp home={home} input={session.input} title={title} revision={session.revision} error={session.error} />}
       {editing === session.previewId && session.metadata && <Metadata session={session} close={() => setEditing("")} />}
       {/* チャットを開くと詳細の表示先が変わるので、読み上げ先は固定する。 */}
-      {session.mode === "claude" && <div class="live-preview-alert" role="alert">
+      {(session.mode === "claude" || session.mode === "channel") && <div class="live-preview-alert" role="alert">
         {session.error && <span key={session.error}>{repairLabel()}</span>}
       </div>}
       {session.error && <pre class={session.kind === "canvas" ? "live-canvas-error" : "live-build-error"}
-        role={session.mode === "claude" ? undefined : "alert"}>{session.error}</pre>}
+        role={(session.mode === "claude" || session.mode === "channel") ? undefined : "alert"}>{session.error}</pre>}
     </LiveApi.Provider>
   );
 }

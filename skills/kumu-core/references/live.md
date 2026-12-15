@@ -12,17 +12,43 @@
 
 The first `kumu mcp` or `kumu live` starts a loopback server. Other connections using the same `KUMU_HOME` (default `~/.kumu`) share that process and port. Each connection keeps its own working directory and build settings. The server inherits executable search paths and credentials from the first launch. Use separate homes for different accounts or trust boundaries. Close all clients before switching versions. The server exits after 60 seconds without clients. A browser tab alone does not keep it alive.
 
+## Claude Code Channels
+
+For chat with the current interactive Claude Code session, configure the local stdio server in a trusted project’s `.mcp.json`. Use an absolute path to the updated `kumu` executable if it is not on PATH.
+
+```json
+{
+  "mcpServers": {
+    "kumu": { "command": "kumu", "args": ["mcp", "--claude-channel"] }
+  }
+}
+```
+
+Start `claude --dangerously-load-development-channels server:kumu` interactively. Review the server and channel prompts before accepting. This development flag opts a custom server into Claude Code’s research preview. It does not work with `claude -p`. Team and Enterprise organizations must enable Channels. See the [Claude Code Channels reference](https://code.claude.com/docs/en/channels-reference).
+
+Call `live_open` with the file in that session and use the exact returned URL. The chat heading shows **Claude Code · Channels**. An ordinary CLI preview or picker tab does not forward chat to this connection. Keep the preview URL private. Anyone with access can read the whole connected conversation, including other files discussed in that session, and send instructions. Reopening the file on another connection creates a separate preview. Closing the connection invalidates its links.
+
+For Slides, Canvas and Docs, Send pushes one `notifications/claude/channel` event with the Live session ID and request ID in `meta`. The JSON content contains the absolute file path, prompt, selection or build error, and local attachment paths. Inspect current files before editing. Attached images last until the preview closes. The connected session controls model choice, replies and permissions. Sending never polls, retries automatically or falls back to a second SDK conversation. A send confirms the transport write only. Check the terminal for receipt before resending. If nothing arrives, check the startup channel notice, organization policy and `/mcp`.
+
+### Conversation history
+
+The open chat panel reads Claude Code’s saved conversation every two seconds while visible. The heading shows the Claude Code session ID. User messages and assistant text are visible, with tool names in collapsed sections. Tool inputs, tool results and thinking blocks are omitted. Replies appear after Claude Code writes them. Live neither resumes the conversation nor saves a copy.
+
+No hook is required. Live checks the Claude Code session ID against the exact `live_open` tool call and its returned Live ID. If the environment omits the conversation ID, only a unique match in the working directory is accepted. With missing or ambiguous history, use the terminal. Sending remains bound to the original MCP connection.
+
 ## Tools
+
+These descriptions cover ordinary MCP connections. In Channels mode, `live_open` opens private chat previews for all three formats and the server omits `live_wait` and `live_ack`.
 
 - `live_open` takes `{"file":"/work/deck.json"}` and returns `{sessionId,url,reused}`. Give the user the complete URL. Relative paths resolve from the stdio client's working directory. Slides and Canvas use external feedback. Docs has a preview without chat. A matching file and settings share one preview, including selections and feedback.
 - `live_list` returns this connection's open files, IDs and URLs. `live_close` takes `{sessionId}` and releases this connection's preview. A disconnect releases all its previews. Closing the last reference drops the in-memory queue, so finish pending feedback first.
 - `live_wait` takes `{sessionId}` and waits up to 50 seconds for a Slides or Canvas instruction. A timeout permits another wait. The feedback includes the user's prompt, imagePath, feedbackPath and baseHash. Check the source against baseHash before editing. `live_ack` takes `{sessionId,id}` after handling an instruction. Until acknowledged, the instruction can be delivered again. Use one receiver per shared preview.
 - `live_propose` takes `{sessionId,target,variants?}` for Slides. A target such as `p01.json#/body/0` identifies the element. Omitting variants generates alternatives. See [slide feedback](../../kumu-slides/references/live.md) for the variant format.
 
-The `workflow_start`, `workflow_list`, `workflow_status`, `workflow_claim`, `workflow_complete` and `workflow_decide` MCP tools manage [saved workflows](../../kumu-flow-builder/references/runs.md). Open Workflows from the picker or a preview to see progress and history, approve or reject a gate, or allow a retry.
+The `workflow_schema`, `workflow_validate`, `workflow_start`, `workflow_list`, `workflow_status`, `workflow_claim`, `workflow_complete` and `workflow_decide` MCP tools manage [saved workflows](../../kumu-flow-builder/references/runs.md). Open Workflows from the picker or a preview to see progress and history, approve or reject a gate, or allow a retry.
 
 ## Direct connections
 
-`kumu live <file> --no-open --feedback` shares a matching Slides or Canvas preview with MCP. The default chat mode has its own preview. Each folder picker keeps one active preview per format. The first launcher can request a port with `--port`. Later requests must match it or omit the flag. The URL may include a prefix such as `/s/<id>`. For example, a preview at `/s/<id>/slides` uses `/api/s/<id>/slides/proposals`. Pass the full preview URL unchanged to `kumu live-poll`.
+`kumu live <file> --no-open --feedback` shares a matching Slides or Canvas preview with MCP. The default chat mode has its own preview. The folder picker uses root-relative file paths after the format, e.g. `/slides/team/deck.json#p3`, `/canvas/map.json` or `/docs/report/doc.json`. Open links in separate tabs to work on multiple files. Reopening the same file shares its preview. Each opened file stays watched until the picker session ends. For API requests, prepend `/api` to the preview pathname, including any session prefix and file path. Omit the page fragment. The first launcher can request a port with `--port`. Later requests must match it or omit the flag. The URL may include a prefix such as `/s/<id>`. For example, a preview at `/s/<id>/slides` uses `/api/s/<id>/slides/proposals`. Pass the full preview URL unchanged to `kumu live-poll`.
 
 Streamable HTTP clients can connect while Live runs. Read the current `url` and `token` from `$KUMU_HOME/state/live.json` and send `Authorization: Bearer <token>`. Keep the token private. It grants local tool access. Use absolute file paths over HTTP. HTTP sessions expire after five minutes without a request. The endpoint and token change on restart.

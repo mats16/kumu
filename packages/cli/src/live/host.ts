@@ -80,7 +80,7 @@ export async function host(token: string, requestedPort = "0") {
     const client = liveClient(hello, mcp ? undefined : notice => socket.write(JSON.stringify(notice) + "\n"));
     socket.once("close", () => live.disconnect(client));
     if (mcp) {
-      const server = liveMcp(live, client);
+      const server = liveMcp(live, client, hello.argv[1] === "--claude-channel");
       socket.once("close", () => void server.close());
       await server.connect(new StdioServerTransport(socket, socket));
       started = true;

@@ -135,15 +135,14 @@ import type { BuiltinElementJson } from "${entry}";
   assert.equal(search("search", "原稿検").matches[0].snippet, "原稿検索");
   assert.equal(search("index", "--status").files, 1);
   const skillsRes = JSON.parse(run("npx", ["--no-install", "kumu", "skills", "--out", join(d, "skills-out")]));
-  const flow = join(d, "skills-out/kumu-flow-builder/examples/slides.workflow.ts");
-  const deskFlow = join(d, "skills-out/kumu-flow-builder/examples/deck-flow.workflow.ts");
+  const examples = join(d, "skills-out/kumu-flow-builder/examples");
   const workflows = join(searchEnv.KUMU_HOME, "workflows");
   mkdirSync(workflows, { recursive: true });
-  copyFileSync(flow, join(workflows, "slides.workflow.ts"));
-  copyFileSync(deskFlow, join(workflows, "deck-flow.workflow.ts"));
-  writeFileSync(join(workflows, "trial.workflow.ts"), `import { workflow, agent } from "@mats16/kumu/workflow";
-export default workflow("Trial", [agent("draft", "Write")]);`);
-  run(join(root, "node_modules/.bin/tsc"), ["--noEmit", "--strict", "--module", "nodenext", "--skipLibCheck", join(workflows, "trial.workflow.ts"), flow, deskFlow]);
+  for (const name of ["slides", "deck-flow", "release-notes"]) {
+    const file = name + ".workflow.json";
+    copyFileSync(join(examples, file), join(workflows, file));
+  }
+  cpSync(join(examples, "instructions"), join(workflows, "instructions"), { recursive: true });
   const mcp = new Client({ name: "node-smoke", version: "1" });
   try {
     await mcp.connect(new StdioClientTransport({ command: process.execPath, args: ["node_modules/@mats16/kumu/cli.js", "mcp"],
@@ -153,8 +152,32 @@ export default workflow("Trial", [agent("draft", "Write")]);`);
       assert.ok(!res.isError, res.content[0].text);
       return JSON.parse(res.content[0].text);
     };
-    assert.deepEqual((await call("workflow_start", { name: "trial" })).ready, ["draft"]);
-    assert.deepEqual((await call("workflow_start", { name: "deck-flow" })).ready, ["request"]);
+    assert.equal((await call("workflow_schema", {})).type, "object");
+    assert.match((await call("workflow_validate", { name: "slides" })).steps.review.prompt, /Review the slides/);
+    // スライドのない作業フォルダーで、コマンド失敗と承認却下の両方から復帰する。
+    {
+      const directory = join(d, "notes");
+      mkdirSync(directory);
+      const { runId, ready } = await call("workflow_start", { name: "release-notes", directory });
+      assert.deepEqual(ready.sort(), ["Draft notes", "Verify issues"]);
+      const claim = step => call("workflow_claim", { runId, step });
+      const done = async step => call("workflow_complete", { runId, step, claim: (await claim(step)).claim });
+      const decide = (revision, action) => call("workflow_decide", { runId, step: "Approve notes", revision, action, note: "Test" });
+      await done("Verify issues");
+      const check = async text => {
+        writeFileSync(join(directory, "changes.md"), text);
+        assert.deepEqual((await done("Draft notes")).ready, ["Check notes"]);
+        return claim("Check notes");
+      };
+      assert.deepEqual((await check("")).ready, ["Draft notes"]);
+      const gate = await check("First draft");
+      assert.deepEqual(gate.ready, ["Approve notes"]);
+      assert.deepEqual((await decide(gate.revision, "reject")).ready, ["Draft notes"]);
+      const final = await decide((await check("Edited draft")).revision, "approve");
+      assert.equal(final.status, "completed");
+      assert.equal(final.states["Verify issues"].visits, 1);
+    }
+    assert.deepEqual((await call("workflow_start", { name: "deck-flow" })).ready, ["Classify request"]);
     const { runId } = await call("workflow_start", { name: "slides" });
     const claim = step => call("workflow_claim", { runId, step });
     const done = async step => call("workflow_complete", { runId, step, claim: (await claim(step)).claim });

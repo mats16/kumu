@@ -51,7 +51,13 @@ button.live-title:hover, button.kumu-canvas-title:hover { background: #2030400d;
 .workflow-graph rect { fill: var(--kumu-panel-2); stroke: var(--c, var(--kumu-line)); }
 .workflow-graph text { fill: currentColor; text-anchor: middle; font-size: 13px; }
 .workflow-graph .ready, .workflow-graph .running { --c: var(--slides); }
-.workflow-graph .skipped { opacity: .6; }
+.workflow-graph .skipped { color: var(--kumu-sub); }
 .workflow-graph .failed { --c: #bf3927; }
 .workflow-graph g[aria-pressed=true] rect, .workflow-graph g:hover rect { stroke: currentColor; stroke-width: 3; }
 .workflows section button, .workflow-steps button { cursor: pointer; border: 1px solid var(--kumu-line); padding: 7px 12px; margin: 8px 6px 8px 0; background: var(--kumu-panel); color: inherit; border-radius: 8px; }
+.workflow-graph .group-frame { fill: var(--kumu-panel); }
+.workflow-group { display: flex; align-items: center; gap: 10px; width: 100%; height: 100%; padding: 0 14px; border: 0; border-radius: 9px; background: var(--kumu-panel-2); color: inherit; font: inherit; cursor: pointer; }
+.workflow-group b, .workflow-id { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.workflow-group span:last-child { margin-left: auto; white-space: nowrap; font-size: 12px; color: var(--kumu-sub); }
+.workflow-group:hover, .workflow-group:focus-visible { box-shadow: inset 0 0 0 2px var(--slides); }
+.workflow-id { font-size: 13px; line-height: 22px; text-align: center; }

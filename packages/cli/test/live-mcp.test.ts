@@ -1,13 +1,183 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, realpathSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { proof, readLine } from "../src/live/relay.ts";
-import { firstSession, japaneseHome, liveEvents, ROOT, startLive } from "./live-server.ts";
+import { CHROME, openChrome, firstSession, japaneseHome, liveEvents, ROOT, startLive } from "./live-server.ts";
+
+test("Claude の会話 ID とツール結果を照合し、別の会話や曖昧な履歴を表示しない", async () => {
+  const cwd = realpathSync.native(mkdtempSync(join(tmpdir(), "kumu-history-"))), home = japaneseHome(cwd);
+  const config = join(cwd, "config"), project = join(config, "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"));
+  mkdirSync(project, { recursive: true });
+  const file = "page.json", toolId = "toolu_1";
+  writeFileSync(join(cwd, file), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題" }));
+  const clients: Client[] = [];
+  async function open(claudeSessionId?: string) {
+    const client = new Client({ name: "claude-code", version: "1" });
+    clients.push(client);
+    await client.connect(new StdioClientTransport({ command: process.execPath, cwd,
+      args: [join(ROOT, "packages/cli/src/cli.ts"), "mcp", "--claude-channel"],
+      env: { KUMU_HOME: home, CLAUDE_CONFIG_DIR: config, CLAUDE_CODE_SESSION_ID: claudeSessionId ?? "" },
+    }));
+    const result = await client.callTool({ name: "live_open", arguments: { file }, _meta: { "claudecode/toolUseId": toolId } });
+    const { url, sessionId } = JSON.parse((result.content as { text: string }[])[0]!.text);
+    const { previewId } = await firstSession(url);
+    const endpoint = new URL("/api" + new URL(url).pathname + "/history", url);
+    expect((await fetch(endpoint)).status).toBe(404);
+    return { sessionId, read: async () => (await (await fetch(endpoint, { headers: { "X-Kumu-Preview": previewId } })).json()).conversation };
+  }
+  function save(id: string, live: string, tool = toolId) {
+    const rows = [
+      { role: "user", content: "以前の依頼" },
+      { role: "assistant", content: [{ type: "tool_use", id: tool, name: "mcp__kumu__live_open", input: { file } }] },
+      { role: "user", content: [{ type: "tool_result", tool_use_id: tool, content: [{ type: "text", text: JSON.stringify({ sessionId: live }) }] }] },
+      { role: "user", content: '<channel source="kumu">\n{"prompt":"変更","requestId":"req"}\n</channel>' },
+      { role: "assistant", content: [{ type: "thinking", thinking: "非表示" }, { type: "text", text: "完了" }] },
+    ];
+    let parentUuid: string | null = null;
+    writeFileSync(join(project, id + ".jsonl"), rows.map(message => {
+      const uuid = crypto.randomUUID(), row = { parentUuid, uuid, sessionId: id, cwd, timestamp: new Date().toISOString(), type: message.role, message };
+      parentUuid = uuid;
+      return JSON.stringify(row);
+    }).join("\n") + "\n");
+  }
+  try {
+    const a = crypto.randomUUID(), b = crypto.randomUUID();
+    const direct = await open(a), fallback = await open();
+    expect(await direct.read()).toBeNull();
+    save(b, direct.sessionId);
+    save(a, direct.sessionId, "other");
+    expect(await direct.read()).toBeNull();
+    save(a, direct.sessionId);
+    expect(await direct.read()).toEqual({ claudeSessionId: a, entries: [
+      { role: "user", text: "以前の依頼", tools: [] }, { role: "assistant", text: "", tools: ["mcp__kumu__live_open"] },
+      { role: "user", text: "変更", requestId: "req", tools: [] }, { role: "assistant", text: "完了", tools: [] },
+    ] });
+    save(b, fallback.sessionId);
+    const fork = crypto.randomUUID();
+    save(fork, fallback.sessionId);
+    expect(await fallback.read()).toBeNull();
+    save(fork, "unrelated");
+    expect((await fallback.read()).claudeSessionId).toBe(b);
+  } finally {
+    await Promise.allSettled(clients.map(client => client.close()));
+    const state = join(home, "state/live.json");
+    if (existsSync(state)) process.kill(JSON.parse(readFileSync(state, "utf8")).pid);
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}, 30_000);
+
+test("Channels は接続と原稿ごとに通知を分け、同じ指示を一度だけ送る", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kumu-channel-")), home = japaneseHome(cwd);
+  const clients = [new Client({ name: "a", version: "1" }), new Client({ name: "b", version: "1" })] as const;
+  const event = z.object({ method: z.literal("notifications/claude/channel"), params: z.object({
+    content: z.string(), meta: z.object({ session_id: z.string(), request_id: z.string() }),
+  }) });
+  const received: z.infer<typeof event>["params"][][] = [[], []];
+  const open = async (client: Client, file: string) => {
+    const data = await client.callTool({ name: "live_open", arguments: { file } });
+    const text = (data.content as { text: string }[])[0]!.text;
+    expect(data.isError, text).not.toBe(true);
+    return JSON.parse(text) as { url: string; sessionId: string; reused: boolean };
+  };
+  let pid: number | undefined;
+  try {
+    writeFileSync(join(cwd, "board.json"), JSON.stringify({ apiVersion: "canvas/v1", kind: "canvas", name: "図", nodes: [{ id: "a", type: "card", title: "案" }] }));
+    writeFileSync(join(cwd, "page.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題" }));
+    writeFileSync(join(cwd, "doc.json"), JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "Doc", body: ["body.md"] }));
+    writeFileSync(join(cwd, "body.md"), "# Body\n\nTest.");
+    for (const [index, client] of clients.entries()) {
+      client.setNotificationHandler(event, message => { received[index]!.push(message.params); });
+      await client.connect(new StdioClientTransport({
+        command: process.execPath, args: [join(ROOT, "packages/cli/src/cli.ts"), "mcp", "--claude-channel"], cwd, env: { KUMU_HOME: home },
+      }));
+      pid = JSON.parse(readFileSync(join(home, "state/live.json"), "utf8")).pid;
+      expect(client.getServerCapabilities()?.experimental?.["claude/channel"]).toEqual({});
+      expect((await client.listTools()).tools.some(t => t.name === "live_wait" || t.name === "live_ack")).toBe(false);
+    }
+    const [a, b] = clients;
+    const board = await open(a, "board.json"), other = await open(b, "board.json");
+    expect(other.url).not.toBe(board.url);
+    expect(await open(a, "board.json")).toMatchObject({ reused: true, url: board.url });
+    const slide = await open(a, "page.json"), doc = await open(b, "doc.json");
+    for (const [index, preview] of [board, slide, doc, other].entries()) {
+      const session = await firstSession(preview.url);
+      expect(session.mode).toBe("channel");
+      const url = new URL(preview.url), requestId = crypto.randomUUID();
+      const send = (id: string, path = "chat") => fetch(url.origin + "/api" + url.pathname + "/" + path, {
+        method: "POST", headers: { "content-type": "application/json", "X-Kumu-Preview": id, origin: url.origin },
+        body: JSON.stringify({ requestId, prompt: "修正" + index, page: 1, ids: ["a"], revision: session.revision ?? session.input.revision }),
+      });
+      expect((await send("wrong")).status).toBe(409);
+      expect((await send(session.previewId, "models")).status).toBe(404);
+      const responses = await Promise.all([send(session.previewId), send(session.previewId)]);
+      expect(responses.map(r => r.status).sort(), await responses[0]!.text()).toEqual([200, 409]);
+      const target = received[index < 2 ? 0 : 1]!;
+      for (let n = 0; n < 100 && target.length <= index % 2; n++) await Bun.sleep(10);
+      const message = target[index % 2]!;
+      expect(message.meta).toEqual({ session_id: preview.sessionId, request_id: requestId });
+      expect(JSON.parse(message.content)).toMatchObject({ file: session.file, prompt: "修正" + index, selection: session.kind === "canvas" ? { ids: ["a"] } : { page: 1 } });
+    }
+    expect(received.map(messages => messages.length)).toEqual([2, 2]);
+    await a.close();
+    for (let i = 0; i < 100 && (await fetch(board.url)).ok; i++) await Bun.sleep(10);
+    expect((await fetch(board.url)).status).toBe(404);
+    expect((await fetch(other.url)).ok).toBe(true);
+  } finally {
+    await Promise.allSettled(clients.map(client => client.close()));
+    if (pid) process.kill(pid);
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}, 30_000);
+
+test.skipIf(!existsSync(CHROME))("Live のチャット欄から画像付きの指示を送信し、プレビュー終了で添付を消す", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kumu-channel-web-")), home = japaneseHome(cwd);
+  const client = new Client({ name: "test", version: "1" });
+  const chrome = await openChrome(join(cwd, "profile"));
+  const received: string[] = [];
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=";
+  let pid: number | undefined;
+  try {
+    writeFileSync(join(cwd, "slide.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題" }));
+    client.setNotificationHandler(z.object({ method: z.literal("notifications/claude/channel"), params: z.object({ content: z.string() }) }),
+      ({ params }) => { received.push(params.content); });
+    await client.connect(new StdioClientTransport({
+      command: process.execPath, args: [join(ROOT, "packages/cli/src/cli.ts"), "mcp", "--claude-channel"], cwd, env: { KUMU_HOME: home },
+    }));
+    pid = JSON.parse(readFileSync(join(home, "state/live.json"), "utf8")).pid;
+    const opened = await client.callTool({ name: "live_open", arguments: { file: "slide.json" } });
+    const { url, sessionId } = JSON.parse((opened.content as { text: string }[])[0]!.text);
+    await chrome.open(url);
+    await chrome.until('!!document.querySelector(".live-chat-toggle")', "チャットがない");
+    await chrome.click(".live-chat-toggle");
+    await chrome.until('document.querySelector(".live-chat textarea")?.checkVisibility()', "入力欄がない");
+    expect(await chrome.evaluate('!!document.querySelector(".live-model-toggle")')).toBe(false);
+    await chrome.click("textarea");
+    await chrome.send("Input.insertText", { text: "見出しを短く" });
+    await chrome.evaluate(`const data = new DataTransfer();
+      data.items.add(new File([Uint8Array.from(atob("${png}"), c => c.charCodeAt(0))], "test.png", { type: "image/png" }));
+      document.querySelector("textarea").dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));`);
+    await chrome.until('!!document.querySelector(".live-images img")', "画像を添付できない");
+    await chrome.key("Enter");
+    await chrome.until('document.querySelector("[role=log]")?.innerText.includes("MCP に送信")', "送信結果が表示されない");
+    expect(received).toHaveLength(1);
+    const message = JSON.parse(received[0]!);
+    expect(message).toMatchObject({ prompt: "見出しを短く", selection: { page: 1 } });
+    expect(readFileSync(message.images[0], "base64")).toBe(png);
+    await client.callTool({ name: "live_close", arguments: { sessionId } });
+    expect(existsSync(message.images[0])).toBe(false);
+  } finally {
+    await chrome.close();
+    await client.close();
+    if (pid) process.kill(pid);
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}, 30_000);
 
 test("同時起動した MCP と CLI が一つの Live を共有し、別原稿の指示と接続の寿命を分ける", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "kumu-mcp-")), home = japaneseHome(cwd);

@@ -2,7 +2,11 @@
 
 ## Next release notes
 
-- **Breaking (workflow preview).** [Local workflows](../skills/kumu-flow-builder/references/runs.md) use trusted TypeScript DAGs and step claims. Replace prototype JSON flows and start new runs. Previous SQLite data is left untouched. Replace the preview defineWorkflow helpers with workflow, arrays, parallel and when. Install trusted definitions in the workflows folder under KUMU_HOME. Agents manage runs through MCP. Live shows progress and accepts gate decisions and retries.
+- [Claude Code Channels](../skills/kumu-core/references/live.md#claude-code-channels) can receive chat from Slides, Canvas and Docs via `kumu mcp --claude-channel`. Each connection opens private previews. The chat panel shows the verified Claude Code conversation, including earlier messages about other files in that session. Keep preview URLs private. Permission prompts stay in the terminal.
+
+- **Breaking (deck-flow example).** The bundled [deck-flow](../skills/kumu-flow-builder/examples/deck-flow.workflow.json) now handles slides only. Refresh the installed definition for new runs. Step IDs have changed, and `Count slides` takes `done` with a page count. Saved runs keep their original graph.
+
+- **Breaking (workflow preview).** [Local workflows](../skills/kumu-flow-builder/references/runs.md) now use JSON only. Replace TypeScript definitions with `<name>.workflow.json`. The `@mats16/kumu/workflow` SDK has been removed. MCP exposes `workflow_schema` and `workflow_validate`. Step IDs support spaces and Japanese. Rename `route` to `group` in JSON definitions. Live shows progress by group, decisions and retries.
 
 - **Breaking (Live).** [Shared Live and MCP](../skills/kumu-core/references/live.md) uses one server per KUMU_HOME across CLI and agent connections. A second explicit port must match the running server. Preview paths can include a session ID. Derive API paths from the returned URL. The last client releases its previews and the host exits after a minute of inactivity.
 
@@ -24,7 +28,7 @@
 - **Breaking (local search).** `kumu search --kind refs` replaces `kumu refs-search`. The default search includes Slides, Canvas, Docs and ledgers. The Live picker searches recursively. Its root settings change from `--live-root` and `KUMU_LIVE_ROOT` to `--root-dir` and `KUMU_ROOT_DIR`. Both use a shared SQLite index outside the cache. `kumu index` supports scripted updates. The optional `kumu dict download` command installs IPADIC for Japanese base-form matching. See [local search](../skills/kumu-core/references/search.md).
 
 - **Breaking (Live settings).** In `$KUMU_HOME/config.json`, move `ui.language` to `display_language`, move `ui.model` and `ui.reasoning_effort` to `agent.model` and `agent.reasoning_effort`, then remove `ui`. The display defaults to the browser language (Japanese or English). Claude Code’s managed language policy takes precedence over `agent.reply_language`, followed by local and then user settings. If none sets a language, Claude chooses. Live supplies its instructions in English and lets Claude choose among the bundled skills. Document language, page hashes and Drive markers are unchanged.
-- **Breaking (live).** Without a file, `kumu live` keeps the picker at `/` and uses `/slides`, `/canvas` and `/docs` for previews. Event and feedback APIs are format-specific. External agents must give `live-poll` a URL including the format.
+- **Breaking (live).** Folder previews now include the path relative to the picker root, e.g. `/slides/team/deck.json#p3`. Each open file keeps its own preview and feedback queue. Pass the printed preview URL to `live-poll`. Explicit-file URLs are unchanged.
 - The light slide editor supports collapsible sidebars and grid view.
 - The local Live slide editor can create and update Google Slides presentations with the CLI’s Google credentials. The [slide editor reference](../skills/kumu-slides/SKILL.md) covers destination selection and update checks.
 - **Breaking (live chat).** Claude reads and edits files directly in the working directory. Submissions include the active file and selection. Saves can update the preview before the reply arrives. Chat edits no longer have a validation gate or grouped Undo. Changes can remain after a failed turn. Undo still covers adopted slide variants.

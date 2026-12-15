@@ -1,6 +1,6 @@
 // kumu live をファイルなしで呼んだとき、指定したフォルダ以下の kumu の JSON から開くものをブラウザーで選ばせる。
 import { lstatSync, readdirSync, realpathSync } from "node:fs";
-import { basename, join, relative } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { createInput, type NewInput } from "../../create-input.ts";
 import { createCatalog, type Material } from "../../search/catalog.ts";
@@ -11,7 +11,7 @@ import { openInOs, type LocalServer } from "./listen.ts";
 type NewCandidate = NewInput & { title: string };
 export type LiveCandidate = ((Material & { create?: never }) | NewCandidate) & { snippet?: string; page?: number; incompatible?: string[] };
 /** 選択画面が最初に読む JSON（#kumu-boot） */
-export type PickData = { pick: { dir: string; query: string; root: string; folders: string[]; platform: string; candidates: (LiveCandidate & { id: string })[] } };
+export type PickData = { pick: { dir: string; query: string; root: string; folders: string[]; platform: string; candidates: (LiveCandidate & { id: string; href: string })[] } };
 
 /** dir の slides/v1 の deck・canvas/v1・docs/v1 を名前順に返す。 */
 export function liveInputs(dir: string, query = "", catalog = createCatalog()): LiveCandidate[] {
@@ -45,12 +45,28 @@ export function newInputs(dir: string): NewCandidate[] {
   ];
 }
 
-export function pickInPage(server: LocalServer, candidates: (dir: string, query: string) => LiveCandidate[], root: string, open: boolean, show: (candidate: LiveCandidate, file: string, pickerUrl: () => string) => Promise<void>): void {
+export function pickInPage(server: LocalServer, candidates: (dir: string, query: string) => LiveCandidate[], root: string, open: boolean, show: (candidate: LiveCandidate, file: string, pickerUrl: () => string, previewPath: string) => Promise<void>): void {
   const base = new URL(server.url).pathname;
   const app = createLocalApp(() => server.port, server.refreshBrand, server.web);
-  mountWorkflows(app, server.web, root);
-  const active = new Map<string, { file: string; pickerUrl: string }>();
-  let opening = false;
+  mountWorkflows(app, server.web, directory);
+  const active = new Map<string, { pickerUrl: string; ready: Promise<void> }>();
+  function previewPath(item: LiveCandidate, file: string) {
+    return item.kind + "/" + relative(root, file).split(sep).map(part => encodeURIComponent(part)).join("/");
+  }
+  async function display(item: LiveCandidate, file: string, path: string) {
+    const key = previewPath(item, file);
+    const pickerUrl = path ? base + "?dir=" + encodeURIComponent(path) : base;
+    const current = active.get(key);
+    if (current) {
+      current.pickerUrl = pickerUrl;
+      return current.ready;
+    }
+    // 同じ原稿を二つのタブで同時に開いても監視は一つだけにする。
+    const selection = { pickerUrl, ready: Promise.resolve().then((): Promise<void> => show(item, file, () => selection.pickerUrl, key)) };
+    active.set(key, selection);
+    try { await selection.ready; }
+    catch (e) { active.delete(key); throw e; }
+  }
   const folders = (dir: string) => readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && entry.name !== "node_modules").map((entry) => entry.name).sort();
   function directory(path = "") {
@@ -64,7 +80,8 @@ export function pickInPage(server: LocalServer, candidates: (dir: string, query:
   }
   const snapshot = (path: string, query = "", dir = directory(path)): PickData["pick"] => {
     return { dir: path, query, root: basename(root) || root, folders: folders(dir), platform: process.platform,
-      candidates: candidates(dir, query).map((item) => ({ ...item, id: JSON.stringify([item.kind, join(path, item.file), item.create]) })) };
+      candidates: candidates(dir, query).map((item) => ({ ...item, id: JSON.stringify([item.kind, join(path, item.file), item.create]),
+        href: base + previewPath(item, join(dir, item.file)) + (item.page ? `#p${item.page}` : "") })) };
   };
   app.get("/search", (c) => c.json(snapshot(c.req.query("dir") ?? "", c.req.query("q")?.trim())));
   app.post("/reveal", (c) => { openInOs(directory(c.req.query("dir"))); return c.body(null, 204); });
@@ -74,32 +91,21 @@ export function pickInPage(server: LocalServer, candidates: (dir: string, query:
     const query = form.get("q")?.trim(), dir = directory(path), pick = snapshot(path, query, dir);
     const chosen = pick.candidates.find((item) => item.id === key);
     if (!chosen || chosen.incompatible) return c.json({ error: en ? "This file is unavailable. Choose again from the updated list." : "このファイルは開けません。更新された一覧から選び直してください。", pick }, 400);
-    if (opening) return c.json({ error: en ? "Another file is opening. Try again shortly." : "別のファイルを開いています。少し待ってから選び直してください。", pick }, 409);
     const file = join(dir, chosen.file);
-    const destination = base + chosen.kind + (chosen.page ? `#p${chosen.page}` : "");
-    const pickerUrl = path ? base + "?dir=" + encodeURIComponent(path) : base;
-    const current = active.get(chosen.kind);
-    if (!chosen.create && current?.file === file) {
-      current.pickerUrl = pickerUrl;
-      return c.json({ path: destination });
-    }
     let created = false;
-    opening = true;
     try {
-      server.checkSwitch(chosen.kind);
       if (chosen.create) {
+        server.checkSwitch(previewPath(chosen, file));
         createInput(dir, chosen, en);
         created = true;
       }
-      const selection = { file, pickerUrl };
-      await show(chosen, file, () => selection.pickerUrl);
-      active.set(chosen.kind, selection);
-      return c.json({ path: destination });
+      await display(chosen, file, path);
+      return c.json({ path: chosen.href });
     } catch (e) {
       const reason = en && e instanceof Error && errorStatus(e) === 409 ? "Finish pending edits and feedback before switching files." : (e as Error).message;
       const error = !created ? reason : en ? `Created ${chosen.file} but could not open it.\n${reason}` : `${chosen.file} を作成しましたが、開けません。\n${reason}`;
       return c.json({ error, pick: snapshot(path, query) }, errorStatus(e) as 400);
-    } finally { opening = false; }
+    }
   });
   app.get("/", (c) => {
     const path = c.req.query("dir") ?? "";
@@ -113,6 +119,25 @@ export function pickInPage(server: LocalServer, candidates: (dir: string, query:
     return sendShell(c, server.web, "kumu live", { pick });
   });
   app.get("/:kind{slides|canvas|docs}", (c) => c.redirect(base));
+  // ブックマークからの初回表示も選択画面と同じ候補に限定し、新規作成は POST だけで行う。
+  app.get("/:kind{slides|canvas|docs}/*", async c => {
+    const url = new URL(c.req.url);
+    const parts = url.pathname.split("/").slice(2);
+    const workflows = parts.at(-1) === "workflows";
+    if (workflows) parts.pop();
+    let names: string[];
+    try { names = parts.map(decodeURIComponent); } catch { return c.notFound(); }
+    if (names.some(name => !name || name.includes("/") || name.includes("\\") || name.startsWith("."))) return c.notFound();
+    const file = names.pop(), path = names.join("/");
+    const dir = directory(path);
+    const item = candidates(dir, "").find(item => !item.create && !item.incompatible && item.kind === c.req.param("kind") && item.file === file);
+    if (!item) return c.notFound();
+    const source = join(dir, item.file);
+    const key = previewPath(item, source) + (workflows ? "/workflows" : "");
+    if (url.pathname !== "/" + key) return c.redirect(base + key);
+    await display(item, source, path);
+    return sendShell(c, server.web, item.title || "kumu live", workflows ? { workflows } : undefined);
+  });
   server.use(app);
   console.error(`${server.url} (open or create a file)`);
   if (open) openInOs(server.url);

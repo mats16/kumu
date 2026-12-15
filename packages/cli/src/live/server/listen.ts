@@ -1,4 +1,4 @@
-// 同じポートで選択画面と形式ごとのプレビューを並行して開く。
+// 同じポートで選択画面と原稿ごとのプレビューを並行して開く。
 import { spawn } from "node:child_process";
 import { isAbsolute } from "node:path";
 import { serve } from "@hono/node-server";
@@ -14,8 +14,8 @@ export type LocalServer = {
   readonly port: number;
   readonly url: string;
   use(app: Hono): void;
-  checkSwitch(kind: string): void;
-  mount(kind: string, app: Hono, pending: () => boolean, dispose: () => void, rebuild?: () => Promise<void>): void;
+  checkSwitch(key: string): void;
+  mount(key: string, app: Hono, pending: () => boolean, dispose: () => void, rebuild?: () => Promise<void>): void;
   readonly brandRevision: number;
   refreshBrand(): void;
   close(): Promise<void>;
@@ -44,17 +44,24 @@ export function liveRouter(port: number, prefix: string, web?: LiveWeb) {
   let brandRevision = 0;
   let root: Hono | undefined;
   const previews = new Map<string, { app: Hono; writes: number; editing?: boolean; pending(): boolean; dispose(): void; rebuild?(): Promise<void> }>();
-  const checkSwitch = (kind: string, busyMessage = "処理中の操作か未完了の指示があります。完了してから原稿を切り替えてください。") => {
+  const checkSwitch = (key: string, busyMessage = "処理中の操作か未完了の指示があります。完了してから原稿を切り替えてください。") => {
     if (closed) throw new ConflictError("Live closed while opening the file. Open it again.");
-    const previous = previews.get(kind);
+    const previous = previews.get(key);
     if (previous?.writes || previous?.pending())
       throw new ConflictError(busyMessage);
   };
   const route = async (req: Request, env: unknown) => {
-    const path = getPath(req);
-    const kind = /^\/(?:api\/)?([^/]+)/.exec(path)?.[1];
-    const preview = kind ? previews.get(kind) : undefined;
+    const url = new URL(req.url);
+    // 原稿のパスはエンコードしたまま照合し、形式別アプリには従来の API パスを渡す。
+    const match = /^(\/api)?\/((slides|canvas|docs)\/.+\.json)(?=\/|$)/i.exec(url.pathname);
+    const kind = match?.[3] ?? /^\/(?:api\/)?([^/]+)/.exec(getPath(req))?.[1];
+    const preview = kind && previews.get(match?.[2] ?? kind);
     if (!preview) return root?.fetch(req, env) ?? new Response(null, { status: 503 });
+    if (match) {
+      url.pathname = (match[1] ?? "") + "/" + kind + url.pathname.slice(match[0].length);
+      req = new Request(url, req);
+    }
+    const path = getPath(req);
     // モデル一覧は SDK を起動するので POST に限定するが、原稿の切り替えを妨げない。
     if (req.method === "GET" || req.method === "HEAD" || path === `/api/${kind}/models`) return preview.app.fetch(req, env);
     const editing = path === `/api/${kind}/metadata` || path === "/api/slides/publish";
@@ -78,12 +85,12 @@ export function liveRouter(port: number, prefix: string, web?: LiveWeb) {
       brandRevision++;
       for (const preview of previews.values()) void preview.rebuild?.();
     },
-    mount(kind, app, pending, dispose, rebuild) {
+    mount(key, app, pending, dispose, rebuild) {
       // 初回描画中に元の画面から指示が届いた場合も、古い原稿の処理を保つ。
-      try { checkSwitch(kind); } catch (e) { dispose(); throw e; }
+      try { checkSwitch(key); } catch (e) { dispose(); throw e; }
       root ??= app;
-      previews.get(kind)?.dispose();
-      previews.set(kind, { app, writes: 0, pending, dispose, rebuild });
+      previews.get(key)?.dispose();
+      previews.set(key, { app, writes: 0, pending, dispose, rebuild });
     },
     async close() { closed = true; for (const p of previews.values()) p.dispose(); previews.clear(); root = undefined; },
   } satisfies LocalServer & { route: typeof route };

@@ -738,8 +738,8 @@ test.skipIf(!existsSync(CHROME))("チャットで MCP・Bash・Write の引数�
     await chrome.until('document.querySelector(".live-permission pre")?.textContent.includes("発表日")', "検索語が出ない");
     expect(await chrome.evaluate<string>('document.querySelector(".live-permission code").textContent')).toBe("mcp__資料__検索");
     const create = await chrome.evaluate<string>('fetch("/").then(r=>r.text()).then(text=>JSON.parse(new DOMParser().parseFromString(text,"text/html").querySelector("#kumu-boot").textContent).pick.candidates.find(c=>c.create && c.kind==="canvas").id)');
-    expect((await fetch(srv.url + "pick", { method: "POST", body: new URLSearchParams({ id: create }) })).status).toBe(409);
-    expect(existsSync(join(dir, "canvas-2.json"))).toBe(false);
+    expect((await fetch(srv.url + "pick", { method: "POST", body: new URLSearchParams({ id: create }) })).status).toBe(200);
+    expect(existsSync(join(dir, "canvas-2.json"))).toBe(true);
     await chrome.click(".live-permission .kumu-btn-primary");
     await chrome.until('document.querySelector(".live-permission pre")?.textContent.includes("発表者")', "次の確認が出ない");
     await chrome.click(".live-permission button:first-child");
@@ -785,7 +785,7 @@ test.skipIf(!existsSync(CHROME))("チャットは行数に合わせて伸び、�
       await chrome.key("Enter");
     };
     await chrome.evaluate(`window.originalFetch=window.fetch;window.fetch=async(...args)=>{
-      if(String(args[0]).endsWith('/api/canvas/chat'))await new Promise(resolve=>window.releaseChat=resolve);
+      if(String(args[0]).endsWith('/api/canvas/canvas.json/chat'))await new Promise(resolve=>window.releaseChat=resolve);
       return window.originalFetch(...args);
     }`);
     await send("失敗");
@@ -937,7 +937,7 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     await chrome.click(".pick-actions .pick-canvas");
     await chrome.until('!!document.querySelector("[data-canvas-item]")', "Canvas が開かない");
     expect(await chrome.evaluate<string>('document.querySelector(".live-home .canvas-mark path").getAttribute("d")')).toBe(canvasIcon);
-    expect(await chrome.evaluate<string>("location.pathname")).toBe("/canvas");
+    expect(await chrome.evaluate<string>("location.pathname")).toBe("/canvas/canvas.json");
     expect(await chrome.evaluate<boolean>(`(() => {
       const chat = document.querySelector(".live-chat").getBoundingClientRect();
       const title = document.querySelector(".kumu-canvas-heading").getBoundingClientRect();
@@ -991,7 +991,7 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
       await chrome.key("Enter");
     };
     await chrome.evaluate(`window.originalFetch=window.fetch;window.fetch=async(...args)=>{
-      if(String(args[0]).endsWith('/api/canvas/chat'))await new Promise(resolve=>window.releaseChat=resolve);
+      if(String(args[0]).endsWith('/api/canvas/canvas.json/chat'))await new Promise(resolve=>window.releaseChat=resolve);
       return window.originalFetch(...args);
     }`);
     await send("変更後");
@@ -1035,12 +1035,14 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     await chrome.key("Enter");
     await chrome.until('document.querySelector("[role=log]").textContent.includes(\'回答 ["root"] 1\')', "会話を続けられない");
     expect(JSON.parse(readFileSync(join(dir, "canvas.json"), "utf8")).nodes[0].title).toBe("変更後");
-    // 別タブが原稿を切り替えると、このタブのチャットも再作成される。
+    // 別タブが原稿を開いても、このタブの原稿は変わらない。
     const id = JSON.stringify(["canvas", "canvas-2.json", {}]);
     expect((await fetch(srv.url + "pick", { method: "POST", body: new URLSearchParams({ id, language: "en" }) })).ok).toBe(true);
+    expect(await chrome.evaluate<string>("location.pathname")).toBe("/canvas/canvas.json");
+    await chrome.open(srv.url + "canvas/canvas-2.json");
     await chrome.until('document.querySelector("[data-canvas-item]")?.textContent.includes("First idea") && document.querySelector(".live-model-toggle")?.textContent === "Sonnet中"', "原稿を切り替えるとモデル・思考量が戻る");
     await chrome.click(".live-model-toggle");
-    await chrome.evaluate(`window.fetch = async (...args) => {
+    await chrome.evaluate(`window.originalFetch = window.fetch; window.fetch = async (...args) => {
       if (String(args[0]).endsWith("/preferences")) {
         window.fetch = window.originalFetch;
         await new Promise(resolve => window.releaseSave = resolve);
@@ -1067,13 +1069,13 @@ test.skipIf(!existsSync(CHROME))("空のフォルダで Canvas を作り、選�
     await chrome.until('document.documentElement.lang === "en" && !document.querySelector(".pick-slides").disabled', "英語に切り替わらない");
     const slidesIcon = await chrome.evaluate<string>('document.querySelector(".pick-actions .pick-slides .pick-icon path").getAttribute("d")');
     await chrome.click(".pick-actions .pick-slides");
-    await chrome.until('location.pathname === "/slides" && !!document.querySelector(".live-stage")', "Canvas の後にスライドを作れない");
+    await chrome.until('location.pathname === "/slides/deck.json" && !!document.querySelector(".live-stage")', "Canvas の後にスライドを作れない");
     expect(await chrome.evaluate<string>('document.querySelector(".live-home .slides-mark path").getAttribute("d")')).toBe(slidesIcon);
     expect(await chrome.evaluate<boolean>('document.querySelector(".live-home .slides-mark").checkVisibility()')).toBe(true);
     await chrome.click(".live-chat-toggle");
     await chrome.until('document.querySelector(".live-model-toggle")?.textContent === "Sonnet"', "別の形式で言語・モデル・思考量を復元できない");
     expect(await chrome.evaluate<string>('document.querySelector(".live-show-start span").textContent')).toBe("Slideshow");
-    expect((await firstSession(srv.url + "canvas")).kind).toBe("canvas");
+    expect((await firstSession(srv.url + "canvas/canvas.json")).kind).toBe("canvas");
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 45_000);
 
@@ -1404,9 +1406,10 @@ test.skipIf(!existsSync(CHROME))("フォルダの検索・移動・原稿作成�
     const folder = await chrome.evaluate<string>("location.href");
     await chrome.click(".pick-actions .pick-canvas");
     await chrome.until('!!document.querySelector(".live-home")', "Canvas を開けない");
-    expect(await chrome.evaluate<string>("location.href")).toBe(srv.url + "canvas");
+    const preview = srv.url + "canvas/" + new URL(folder).searchParams.get("dir")!.split("/").map(encodeURIComponent).join("/") + "/canvas.json";
+    expect(await chrome.evaluate<string>("location.href")).toBe(preview);
     expect(await chrome.evaluate<string>('document.querySelector(".live-home").href')).toBe(folder);
-    await chrome.open(srv.url + "canvas?dir=profile");
+    await chrome.open(preview + "?dir=profile");
     await chrome.until('!!document.querySelector(".live-home")', "古い URL で Canvas を開けない");
     expect(await chrome.evaluate<string>('document.querySelector(".live-home").href')).toBe(folder);
     await chrome.click(".live-home");

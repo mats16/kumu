@@ -1,51 +1,17 @@
-import { z } from "zod";
 import { KumuError } from "@kumu/core/errors";
-import { nearKey } from "@kumu/core/schema";
-import type { Condition, Output, Workflow } from "../workflow.ts";
+import type { Condition, Graph, Output } from "./types.ts";
+import { expand, invalid } from "./definition.ts";
 
-const id = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/).refine(key => !(key in Object.prototype));
-const text = z.string().trim().min(1);
-const scalar = z.union([z.string(), z.number(), z.boolean()]);
-export const outputSchema = z.record(id, scalar);
-const condition: z.ZodType<Condition> = z.lazy(() => z.union([
-  z.strictObject({ field: text, eq: scalar }), z.strictObject({ field: text, gt: z.number() }),
-  z.strictObject({ field: text, lte: z.number() }),
-  z.strictObject({ all: z.array(condition).min(1) }), z.strictObject({ any: z.array(condition).min(1) }),
-  z.strictObject({ not: condition }),
-]));
-const action = z.union([z.strictObject({ type: z.enum(["complete", "pause", "retry", "fail"]) }),
-  z.strictObject({ type: z.literal("revise"), target: id })]);
-const common = {
-  dependsOn: z.array(id).optional(), when: condition.optional(), maxVisits: z.int().positive().optional(),
-  verify: z.array(z.strictObject({ fileExists: text })).optional(), on: z.record(id, action).optional(),
-};
-const kinds = [
-  z.strictObject({ ...common, kind: z.literal("agent"), prompt: text, output: z.record(id, z.enum(["string", "number", "boolean"])).optional() }),
-  z.strictObject({ ...common, kind: z.literal("approval"), prompt: text }),
-  z.strictObject({ ...common, kind: z.literal("command"), run: z.array(z.string()).min(1).refine(args => args[0]?.trim()) }),
-] as const;
-const definition = z.strictObject({ name: text, steps: z.record(id, z.discriminatedUnion("kind", kinds)) });
-
-function invalid(key: string, choices: string[]) {
-  const near = nearKey(key, choices);
-  return new KumuError(`Unknown workflow key "${key}". ${near ? "Did you mean " + near + "? " : ""}Choose from: ${choices.join(", ")}.`);
-}
-
-export function outcomes(step: Workflow["steps"][string]) {
+export function outcomes(step: Graph["steps"][string]) {
   return step.kind === "approval" ? ["approve", "reject"] : step.kind === "command" ? ["success", "failure"]
     : step.on ? Object.keys(step.on) : ["done"];
 }
 
-export function parseGraph(value: unknown): Workflow {
-  const parsed = definition.safeParse(value);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0]!;
-    if (issue.code === "unrecognized_keys") throw invalid(issue.keys[0]!, issue.path.length
-      ? [...new Set(kinds.flatMap(k => Object.keys(k.shape)))] : Object.keys(definition.shape));
-    throw new KumuError(`Invalid workflow at ${issue.path.join(".") || "root"}: ${issue.message}`);
-  }
-  const { name, steps } = parsed.data;
-  const sorted: Workflow["steps"] = {};
+export function parseGraph(value: unknown, instruction = (file: string): string => {
+  throw new KumuError(`Cannot load instruction "${file}" without a workflow directory.`);
+}): Graph {
+  const { name, steps } = expand(value, instruction);
+  const sorted: Graph["steps"] = {};
   const ancestors = new Map<string, Set<string>>();
   function visit(key: string): Set<string> {
     if (!Object.hasOwn(steps, key)) throw invalid(key, Object.keys(steps));
@@ -70,13 +36,15 @@ export function parseGraph(value: unknown): Workflow {
       if (!field || rest.length || !Object.hasOwn(types, field)) throw invalid(field ?? "", Object.keys(types));
       if (types[field] !== ("eq" in c ? typeof c.eq : "number"))
         throw new KumuError(`Check the value type for ${c.field}.`);
-      if (field === "result" && "eq" in c && !outcomes(input).includes(String(c.eq))) throw invalid(String(c.eq), outcomes(input));
+      if (field === "result" && "eq" in c) {
+        const choices = input.kind === "agent" ? outcomes(input).filter(r => input.on?.[r]?.type === "complete")
+          : [input.kind === "command" ? "success" : "approve"];
+        if (!choices.includes(String(c.eq))) throw invalid(String(c.eq), choices);
+      }
     }
     if (step.when) check(step.when);
     if (step.kind === "agent" && step.output?.result) throw new KumuError(`${key}: result is reserved. Rename the output.`);
-    if (!outcomes(step).length) throw new KumuError(`${key}: specify an outcome or omit on.`);
-    for (const [result, action] of Object.entries(step.on ?? {})) {
-      if (!outcomes(step).includes(result)) throw invalid(result, outcomes(step));
+    for (const action of Object.values(step.on ?? {})) {
       if (action.type === "revise" && !parents.has(action.target)) throw invalid(action.target, [...parents]);
     }
     sorted[key] = step;
@@ -93,7 +61,7 @@ type State = {
   invalidated?: boolean; waitingFor?: string[];
 };
 export type Run = {
-  runId: string; root: string; graph: Workflow; states: Record<string, State>; revision: number; updatedAt: string;
+  runId: string; root: string; graph: Graph; states: Record<string, State>; revision: number; updatedAt: string;
   history: { at: string; step: string; result: string; to?: string; note?: string; output?: Output }[];
 };
 
@@ -117,7 +85,7 @@ function refresh(run: Run) {
   }
 }
 
-export function newRun(graph: Workflow, root: string, runId: string): Run {
+export function newRun(graph: Graph, root: string, runId: string): Run {
   const run: Run = { graph, root, runId, states: {}, revision: 0, history: [], updatedAt: new Date().toISOString() };
   for (const key of Object.keys(graph.steps)) run.states[key] = { status: "waiting", visits: 0 };
   refresh(run);
@@ -155,6 +123,11 @@ export function finish(run: Run, key: string, result: string, note?: string, out
   if (action.type === "complete") for (const [field, type] of Object.entries(types))
     if (typeof output[field] !== type) throw new KumuError(`Provide output ${field} as a ${type}.`);
   delete state.claim;
+  if (action.type === "revise" && run.states[action.target]!.status === "skipped") {
+    state.status = "paused";
+    record(run, key, result, [note, `Cannot revise skipped step "${action.target}". Choose an active ancestor in the definition.`].filter(Boolean).join("\n"), "pause");
+    return;
+  }
   record(run, key, result, note, action.type === "revise" ? action.target : action.type, output);
   if (action.type === "complete") Object.assign(state, { status: "completed", result, output });
   else if (action.type === "pause" || action.type === "fail") state.status = action.type === "pause" ? "paused" : "failed";

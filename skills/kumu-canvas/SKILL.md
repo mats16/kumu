@@ -45,7 +45,7 @@ The settings gear in the file picker and each preview changes the interface lang
 
 [Shared Live and MCP](../kumu-core/references/live.md) covers `kumu mcp` and server reuse. Use the complete returned URL, including any `/s/<id>` prefix.
 
-`kumu live canvas.json` watches the board at `/canvas`. Without a file, `kumu live` browses the working directory and its subfolders at `/`. `--root-dir ~/Documents` changes the top folder. New files go in the displayed folder. Open a file from the list or create a board, deck or document under **Create new**. The folder icon next to the kumu wordmark returns to the picker, even while chat is collapsed. Opening a deck at `/slides` or a document preview at `/docs` keeps the board available at `/canvas`. The picker blocks switching files of the same format during edits and until outstanding feedback is acknowledged. If a new file fails to open, it stays on disk and appears in the refreshed list.
+`kumu live canvas.json` watches the board at `/canvas`. Without a file, `kumu live` browses the working directory and its subfolders at `/`. `--root-dir ~/Documents` changes the top folder. New files go in the displayed folder. Open a file from the list or create a board, deck or document under **Create new**. The folder icon next to the kumu wordmark returns to the picker, even while chat is collapsed. Picker links include the path from the top folder, e.g. `/canvas/team/board.json`. Open different boards in separate tabs. Each keeps its own feedback queue. If a new file fails to open, it stays on disk and appears in the refreshed list.
 
 ## Instructions from the board
 

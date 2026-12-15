@@ -2,6 +2,7 @@ import { hc, type InferResponseType } from "hono/client";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { IconButton, Spinner, tr } from "@kumu/ui";
 import type { WorkflowApi } from "../server/workflows.ts";
+import { workflowLayout } from "./workflow-layout.ts";
 import { call } from "./api.ts";
 
 export function WorkflowButton() {
@@ -11,6 +12,7 @@ export function WorkflowButton() {
 
 export function Workflows() {
   const base = location.pathname.slice(0, -"/workflows".length);
+  const query = { dir: new URLSearchParams(location.search).get("dir") ?? "" };
   const api = hc<WorkflowApi>("/api" + base);
   const [data, setData] = useState<InferResponseType<typeof api.workflows.$get>>();
   const runs = data?.runs;
@@ -26,7 +28,7 @@ export function Workflows() {
     async function update() {
       if (!document.hidden) {
         try {
-          const data = await call(api.workflows.$get({}, { init: { signal: controller.signal } }));
+          const data = await call(api.workflows.$get({ query }, { init: { signal: controller.signal } }));
           setData(data);
           select(previous => previous || data.runs[0]?.runId || "");
           setError(false);
@@ -42,24 +44,22 @@ export function Workflows() {
     waiting: tr("Waiting", "待機中"), ready: tr("Ready", "着手可能"), skipped: tr("Skipped", "対象外"), failed: tr("Failed", "失敗"),
     running: tr("Running", "進行中"), paused: tr("Paused", "一時停止"), completed: tr("Completed", "完了") };
   const steps = run?.graph.steps ?? {};
-  const positions = new Map<string, { x: number; y: number }>();
-  const widths: number[] = [];
-  for (const [key, step] of Object.entries(steps)) {
-    const level = Math.max(0, ...(step.dependsOn ?? []).map(dep => positions.get(dep)!.y / 90 + 1));
-    positions.set(key, { x: (widths[level] ?? 0) * 180, y: level * 90 });
-    widths[level] = (widths[level] ?? 0) + 1;
-  }
-  const width = Math.max(1, ...widths) * 180;
-  for (const pos of positions.values()) pos.x += (width - widths[pos.y / 90]! * 180) / 2;
-  const active = positions.has(focus) ? focus : run?.ready[0] ?? Object.keys(steps).find(k =>
+  const [expanded, setExpanded] = useState(new Map<string, boolean>());
+  const active = Object.hasOwn(steps, focus) ? focus : run?.ready[0] ?? Object.keys(steps).find(k =>
     ["paused", "failed", "running"].includes(run!.states[k]!.status)) ?? run?.history.at(-1)?.step ?? "";
+  const layout = run && workflowLayout(run, expanded, active);
+  function focusStep(key: string) {
+    setFocus(key);
+    const group = steps[key]?.group;
+    if (group) setExpanded(prev => new Map(prev).set(group, true));
+  }
   const step = steps[active], state = run?.states[active];
   const graph = useRef<HTMLDivElement>(null);
-  const position = positions.get(active);
+  const position = layout?.positions.get(active);
   useEffect(() => {
     const box = graph.current;
-    if (box && position) box.scrollTo(position.x + 90 - box.clientWidth / 2, position.y + 30 - box.clientHeight / 2);
-  }, [active, run?.runId]);
+    if (box && position) box.scrollTo(position.x + position.width / 2 - box.clientWidth / 2, position.y + 30 - box.clientHeight / 2);
+  }, [active, run?.runId, position?.x, position?.y]);
   const returns = Object.entries(step?.on ?? {}).flatMap(([result, action]) =>
     action.type === "revise" ? [{ result, target: action.target }] : []);
   async function act(action: "approve" | "reject" | "retry") {
@@ -67,7 +67,7 @@ export function Workflows() {
     const note = window.prompt(tr("Optional note for", "申し送り（任意）") + " " + active, "");
     if (note === null) return;
     try {
-      const updated = await call(api.workflows.$post({ json: { action, note, runId: run.runId, step: active, revision: run.revision } },
+      const updated = await call(api.workflows.$post({ query, json: { action, note, runId: run.runId, step: active, revision: run.revision } },
         { headers: { "X-Kumu-Preview": data.previewId, "X-Kumu-Language": document.documentElement.lang } }));
       setData({ ...data, runs: data.runs.map(r => r.runId === updated.runId ? updated : r) });
       setFocus("");
@@ -79,7 +79,7 @@ export function Workflows() {
     <header><strong>kumu</strong><h1>{title}</h1></header>
     <aside>
       <h2>{tr("Runs", "実行一覧")}</h2>
-      {runs?.map(r => <button class="pick-card" key={r.runId} aria-pressed={run?.runId === r.runId} onClick={() => { select(r.runId); setFocus(""); setProblem(""); }}>
+      {runs?.map(r => <button class="pick-card" key={r.runId} aria-pressed={run?.runId === r.runId} onClick={() => { select(r.runId); setExpanded(new Map()); setFocus(""); setProblem(""); }}>
         <span class="pick-body"><span class="pick-title">{r.name}</span>
           <span class="pick-meta">{labels[r.status]} · {r.ready.join(", ")}</span><span class="pick-meta">{date(r.updatedAt)}</span>
         </span>
@@ -89,13 +89,14 @@ export function Workflows() {
       {error && <p role="alert" class="pick-error">{tr("Unable to refresh. Check that Live is still open.", "更新できません。Live が起動中か確認してください。")}</p>}
       {!runs && !error && <Spinner>{tr("Loading…", "読み込み中…")}</Spinner>}
       {runs && !run && <p class="pick-empty">{tr("No saved runs in this folder or its subfolders.", "このフォルダとサブフォルダには実行履歴がありません。")}</p>}
-      {run && <>
+      {run && layout && <>
         <div class="pick-toolbar"><h1>{run.name}</h1><span class={`pick-badge ${run.status}`}>{labels[run.status]}</span></div>
         <p class="pick-meta">{run.root}</p>
         <div class="workflow-steps">
-          {run.ready.map(key => <button key={key} onClick={() => setFocus(key)}>{steps[key]!.kind === "approval" ? tr("Approval", "承認待ち") : labels.ready} · {key}</button>)}
+          {run.ready.map(key => <button key={key} onClick={() => focusStep(key)}>{steps[key]!.kind === "approval" ? tr("Approval", "承認待ち") : labels.ready} · {key}</button>)}
         </div>
         {step && state && <section aria-live="polite">
+          {step.group && <small>{step.group}</small>}
           <h2>{active} · {labels[state.status]}</h2>
           <small>{tr("Attempts", "試行回数")} {state.visits} / {step.maxVisits ?? 3}</small>
           {step.dependsOn?.length ? <p>{tr("Depends on", "前提工程")} · {step.dependsOn.join(", ")}</p> : null}
@@ -114,23 +115,43 @@ export function Workflows() {
         </section>}
         <h2>{tr("Dependencies", "依存関係")}</h2>
         <div class="workflow-graph" ref={graph}>
-          <svg width={width + 24} height={widths.length * 90} aria-label={tr("Dependency graph", "依存関係図")}>
-            {[...positions].map(([key, { x, y }]) => steps[key]!.dependsOn?.map(dep => {
-              const from = positions.get(dep)!;
-              return <path key={dep + ":" + key} d={`M${from.x + 90} ${from.y + 60} C${from.x + 90} ${from.y + 78} ${x + 90} ${y - 18} ${x + 90} ${y}`} fill="none" stroke="currentColor" opacity=".45" />;
+          <svg width={layout.width + 24} height={layout.height} aria-label={tr("Dependency graph", "依存関係図")}>
+            {layout.groups.map(group => <rect key={group.keys[0]} class="group-frame" x={group.x} y={group.y}
+              width={group.width} height={group.height} rx="10" />)}
+            {[...layout.positions].map(([key, box]) => steps[key]!.dependsOn?.map(dep => {
+              const from = layout.positions.get(dep)!;
+              if (from.y === box.y) return null;
+              const x = from.x + from.width / 2, y = from.y + from.height, end = box.x + box.width / 2;
+              const top = box.y - (box.header ?? 0);
+              const path = top - y > 85 ? `M${x} ${y} v10 H3 V${top - 10} H${end} V${box.y}`
+                : `M${x} ${y} C${x} ${y + 16} ${end} ${top - 16} ${end} ${top} V${box.y}`;
+              return <path key={dep + ":" + key} d={path} fill="none" stroke="currentColor" opacity=".45" />;
             }))}
             {position && returns.map(({ result, target }) => {
-              const dest = positions.get(target)!;
-              return <path key={result} d={`M${position.x + 175} ${position.y + 32} H${width + 12} V${dest.y + 32} H${dest.x + 175} l7 -5 m-7 5 l7 5`}
+              const dest = layout.positions.get(target)!;
+              if (position.y === dest.y) return null;
+              const start = position.x + position.width, end = dest.x + dest.width;
+              const path = `M${start} ${position.y + position.height / 2} h5 V${position.y - 7} H${layout.width + 12}`
+                + ` V${dest.y + dest.height + 7} H${end + 6} V${dest.y + dest.height / 2} h-6 l5 -4 m-5 4 l5 4`;
+              return <path key={result} d={path}
                 stroke="var(--slides)" stroke-dasharray="5 3" fill="none"><title>{result} → {target}</title></path>;
             })}
-            {[...positions].map(([key, { x, y }]) => <g key={key} transform={`translate(${x + 5} ${y + 3})`}
-              role="button" tabIndex={0} aria-pressed={active === key} class={run.states[key]!.status}
-              onClick={() => setFocus(key)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setFocus(key); } }}>
-              <title>{key}</title><rect width="170" height="57" rx="9" />
-              <text x="85" y="23">{key.length > 21 ? key.slice(0, 19) + "…" : key}</text>
-              <text x="85" y="43">{labels[run.states[key]!.status]}</text>
-            </g>)}
+            {layout.groups.map(group => <foreignObject key={group.keys[0]} x={group.x + 1} y={group.y + 1} width={group.width - 2} height="40">
+              <button class="workflow-group" aria-expanded={group.expanded} title={group.name}
+                onClick={() => setExpanded(prev => new Map(prev).set(group.name, !group.expanded))}>
+                <span aria-hidden="true">{group.expanded ? "▾" : "▸"}</span>
+                <b>{group.name}</b>
+                <span>{group.total ? group.done + " / " + group.total : labels.skipped}</span>
+              </button>
+            </foreignObject>)}
+            {[...layout.positions].map(([key, { x, y, width, height }]) => !layout.hidden.has(key) &&
+              <g key={key} transform={`translate(${x} ${y})`}
+                role="button" tabIndex={0} aria-pressed={active === key} class={run.states[key]!.status}
+                onClick={() => focusStep(key)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); focusStep(key); } }}>
+                <title>{key}</title><rect width={width} height={height} rx="9" />
+                <foreignObject x="6" y="7" width={width - 12} height="22"><div class="workflow-id">{key}</div></foreignObject>
+                <text x={width / 2} y="43">{labels[run.states[key]!.status]}</text>
+              </g>)}
           </svg>
         </div>
         <section>

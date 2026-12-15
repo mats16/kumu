@@ -1,0 +1,19 @@
+{
+  "name": "Release notes",
+  "steps": {
+    "Approve notes": {
+      "approval": "Are these release notes ready?",
+      "dependsOn": ["Check notes", "Verify issues"],
+      "on": {"reject": {"revise": "Draft notes"}},
+      "group": "Approval"
+    },
+    "Draft notes": {"agent": "Write release notes in changes.md.", "files": ["changes.md"], "group": "Preparation"},
+    "Check notes": {
+      "command": ["node", "-e", "if (!require('node:fs').readFileSync('changes.md', 'utf8').trim()) process.exit(1)"],
+      "dependsOn": ["Draft notes"],
+      "on": {"failure": {"revise": "Draft notes"}},
+      "group": "Preparation"
+    },
+    "Verify issues": {"agent": "Verify closed issues against the release tag.", "group": "Preparation"}
+  }
+}

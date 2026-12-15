@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { compileDeck } from "../src/index.ts";
 import { main } from "../src/cli.ts";
+import { pollLiveFeedback } from "../src/live-feedback.ts";
 import { createInput } from "../src/create-input.ts";
 import { servePreview } from "../src/live/server/preview.ts";
 import { listen } from "../src/live/server/listen.ts";
@@ -101,7 +102,7 @@ test("ページで選ぶと選んだファイルを返し、よそのオリジ�
     expect((await post({ host: "example.com" })).status).toBe(403);
     expect((await fetch(url + "reveal", { method: "POST", headers: { origin: "https://example.com" } })).status).toBe(403);
     expect((await fetch(url + "pick", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: "id=../doc.json" })).status).toBe(400);
-    expect(await (await post({ origin: url.slice(0, -1) })).json()).toEqual({ path: "/slides" });
+    expect(await (await post({ origin: url.slice(0, -1) })).json()).toEqual({ path: "/slides/deck.json" });
     expect(picked).toMatchObject(list[1]!);
     expect((await fetch(url)).status).toBe(200);
   } finally { await server.close(); }
@@ -149,7 +150,6 @@ test("選んだスライドと Canvas の起動に失敗しても、同じ URL �
   } finally { await stop(); }
 }, 10_000);
 
-
 test("Windows でシェルを介さず、macOS でアプリを起動せずフォルダを表示する", () => {
   const source = `
     import childProcess from "node:child_process";
@@ -174,7 +174,6 @@ test("Windows でシェルを介さず、macOS でアプリを起動せずフォ
     ["-R", "/Applications/Example.app"], ["-R", "/Users/test/Documents"], ["http://127.0.0.1:8080/"]]);
   expect(calls.every((call) => !call.options.shell)).toBe(true);
 });
-
 
 const validCanvas = { apiVersion: "canvas/v1", kind: "canvas", name: "正常な図", layout: "mindmap", nodes: [{ id: "a", type: "card", title: "表示できた" }], edges: [] };
 
@@ -209,7 +208,7 @@ test("新規原稿の起動に失敗した場合も、作成済みのファイ�
     expect(current.file).toBe("deck.json");
     expect(current.create).toBeUndefined();
     expect((await (await pick(server.url, id)).json()).pick.candidates[0].id).toBe(current.id);
-    expect(await (await pick(server.url, current.id)).json()).toEqual({ path: "/slides" });
+    expect(await (await pick(server.url, current.id)).json()).toEqual({ path: "/slides/deck.json" });
     expect(readdirSync(dir).sort()).toEqual(["01-cover.json", "deck.json"]);
   } finally { await server.close(); }
 });
@@ -253,14 +252,14 @@ test("--feedback の一覧では新しい文書を表示でき、Claude を起�
   try {
     const { id } = (await pickPage(url)).candidates.find(c => c.kind === "docs")!;
     const body = new URLSearchParams({ id, language: "en" });
-    expect(await (await fetch(url + "pick", { method: "POST", body })).json()).toEqual({ path: "/docs" });
-    const session = await firstSession(url + "docs");
+    expect(await (await fetch(url + "pick", { method: "POST", body })).json()).toEqual({ path: "/docs/doc-2.json" });
+    const session = await firstSession(url + "docs/doc-2.json");
     expect(session.title).toBe("New document");
     expect(session.mode).toBeUndefined();
     expect(session.file).toEndWith("doc-2.json");
     expect(readFileSync(join(dir, "body-2.md"), "utf8")).toBe("New document\n");
     expect(session.input.diagnostics ?? []).toEqual([]);
-    for (const path of ["chat", "models"]) expect((await fetch(url + "api/docs/" + path, { method: "POST" })).status).toBe(404);
+    for (const path of ["chat", "models"]) expect((await fetch(url + "api/docs/doc-2.json/" + path, { method: "POST" })).status).toBe(404);
   } finally { await stop(); }
 }, 30_000);
 
@@ -296,26 +295,48 @@ test("モデル一覧の読み込み中も原稿を切り替えられる", async
   } finally { finish.resolve(); await server.close(); }
 });
 
-test("未完了の指示を持つ Canvas は新規作成でも切り替えず、受信と完了の後で切り替える", async () => {
+test("選択前の直リンクは一覧にある原稿だけを開き、同時に開いても監視を共有する", async () => {
+  const dir = folder({ "案 #1%?.json": validCanvas, "data.json": {} });
+  symlinkSync(join(dir, "案 #1%?.json"), join(dir, "link.json"));
+  const { url, stop, waitLines } = await startLive(dir);
+  try {
+    const path = "canvas/" + encodeURIComponent("案 #1%?.json");
+    expect((await pickPage(url)).candidates[0]!.href).toBe("/" + path);
+    for (const bad of ["canvas/canvas.json", "canvas/link.json", "canvas/data.json", "canvas/%2e%2e%2fdata.json", path.replace("canvas", "slides")])
+      expect((await fetch(url + bad)).status).toBe(404);
+    expect(existsSync(join(dir, "canvas.json"))).toBe(false);
+    const pages = await Promise.all([fetch(url + path), fetch(url + path)]);
+    for (const page of pages) expect(page.status).toBe(200);
+    const session = await firstSession(url + path);
+    expect(session.file).toEndWith("案 #1%?.json");
+    expect((await fetch(url + path + "/workflows")).ok).toBe(true);
+    expect((await fetch(url + "api/" + path + "/workflows")).ok).toBe(true);
+    expect((await fetch(url + path)).ok).toBe(true);
+    expect((await firstSession(url + path)).previewId).toBe(session.previewId);
+    expect((await waitLines(1)).map(line => line.url)).toEqual([url + path]);
+  } finally { await stop(); }
+}, 30_000);
+
+test("別の Canvas を作成しても元の指示を受信し、完了できる", async () => {
   const dir = folder({ "canvas.json": validCanvas });
   const { url, stop } = await startLive(dir, "--feedback");
   try {
     const { candidates } = await pickPage(url);
     const create = candidates.find((c) => c.create && c.kind === "canvas")!.id;
     expect((await pick(url, candidates[0]!.id)).status).toBe(200);
-    const { input } = await firstSession(url + "canvas");
-    const endpoint = url + "api/canvas/feedback", headers = { "content-type": "application/json" };
+    const { input } = await firstSession(url + "canvas/canvas.json");
+    const endpoint = url + "api/canvas/canvas.json/feedback", headers = { "content-type": "application/json" };
     const sent = await fetch(endpoint, { method: "POST", headers, body: JSON.stringify({ prompt: "修正", revision: input.revision }) });
     expect(sent.status).toBe(200);
     const { id } = await sent.json();
+    expect((await pick(url, create)).status).toBe(200);
+    expect(await pollLiveFeedback(url + "canvas/canvas.json", dir)).toMatchObject({ id });
     for (const status of ["received", "completed"]) {
-      expect((await pick(url, create)).status).toBe(409);
-      expect(existsSync(join(dir, "canvas-2.json"))).toBe(false);
       expect((await (await fetch(endpoint + "/next")).json()).feedback.id).toBe(id);
       expect((await fetch(endpoint + "/" + id, { method: "PATCH", headers, body: JSON.stringify({ status }) })).status).toBe(200);
     }
-    expect((await pick(url, create)).status).toBe(200);
-    expect((await firstSession(url + "canvas")).file).toEndWith("canvas-2.json");
+
+    expect((await firstSession(url + "canvas/canvas-2.json")).file).toEndWith("canvas-2.json");
   } finally { await stop(); }
 }, 30_000);
 
@@ -329,10 +350,10 @@ test("最初の描画に失敗した deck と Canvas から同じ URL の選択�
       expect(response.ok).toBe(false);
       expect((await response.json()).error).toBeTruthy();
     }
-    expect(await (await pick(url, candidates[2]!.id)).json()).toEqual({ path: "/canvas" });
-    expect(JSON.stringify(await firstSession(url + "canvas"))).toContain("表示できた");
-    expect((await waitLines(1)).map((l) => l.url)).toEqual([url + "canvas"]);
-    expect(lines()[0].next).toContain(`kumu live-poll ${url}canvas --out `);
+    expect(await (await pick(url, candidates[2]!.id)).json()).toEqual({ path: "/canvas/c-good.json" });
+    expect(JSON.stringify(await firstSession(url + "canvas/c-good.json"))).toContain("表示できた");
+    expect((await waitLines(1)).map((l) => l.url)).toEqual([url + "canvas/c-good.json"]);
+    expect(lines()[0].next).toContain(`kumu live-poll ${url}canvas/c-good.json --out `);
   } finally { await stop(); }
 }, 30_000);
 
@@ -370,12 +391,12 @@ test("候補が 1 つでも選択画面から新規作成でき、-- で始ま�
   try {
     const { candidates } = await pickPage(url);
     expect(candidates.map((c) => c.file)).toEqual(["--draft.json", "deck.json", "canvas.json", "doc.json"]);
-    expect(await (await pick(url, candidates[0]!.id)).json()).toEqual({ path: "/canvas" });
-    expect(JSON.stringify(await firstSession(url + "canvas"))).toContain("表示できた");
+    expect(await (await pick(url, candidates[0]!.id)).json()).toEqual({ path: "/canvas/--draft.json" });
+    expect(JSON.stringify(await firstSession(url + "canvas/--draft.json"))).toContain("表示できた");
   } finally { await stop(); }
 }, 30_000);
 
-test("別のデッキに切り替えると旧デッキの提案を破棄し、指示の待ち受けも終了する", async () => {
+test("別のデッキを開いても提案を維持し、他のタブの操作を拒否する", async () => {
   const dir = folder({
     "deck.json": { ...deck, pages: ["a.json"] },
     "other.json": { ...deck, name: "共有ページ", pages: ["a.json"] },
@@ -385,28 +406,18 @@ test("別のデッキに切り替えると旧デッキの提案を破棄し、�
   try {
     const { candidates } = await pickPage(url);
     expect((await pick(url, candidates[0]!.id)).ok).toBe(true);
-    const base = url + "api/slides/";
-    const old = (await firstSession(url + "slides")).previewId;
-    const proposal = await (await fetch(base + "proposals", {
+    const first = url + "api/slides/deck.json/", base = url + "api/slides/other.json/";
+    const old = (await firstSession(url + "slides/deck.json")).previewId;
+    const proposal = await (await fetch(first + "proposals", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ target: "a.json#/body/0", variants: [{ id: "alt", label: "別案", value: { type: "text", text: "別案" } }] }),
     })).json();
     expect(proposal.status).toBe("pending");
-    const signal = AbortSignal.timeout(5000);
-    const decision = fetch(base + "proposals/" + proposal.id + "?wait=1", { signal }).then((r) => r.json());
-    const next = fetch(base + "feedback/next?wait=1", { signal }).then((r) => r.json());
-    await Bun.sleep(50);
     expect((await pick(url, candidates.find((c) => c.file === "other.json")!.id)).ok).toBe(true);
-    expect(await decision).toMatchObject({ id: proposal.id, status: "discarded" });
-    expect(await next).toEqual({ feedback: null });
-    const oldTab = await fetch(base + "apply", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ file: proposal.file, pointer: proposal.pointer, baseHash: proposal.baseHash,
-        value: { type: "text", text: "別案" }, proposalId: proposal.id, variantId: "alt" }),
-    });
-    expect(oldTab.status).toBe(409);
+
+    expect((await (await fetch(first + "proposals/" + proposal.id)).json()).status).toBe("pending");
     expect(JSON.parse(readFileSync(join(dir, "a.json"), "utf8")).body[0].text).toBe("元");
-    const fresh = (await firstSession(url + "slides")).previewId;
+    const fresh = (await firstSession(url + "slides/other.json")).previewId;
     expect(fresh).not.toBe(old);
     const send = (id: string, path: string, method: string) => fetch(base + path, {
       method, headers: { "content-type": "application/json", "X-Kumu-Preview": id, origin: new URL(url).origin },
@@ -431,36 +442,38 @@ test("同じポートで Canvas・スライド・文書を作成し、それぞ�
     expect(page.candidates.map((c) => c.file)).toEqual(["deck.json", "canvas.json", "doc.json"]);
     for (const index of [1, 0, 2]) {
       const c = page.candidates[index]!;
-      expect(await (await pick(url, c.id)).json()).toEqual({ path: "/" + c.kind });
+      expect(await (await pick(url, c.id)).json()).toEqual({ path: "/" + c.kind + "/" + c.file });
       expect((await pick(url, c.id)).status).toBe(400);
     }
     expect(liveInputs(dir).map((c) => c.kind)).toEqual(["canvas", "slides", "docs"]);
     expect(JSON.parse(readFileSync(join(dir, "doc.json"), "utf8"))).toEqual({ apiVersion: "docs/v1", kind: "document", name: "新しい文書", body: ["body.md"] });
     const { candidates } = await pickPage(url);
     const document = candidates.find((c) => c.kind === "docs")!;
-    expect(await (await pick(url, document.id)).json()).toEqual({ path: "/docs" });
-    expect((await firstSession(url + "docs")).input.diagnostics ?? []).toEqual([]);
-    for (const kind of ["slides", "canvas", "docs"]) {
-      expect((await fetch(url + kind)).url).toBe(url + kind);
-      const session = await firstSession(url + kind);
+    expect(await (await pick(url, document.id)).json()).toEqual({ path: "/docs/doc.json" });
+    expect((await firstSession(url + "docs/doc.json")).input.diagnostics ?? []).toEqual([]);
+    for (const { kind, file } of page.candidates) {
+      const target = url + kind + "/" + file;
+      expect((await fetch(target)).url).toBe(target);
+      const session = await firstSession(target);
       expect(session).toMatchObject({ kind, error: "" });
       expect(session.input).toBeTruthy();
       expect(session.mode).toBe("claude");
     }
-    const original = await firstSession(url + "canvas");
-    const stream = await liveEvents(url + "canvas");
+    const original = await firstSession(url + "canvas/canvas.json");
+    const stream = await liveEvents(url + "canvas/canvas.json");
     writeFileSync(join(dir, "canvas.json"), JSON.stringify(validCanvas));
     await stream.next("session", (s) => s.title === validCanvas.name);
     await stream.close();
     const second = candidates.find((c) => c.file === "canvas-2.json")!;
-    const chat = (await fetch(url + "api/canvas/chat/test/events", { signal: AbortSignal.timeout(5000) })).body!.getReader();
+    const chat = (await fetch(url + "api/canvas/canvas.json/chat/test/events", { signal: AbortSignal.timeout(5000) })).body!.getReader();
     expect((await chat.read()).done).toBe(false);
-    expect(await (await pick(url, second.id)).json()).toEqual({ path: "/canvas" });
-    expect((await chat.read()).done).toBe(true);
-    const reopened = await firstSession(url + "canvas");
+    expect(await (await pick(url, second.id)).json()).toEqual({ path: "/canvas/canvas-2.json" });
+    await chat.cancel();
+    expect((await firstSession(url + "canvas/canvas.json")).previewId).toBe(original.previewId);
+    const reopened = await firstSession(url + "canvas/canvas-2.json");
     expect(reopened.file).toEndWith("canvas-2.json");
     expect(reopened.input.revision).not.toBe(original.input.revision);
-    expect((await firstSession(url + "slides")).kind).toBe("slides");
+    expect((await firstSession(url + "slides/deck.json")).kind).toBe("slides");
   } finally { await stop(); }
 }, 30_000);
 
@@ -504,11 +517,13 @@ test("起点配下で同名の原稿を区別し、選んだ階層にだけ作�
     expect((await pick(url, top.candidates[0]!.id)).ok).toBe(true);
     expect((await open(top.candidates[0]!.id)).status).toBe(400);
     expect((await open(page.candidates[0]!.id)).ok).toBe(true);
-    const opened = await firstSession(url + "canvas");
+    const nestedUrl = url + "canvas/" + encodeURIComponent(page.dir) + "/canvas.json";
+    const opened = await firstSession(nestedUrl);
+    expect((await firstSession(url + "canvas/canvas.json")).previewId).not.toBe(opened.previewId);
     expect(opened).toMatchObject({ title: "別の図", pickerUrl: "/" + query });
     const again = (await search("", "別の図"))[0]!;
     expect((await fetch(url + "pick", { method: "POST", body: new URLSearchParams({ id: again.id, q: "別の図" }) })).ok).toBe(true);
-    expect(await firstSession(url + "canvas")).toMatchObject({ previewId: opened.previewId, pickerUrl: "/" });
+    expect(await firstSession(nestedUrl)).toMatchObject({ previewId: opened.previewId, pickerUrl: "/" });
     expect((await open(page.candidates[2]!.id)).ok).toBe(true);
     expect(existsSync(join(nested, "canvas-2.json"))).toBe(true);
     expect(existsSync(join(root, "canvas-2.json"))).toBe(false);
@@ -566,8 +581,8 @@ test("索引が壊れても一覧に戻り、既存の原稿を開いて新規�
     expect((await fetch(url)).status).toBe(200);
     expect((await fetch(url + "search?q=canvas")).status).toBe(400);
     const { candidates } = await (await fetch(url + "search?q=%20")).json() as PickData["pick"];
-    expect(await (await pick(url, candidates[0]!.id)).json()).toEqual({ path: "/canvas" });
-    expect(await (await pick(url, candidates[1]!.id)).json()).toEqual({ path: "/slides" });
+    expect(await (await pick(url, candidates[0]!.id)).json()).toEqual({ path: "/canvas/canvas.json" });
+    expect(await (await pick(url, candidates[1]!.id)).json()).toEqual({ path: "/slides/deck.json" });
     expect(existsSync(join(dir, "deck.json"))).toBe(true);
     expect(readFileSync(index, "utf8")).toBe("invalid index");
   } finally { await stop(); }
@@ -619,7 +634,7 @@ test.skipIf(!existsSync(CHROME))("選択画面の検索結果から該当スラ�
       await chrome.until('location.hash === "#p2" && document.querySelector(".live-stage svg")?.textContent.includes("部門別")', "該当スライドが開かない");
     };
     await findPage(true);
-    const proposal = await fetch(server.url + "api/slides/proposals", {
+    const proposal = await fetch(server.url + "api" + await chrome.evaluate<string>("location.pathname") + "/proposals", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ target: "a.json", variants: [{ id: "cover", label: "別案", value: { apiVersion: "slides/v1", kind: "page", type: "cover", title: "表紙の別案" } }] }),
     });
@@ -652,9 +667,9 @@ test("検索後の失敗時は絞り込みを保ち、再選択では最新の�
     expect(await open()).toMatchObject({ pick: { candidates: [{ id, page: 2 }] } });
     fail = false;
     page = 3;
-    expect(await open()).toEqual({ path: "/slides#p3" });
+    expect(await open()).toEqual({ path: "/slides/sub/deck.json#p3" });
     page = 4;
-    expect(await open()).toEqual({ path: "/slides#p4" });
+    expect(await open()).toEqual({ path: "/slides/sub/deck.json#p4" });
   } finally { await server.close(); }
 });
 

@@ -30,7 +30,7 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
   if (cmd === "mcp") {
     if (!a) return out(helpOf(cmd));
     checkCommand(a);
-    throw new KumuError("Run kumu mcp without arguments.");
+    throw new KumuError("Run kumu mcp or kumu mcp --claude-channel.");
   }
   if (cmd === "copy-template") {
     if (!a) return out(`usage: kumu ${usageOf(cmd).trimStart()}\n${DOC_BUILD_SETTINGS}`);
@@ -70,8 +70,8 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
       return incompatible.length ? { ...candidate, incompatible } : candidate;
     });
     const server = start.server ?? await listen(one(live, "--port"), start.web);
-    return pickInPage(server, candidates, dir, !live.bools.has("--no-open"), async ({ kind }, file, pickerUrl) => {
-      const preview = { ...start, rejectInitialBuildError: true, server, pickerUrl };
+    return pickInPage(server, candidates, dir, !live.bools.has("--no-open"), async ({ kind }, file, pickerUrl, previewPath) => {
+      const preview = { ...start, rejectInitialBuildError: true, server, pickerUrl, previewPath };
       if (kind === "docs") await docsMain(["live", file, ...docFlags], client, { ...preview, previewOnly: live.bools.has("--feedback") });
       else await main(["live", file, ...flags], client, preview);
     });

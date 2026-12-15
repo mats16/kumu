@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { AGENT_NAMES, detectAgents, inspectInstalledSkills, installSkills, parseAgents, readSkillBundle, SKILL_STAMP } from "../src/skills.ts";
-import * as sdk from "../src/workflow.ts";
 import { current, finish, newRun, parseGraph } from "../src/workflow/graph.ts";
 import { collectSkills } from "../tools/gen_skills.ts";
 
@@ -40,42 +39,41 @@ test("ビルダーは自動選択の対象になり、見本は独立したス�
   expect([...files.keys()].filter(path => path.endsWith("/SKILL.md"))).toEqual([]);
 });
 
-test("同梱の deck-flow は規模別の分岐、並行レビュー、修正と上限を扱う", async () => {
-  const file = readSkillBundle().get("kumu-flow-builder")!.files.get("examples/deck-flow.workflow.ts")!;
-  const cwd = mkdtempSync(join(tmpdir(), "flow-"));
-  try {
-    const path = join(cwd, "sample.ts");
-    writeFileSync(path, file);
-    const graph = parseGraph((await import(path)).default(sdk));
-    function follow(stop: string, pages = 10, request = "new", round = false, planReview = "accepted") {
-      const run = newRun(graph, ".", "test");
-      const results: Record<string, string> = { request, brief: "ready", plan: pages ? "slides" : "document",
-        planReview, sourcePass1: "clear", sourcePass2: "clear", trialReview: "accepted", assign: "split",
-        inspect: "ready", review: round ? "fixes" : "clear", verifyFixes: "anotherRound", deliveryCheck: "ready", deliver: "delivered" };
-      for (let i = 0; i < 100; i++) {
-        const { ready } = current(run);
-        if (!ready.length || ready.includes(stop)) break;
-        const key = ready[0]!, step = graph.steps[key]!;
-        run.states[key]!.visits++;
-        finish(run, key, results[key] ?? (step.kind === "command" ? "success" : step.kind === "approval" ? "approve" : "done"),
-          undefined, key === "plan" ? { pageCount: pages } : {});
-      }
-      return current(run);
+test("同梱の deck-flow は規模別の分岐、並行レビュー、修正と上限を扱う", () => {
+  const file = readSkillBundle().get("kumu-flow-builder")!.files.get("examples/deck-flow.workflow.json")!;
+  const graph = parseGraph(JSON.parse(Buffer.from(file).toString()));
+  expect(graph.steps["Review outline"]!.group).toBe("Planning");
+  function follow(stop: string, pages = 10, request = "new", round = false, planReview = "accepted") {
+    const run = newRun(graph, ".", "test");
+    const results: Record<string, string> = { "Classify request": request, "Draft brief": "ready",
+      "Review outline": planReview, "Verify outline facts": "clear", "Verify slide facts": "clear", "Review samples": "accepted", "Choose writers": "split",
+      "Inspect slides": "ready", "Review slides": round ? "fixes" : "clear", "Verify fixes": "anotherRound", "Check delivery": "ready", "Deliver slides": "delivered" };
+    for (let i = 0; i < 100; i++) {
+      const { ready } = current(run);
+      if (!ready.length || ready.includes(stop)) break;
+      const key = ready[0]!, step = graph.steps[key]!;
+      run.states[key]!.visits++;
+      finish(run, key, results[key] ?? (step.kind === "command" ? "success" : step.kind === "approval" ? "approve" : "done"),
+        undefined, key === "Count slides" ? { pageCount: pages } : {});
     }
-    expect(follow("planReview").ready).toEqual(["planReview", "sourcePass1"]);
-    expect(follow("writeSlides").states.shortPlan!.status).toBe("completed");
-    expect(follow("writeSlides", 11).states.outline!.status).toBe("completed");
-    expect(follow("writeSlides", 30, "new", false, "validTrials").states.trials!.status).toBe("skipped");
-    expect(follow("", 31, "new", false, "outlineOnly").history.slice(-2).map(h => h.step)).toEqual(["deliverOutline", "close"]);
-    expect(follow("writeSlides", 20).states.trials!.status).toBe("skipped");
-    expect(follow("writeSlides", 21).states.trials!.status).toBe("completed");
-    expect(follow("splitSlides", 31).ready).toEqual(["splitSlides"]);
-    expect(follow("review", 0).ready).toEqual(["review", "sourcePass2"]);
-    expect(follow("", 0).status).toBe("completed");
-    expect(follow("", 30, "new", true).states.review!.status).toBe("paused");
-    expect(follow("", 10, "question").history.map(h => h.step)).toEqual(["request", "answer"]);
-    expect(follow("returnRevision", 10, "contentFix").ready).toEqual(["returnRevision"]);
-  } finally { rmSync(cwd, { recursive: true, force: true }); }
+    return current(run);
+  }
+  expect(JSON.stringify(graph)).not.toMatch(/doc\.json|document/i);
+  expect(follow("Review outline").ready).toEqual(["Review outline", "Verify outline facts"]);
+  expect(follow("Write slides").states["Sketch outline"]!.status).toBe("completed");
+  expect(follow("Write slides", 11).states["Outline each slide"]!.status).toBe("completed");
+  expect(follow("Write slides", 30, "new", false, "validTrials").states["Draft samples"]!.status).toBe("skipped");
+  expect(follow("", 31, "new", false, "outlineOnly").history.slice(-2).map(h => h.step)).toEqual(["Deliver outline", "Record version"]);
+  expect(follow("Write slides", 20).states["Draft samples"]!.status).toBe("skipped");
+  expect(follow("Write slides", 21).states["Draft samples"]!.status).toBe("completed");
+  expect(follow("Write in teams", 31).ready).toEqual(["Write in teams"]);
+  expect(follow("Review slides").ready).toEqual(["Review slides", "Verify slide facts"]);
+  expect(follow("").status).toBe("completed");
+  expect(follow("", 30, "new", true).states["Review slides"]!.status).toBe("paused");
+  expect(follow("", 10, "question").history.map(h => h.step)).toEqual(["Classify request", "Answer question"]);
+  expect(follow("Deliver revision", 10, "contentFix").ready).toEqual(["Deliver revision"]);
+  expect(follow("", 10, "smallFix").history.map(h => h.step)).toEqual(["Classify request", "Fix formatting", "Deliver revision"]);
+  expect(follow("", 10, "majorFix").states["Find past slides"]!.status).toBe("skipped");
 });
 
 test.each([

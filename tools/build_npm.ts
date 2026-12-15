@@ -14,7 +14,7 @@ async function bundle(entrypoints: string[], target: "node" | "browser"): Promis
   const r = await Bun.build({ entrypoints, outdir: out, target, splitting: entrypoints.length > 1, naming: { entry: "[name].[ext]", chunk: "[name]-[hash].[ext]", asset: "[name]-[hash].[ext]" } });
   if (!r.success) throw new Error(r.logs.map(String).join("\n"));
 }
-await bundle([join(cliSrc, "index.ts"), join(cliSrc, "workflow.ts"), join(cliSrc, "cli.ts"), join(cliSrc, "docs-bin.ts")], "node");
+await bundle([join(cliSrc, "index.ts"), join(cliSrc, "cli.ts"), join(cliSrc, "docs-bin.ts")], "node");
 await bundle([join(coreSrc, "compile-deck.ts"), join(root, "packages/canvas-core/src/compile-canvas.ts")], "browser");
 // WebView に表示だけを持ち込めるように、コンパイラと共用のチャンクを作らず viewer.js で完結させる。
 await bundle([join(viewerSrc, "viewer.ts")], "browser");
@@ -27,7 +27,7 @@ writeFileSync(tsconfig, JSON.stringify({
   extends: "../tsconfig.json",
   compilerOptions: { noEmit: false, declaration: true, emitDeclarationOnly: true, rootDir: "../packages", outDir: "../dist/npm/types" },
   include: ["../packages/elements/src", "../packages/canvas-core/src", "../packages/core/src", "../packages/google/src", "../packages/slides-core/src", "../packages/render/src", "../packages/slides-google/src"],
-  files: [join(cliSrc, "index.ts"), join(cliSrc, "workflow.ts"), join(coreSrc, "compile-deck.ts"), join(viewerSrc, "viewer.ts"), join(root, "packages/render/src/files.d.ts")].map((f) => `../${relative(root, f)}`),
+  files: [join(cliSrc, "index.ts"), join(coreSrc, "compile-deck.ts"), join(viewerSrc, "viewer.ts"), join(root, "packages/render/src/files.d.ts")].map((f) => `../${relative(root, f)}`),
 }));
 const tsc = Bun.spawnSync([join(root, "node_modules/.bin/tsc"), "-p", tsconfig], { stdout: "inherit", stderr: "inherit" });
 if (tsc.exitCode !== 0) throw new Error("型の宣言を書けない");
@@ -66,6 +66,6 @@ writeFileSync(join(out, "package.json"), JSON.stringify({
   pi: { skills: ["./skills"] },
   bin: { "kumu": "./cli.js", "kumu-docs": "./docs-bin.js" },
   types: "./types/cli/src/index.d.ts",
-  exports: { ".": entry("index", "cli/src/index.d.ts"), "./workflow": entry("workflow", "cli/src/workflow.d.ts"), "./compile": entry("compile-deck", "slides-core/src/compile-deck.d.ts"), "./canvas": entry("compile-canvas", "canvas-core/src/compile-canvas.d.ts"), "./viewer": entry("viewer", "viewer/src/viewer.d.ts"), "./viewer.css": "./viewer.css", "./package.json": "./package.json" },
+  exports: { ".": entry("index", "cli/src/index.d.ts"), "./compile": entry("compile-deck", "slides-core/src/compile-deck.d.ts"), "./canvas": entry("compile-canvas", "canvas-core/src/compile-canvas.d.ts"), "./viewer": entry("viewer", "viewer/src/viewer.d.ts"), "./viewer.css": "./viewer.css", "./package.json": "./package.json" },
 }, null, 2) + "\n");
 console.log(`${out} に @mats16/kumu@${pkg.version} を組んだ`);

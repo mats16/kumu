@@ -28,7 +28,7 @@ function lintLines(diagnostics: CanvasCompileResult["diagnostics"]) {
 const HELP: Record<string, string> = {
   html: "canvas.json --out <dir>\n  Write a standalone index.html.",
   live: `canvas.json [--port <number>] [--no-open] [--claude | --feedback]
-    Reload on save while preserving pan and zoom. The server picks a free port by default.
+    Reload on save while preserving pan and zoom. The first launch picks a port. Later launches share it.
     By default, --claude uses the Claude Agent SDK to edit files directly and run tools with your permissions.
     For an external agent, start with --feedback in the background and follow next in the JSON output.
     Language, model and reasoning effort are saved in $KUMU_HOME/config.json under ui.`,
@@ -62,7 +62,7 @@ export async function main(argv: string[], start: PreviewStartOptions = {}): Pro
   if (["html", "render"].includes(cmd) && !one(args, "--out")) throw new KumuError(`Specify the output directory for ${cmd} with --out <dir>`);
   const format = one(args, "--format") ?? "webp";
   if (cmd === "render" && !["webp", "png", "svg"].includes(format)) throw new KumuError("Choose --format webp, png or svg");
-  applySettings(args, resolveSettings(args, ["--theme-dir", "--composer", "--assets"]));
+  applySettings(args, resolveSettings(args, ["--theme-dir", "--composer", "--assets"], start.env));
   const file = resolve(args.pos[1]!), themeDirs = args.flags.get("--theme-dir");
   const composer = one(args, "--composer") === undefined ? undefined : await loadComposer(one(args, "--composer")!);
   // 読み込み前に名前を確かめ、組めない入力でも誤った設定を隠さない。

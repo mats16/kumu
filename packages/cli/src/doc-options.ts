@@ -40,7 +40,7 @@ export const USAGE = `usage: kumu-docs <command> [arguments]
       Return absolute WebP paths in {rendered, unchanged, removed} or base64 data.
     html <doc.json> --out <dir>                Write index.html with fonts, images and viewer embedded.
     live <doc.json> [--port <number>] [--no-open] [--claude]  Open a scrolling preview with editable file details at /docs. Print the URL as JSON.
-      The server picks a free port by default. Use --port to specify one.
+      Reuse the Live port for this KUMU_HOME. --port selects the port on first launch.
       Browse the outline and see changes on save. Chat (default --claude) uses Claude Code to edit the manifest and Markdown files directly.
       Settings saves display_language, author and copyright in $KUMU_HOME/config.json.
   Google commands
@@ -57,7 +57,7 @@ ${DOC_BUILD_SETTINGS}
 const BOOLS = new Set(["--hook", "--force", "--version", "--brief", "--external", "--no-suppress", "--changed", "--base64", "--no-open", "--claude"]);
 const VALUES = new Set(["--copyright", "--company", "--theme-file", "--default-theme", "--assets", "--logo", "--lang", "--template", "--out", "--document", "--size", "--pages", "--port"]);
 export const OPTIONS: readonly string[] = [...BOOLS, ...VALUES];
-export function parseDocArgs(argv: string[]): Args {
+export function parseDocArgs(argv: string[], env?: NodeJS.ProcessEnv): Args {
   const a = parseArgs(argv, BOOLS, (x) => {
     if (argv[0] === "live" && x === "--feedback") throw new KumuError("--feedback supports slides and canvas. Use kumu live <doc.json> to edit a document in chat.");
     // 書き損じを黙って捨てると、渡したつもりの値なしで組むため止める
@@ -80,6 +80,6 @@ export function parseDocArgs(argv: string[]): Args {
       throw new KumuError(`${key} applies to ${owners.join(", ")}. ${cmd} does not accept it.`);
     }
   }
-  applySettings(a, resolveSettings(a, DOCS_COMMANDS[cmd] ?? []));
+  applySettings(a, resolveSettings(a, DOCS_COMMANDS[cmd] ?? [], env));
   return a;
 }

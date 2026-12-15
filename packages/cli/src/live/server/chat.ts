@@ -11,7 +11,7 @@ import type { CanUseTool, EffortLevel, HookCallback, Options, SDKUserMessage } f
 import { KumuError } from "@kumu/core/errors";
 import { imageSize } from "@kumu/core/image";
 import { isDict } from "@kumu/elements/spec/schema";
-import { saveSettings, uiSettings } from "../../config.ts";
+import { ENV, saveSettings, uiSettings } from "../../config.ts";
 import { ConflictError } from "../../source-file.ts";
 import { installSkills, whichInPath } from "../../skills.ts";
 import { IMAGE_FORMATS, IMAGE_MB, MAX_IMAGES, isImageType } from "../chat-images.ts";
@@ -38,19 +38,19 @@ function claudeExecutable() {
 }
 
 // 起動場所に紐づく個人の MCP は使い、リポジトリの .mcp.json やフックは自動実行しない。
-function settings(): Options {
+function settings(cwd = process.cwd()): Options {
   const claude = claudeExecutable();
   if (!claude) throw liveError("Install Claude Code and make sure `claude` is on PATH before starting kumu live.",
     "Claude Code をインストールし、PATH から `claude` を実行できる状態で kumu live を起動してください");
-  return { pathToClaudeCodeExecutable: resolve(claude), cwd: process.cwd(), settingSources: ["user", "local"] };
+  return { pathToClaudeCodeExecutable: resolve(claude), cwd, settingSources: ["user", "local"] };
 }
 
-async function loadModels(): Promise<ChatModel[]> {
+async function loadModels(cwd = process.cwd()): Promise<ChatModel[]> {
   const { query } = await import("@anthropic-ai/claude-agent-sdk");
   const controller = new AbortController();
   // 空のストリームで初期化だけを行い、原稿も指示も送らずに選択肢を取得する。
   const session = query({ prompt: (async function* () {})(), options: {
-    ...settings(), persistSession: false, abortController: controller, tools: [], permissionMode: "dontAsk", strictMcpConfig: true,
+    ...settings(cwd), persistSession: false, abortController: controller, tools: [], permissionMode: "dontAsk", strictMcpConfig: true,
   } });
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {
@@ -80,11 +80,15 @@ function cliArgs() {
     [fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "../../cli.ts" : "./cli.js", import.meta.url))];
 }
 
-function chatEnv(dir: string) {
+function chatEnv(dir: string, settings?: NodeJS.ProcessEnv) {
   const command = [process.execPath, ...cliArgs()];
   const shell = command.map(arg => `'${arg.replaceAll("'", "'\\''")}'`).join(" ");
   writeFileSync(join(dir, "kumu"), `#!/bin/sh\nexec ${shell} "$@"\n`, { mode: 0o700 });
   const env = { ...process.env };
+  if (settings) {
+    for (const name of Object.values(ENV)) delete env[name];
+    Object.assign(env, settings);
+  }
   const windowsKey = (name: string) => Object.keys(env).find(k => k.toUpperCase() === name) ?? name;
   if (process.platform === "win32") {
     const cmd = command.map(arg => `"${arg.replaceAll("%", "%%")}"`).join(" ");
@@ -105,7 +109,7 @@ function chatEnv(dir: string) {
 
 type LintArgs = (file: string) => string[] | undefined;
 
-const lint = (skill: Skill, args: LintArgs): HookCallback => async (input, _, { signal }) => {
+const lint = (skill: Skill, args: LintArgs, env: NodeJS.ProcessEnv): HookCallback => async (input, _, { signal }) => {
   if (input.hook_event_name !== "PostToolUse" || !isDict(input.tool_input)) return {};
   const file = input.tool_input.file_path;
   // 文書のリンク先はマニフェストや本文と拡張子が異なることがある。
@@ -113,7 +117,7 @@ const lint = (skill: Skill, args: LintArgs): HookCallback => async (input, _, { 
   try {
     const target = args(resolve(input.cwd, file));
     if (!target) return {};
-    const { stdout, stderr } = await promisify(execFile)(process.execPath, [...cliArgs(), "lint", ...target, "--hook", "--brief"], { timeout: 30_000, signal });
+    const { stdout, stderr } = await promisify(execFile)(process.execPath, [...cliArgs(), "lint", ...target, "--hook", "--brief"], { cwd: input.cwd, env, timeout: 30_000, signal });
     const report = [stdout, stderr].map(s => s.trim()).filter(s => s && s !== "No findings").join("\n");
     if (report) return { hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: `kumu lint (${target[0]})\n${report}` } };
   } catch { /* 検査の失敗で編集を止めない。 */ }
@@ -133,7 +137,7 @@ async function claude(skill: Skill, path: string, prompt: string, images: Return
   const messages = query({
     prompt: input(),
     options: {
-      ...settings(), ...options, permissionMode: "auto", askWhenAutoModeCannotCheck: true,
+      ...settings(options.cwd), ...options, permissionMode: "auto", askWhenAutoModeCannotCheck: true,
       plugins: [{ type: "local", path }], additionalDirectories: [path], skills: "all",
       tools: { type: "preset", preset: "claude_code" },
       // 許可ダイアログでは質問への回答を収集できない。
@@ -170,7 +174,7 @@ export function chatApi(skill: Skill, ctx: PreviewContext, file: string, selecti
   const waiting = new Map<string, { ask: ToolRequest; decide(allow: boolean): void }>();
   const changes = new EventTarget();
   let catalog: Promise<ChatModel[]> | undefined;
-  const models = () => catalog ??= loadModels().catch((e) => {
+  const models = () => catalog ??= loadModels(ctx.cwd).catch((e) => {
     catalog = undefined;
     if (e instanceof KumuError) throw e;
     throw liveError(`Could not load models. Check your Claude Code version and authentication.\n${e.message}`, `モデルを取得できません。Claude Code のバージョンと認証設定を確認してください。\n${e.message}`);
@@ -264,10 +268,11 @@ export function chatApi(skill: Skill, ctx: PreviewContext, file: string, selecti
       const replyLanguage = uiSettings().reply_language;
       const path = join(dir, "kumu");
       installSkills({ out: join(path, "skills") });
+      const env = chatEnv(path, ctx.env);
       const result = await claude(skill, path, JSON.stringify({ file, ...context, prompt }), images, progress, {
         ...(replyLanguage && { settings: { language: replyLanguage === "en" ? "English" : "Japanese" } }),
-        abortController: controller, model, effort, canUseTool, resume, env: chatEnv(path),
-        hooks: { PostToolUse: [{ matcher: "^(Write|Edit|MultiEdit)$", hooks: [lint(skill, lintArgs)] }] },
+        cwd: ctx.cwd ?? process.cwd(), abortController: controller, model, effort, canUseTool, resume, env,
+        hooks: { PostToolUse: [{ matcher: "^(Write|Edit|MultiEdit)$", hooks: [lint(skill, lintArgs, env)] }] },
       }).catch((e) => {
         if (controller.signal.aborted) throw liveError("Claude stopped. Check the files before retrying.", "Claude の処理が中断されました。変更済みのファイルを確認してから送り直してください");
         if (e instanceof KumuError) throw e;

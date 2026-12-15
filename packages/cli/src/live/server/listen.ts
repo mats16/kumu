@@ -26,13 +26,29 @@ export function listen(requestedPort = "0", web?: LiveWeb): Promise<LocalServer>
   const port = Number(requestedPort);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new KumuError("--port must be an integer from 0 to 65535");
   uiSettings();
+  return new Promise((done, fail) => {
+    let router: ReturnType<typeof liveRouter>;
+    const server = serve({ fetch: (req, env) => router.route(req, env), port, hostname: "127.0.0.1", overrideGlobalObjects: false }, (info) => {
+      router = liveRouter(info.port, "", web);
+      done({ ...router, get brandRevision() { return router.brandRevision; }, close: async () => {
+        await router.close();
+        return new Promise<void>(closed => { server.close(() => closed()); (server as import("node:http").Server).closeAllConnections?.(); });
+      } });
+    });
+    server.on("error", fail);
+  });
+}
+
+export function liveRouter(port: number, prefix: string, web?: LiveWeb) {
+  let closed = false;
   let brandRevision = 0;
   let root: Hono | undefined;
   const previews = new Map<string, { app: Hono; writes: number; editing?: boolean; pending(): boolean; dispose(): void; rebuild?(): Promise<void> }>();
-  const checkSwitch = (kind: string) => {
+  const checkSwitch = (kind: string, busyMessage = "処理中の操作か未完了の指示があります。完了してから原稿を切り替えてください。") => {
+    if (closed) throw new ConflictError("Live closed while opening the file. Open it again.");
     const previous = previews.get(kind);
     if (previous?.writes || previous?.pending())
-      throw new ConflictError("処理中の操作か未完了の指示があります。完了してから原稿を切り替えてください。");
+      throw new ConflictError(busyMessage);
   };
   const route = async (req: Request, env: unknown) => {
     const path = getPath(req);
@@ -50,30 +66,27 @@ export function listen(requestedPort = "0", web?: LiveWeb): Promise<LocalServer>
     try { return await preview.app.fetch(req, env); }
     finally { preview.writes--; preview.editing = false; }
   };
-  return new Promise((done, fail) => {
-    // 既定では global の Request・Response を差し替える。同じプロセスで画像を取る処理（Docs のプレビュー）の Response が変わらないよう、差し替えさせない
-    const server = serve({ fetch: route, port, hostname: "127.0.0.1", overrideGlobalObjects: false }, (info) => done({
-      web,
-      port: info.port,
-      url: `http://127.0.0.1:${info.port}/`,
-      use(app) { root = app; },
-      checkSwitch,
-      get brandRevision() { return brandRevision; },
-      refreshBrand() {
-        brandRevision++;
-        for (const preview of previews.values()) void preview.rebuild?.();
-      },
-      mount(kind, app, pending, dispose, rebuild) {
-        // 初回描画中に元の画面から指示が届いた場合も、古い原稿の処理を保つ。
-        try { checkSwitch(kind); } catch (e) { dispose(); throw e; }
-        root ??= app;
-        previews.get(kind)?.dispose();
-        previews.set(kind, { app, writes: 0, pending, dispose, rebuild });
-      },
-      close: () => new Promise((closed) => { for (const p of previews.values()) p.dispose(); server.close(() => closed()); (server as import("node:http").Server).closeAllConnections?.(); }),
-    }));
-    server.on("error", fail);
-  });
+  return {
+    route,
+    web,
+    port,
+    url: `http://127.0.0.1:${port}${prefix}/`,
+    use(app) { root = app; },
+    checkSwitch,
+    get brandRevision() { return brandRevision; },
+    refreshBrand() {
+      brandRevision++;
+      for (const preview of previews.values()) void preview.rebuild?.();
+    },
+    mount(kind, app, pending, dispose, rebuild) {
+      // 初回描画中に元の画面から指示が届いた場合も、古い原稿の処理を保つ。
+      try { checkSwitch(kind); } catch (e) { dispose(); throw e; }
+      root ??= app;
+      previews.get(kind)?.dispose();
+      previews.set(kind, { app, writes: 0, pending, dispose, rebuild });
+    },
+    async close() { closed = true; for (const p of previews.values()) p.dispose(); previews.clear(); root = undefined; },
+  } satisfies LocalServer & { route: typeof route };
 }
 
 /** URL はブラウザー、フォルダは Finder・エクスプローラーに表示する。画面のない環境では開けないので、失敗は捨てる（URL は出してある）。 */

@@ -143,10 +143,24 @@ export function pageIndexForFile(prepared: PreparedDeck, file: string, preferred
   return preferredPage && preferredPage >= 1 && preferredPage <= prepared.scene.pages.length ? preferredPage - 1 : 0;
 }
 
+export function parseTarget(deckFile: string, targetArg: string, cwd: string) {
+  const hash = targetArg.indexOf("#");
+  const filePart = hash >= 0 ? targetArg.slice(0, hash) : targetArg;
+  const pointer = hash >= 0 ? targetArg.slice(hash + 1) : "";
+  if (!filePart) throw new KumuError(`--target "${targetArg}": Missing file path. Example: p01.json#/body/0`);
+
+  return { file: resolveFile(deckFile, filePart, cwd), pointer };
+}
+
+function resolveFile(deckFile: string, filePart: string, cwd: string) {
+  const byDeck = absoluteReference(filePart, dirname(absoluteReference(deckFile)));
+  return existsSync(byDeck) ? byDeck : absoluteReference(filePart, cwd);
+}
+
 /** --target <file>[#<pointer>] を解決し、絶対ファイルパス・JSON Pointer・1 始まりページ番号を返す。 */
 export function resolveTargetSpec(
   deckFile: string,
-  targetArg: string | undefined,
+  targetArg: string | { file: string; pointer: string } | undefined,
   prepared: PreparedDeck,
 ): { file: string; pointer: string; page: number } {
   const editable = editableFilesOf(prepared);
@@ -159,17 +173,12 @@ export function resolveTargetSpec(
     const ex = sample ? displayTarget(deckFile, sample, "/body/0") : "p01.json#/body/0";
     throw new KumuError(`Specify --target <file>[#<JSON Pointer>], e.g. --target ${ex}`);
   }
-  const hash = targetArg.indexOf("#");
-  const filePart = hash >= 0 ? targetArg.slice(0, hash) : targetArg;
-  const pointer = hash >= 0 ? targetArg.slice(hash + 1) : "";
+  const { file, pointer } = typeof targetArg === "string" ? parseTarget(deckFile, targetArg, process.cwd())
+    : { file: resolveFile(deckFile, targetArg.file, process.cwd()), pointer: targetArg.pointer };
   parsePointer(pointer);
-  if (!filePart) throw new KumuError(`--target "${targetArg}": Missing file path. Example: p01.json#/body/0`);
-  const byDeck = absoluteReference(filePart, dirname(absoluteReference(deckFile)));
-  const byCwd = absoluteReference(filePart);
-  const file = existsSync(byDeck) ? byDeck : existsSync(byCwd) ? byCwd : "";
-  if (!file) {
+  if (!existsSync(file)) {
     const known = [...editable.values()].map((f) => displayTarget(deckFile, f, "")).slice(0, 6).join(", ");
-    throw new KumuError(`--target "${targetArg}": File not found. Pages in this deck: ${known || "missing"}`);
+    throw new KumuError(`--target "${typeof targetArg === "string" ? targetArg : file}": File not found. Pages in this deck: ${known || "missing"}`);
   }
   return { file, pointer, page: pageIndexForFile(prepared, file) + 1 };
 }

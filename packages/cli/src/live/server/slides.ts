@@ -138,7 +138,7 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; l
   const targetOf = (body: Record<string, unknown>, fallback: Selection | null): TargetInspection => {
     const p = prepared(), file = text(body.file), page = typeof body.page === "number" ? body.page : undefined;
     const spec = text(body.target) !== undefined ? resolveTargetSpec(deckFile, text(body.target), p)
-      : file !== undefined ? resolveTargetSpec(deckFile, body.pointer ? `${file}#${String(body.pointer)}` : file, p)
+      : file !== undefined ? resolveTargetSpec(deckFile, { file, pointer: String(body.pointer ?? "") }, p)
         : fallback ? { file: fallback.file, pointer: fallback.pointer, page: fallback.page }
           : resolveTargetSpec(deckFile, undefined, p);
     return inspectTarget(deckFile, spec.file, spec.pointer, p, page ?? spec.page);
@@ -344,7 +344,7 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; l
       const target = targetOf(body, selection);
       const candidates = body.variants === undefined ? undefined : parseCandidates(JSON.stringify(body.variants), "variants");
       const rec = await makeProposal(target, candidates, text(body.title));
-      return c.json({ ...summary(rec), url: `http://127.0.0.1:${ctx!.port}/slides#p${rec.evaluated.page}` });
+      return c.json({ ...summary(rec), url: `${ctx!.url}#p${rec.evaluated.page}` });
     })
     .get("/proposals/:id", async (c) => {
       const rec = proposals.get(c.req.param("id"));

@@ -14,7 +14,8 @@ import { liveInputs, newInputs, pickInPage, type LiveCandidate, type PickData } 
 import { CHROME, firstSession, japaneseHome, liveEvents, openChrome, startLive as start } from "./live-server.ts";
 
 const dirs: string[] = [], error = console.error;
-afterEach(() => { console.error = error; for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
+let liveHome: string | undefined;
+afterEach(() => { liveHome = undefined; console.error = error; for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
 function folder(files: Record<string, unknown>): string {
   const d = mkdtempSync(join(tmpdir(), "kumu-live-pick-"));
   dirs.push(d);
@@ -110,21 +111,25 @@ test("ファイルなしの live も使えないオプションは選択前に�
   await expect(main(["live", "--out", "/tmp"])).rejects.toThrow("live does not accept --out");
 });
 
-const startLive = (dir: string, ...flags: string[]) => start(["live", ...flags, "--no-open"], { cwd: dir });
+const startLive = (dir: string, ...flags: string[]) => start(["live", ...flags, "--no-open"], { cwd: dir, home: liveHome ??= japaneseHome(folder({})) });
 
-test("live は起動ごとに空きポートを選び、--port で指定したポートも使える", async () => {
+test("live は同じフォルダの選択画面を共有し、--port で同じポートも指定できる", async () => {
   const dir = folder({});
   const first = await startLive(dir);
   try {
     expect(first.stderr).toContain(`${first.url} (open or create a file)`);
     const second = await startLive(dir);
     try {
-      expect(second.origin).not.toBe(first.origin);
+      expect(second.url).toBe(first.url);
       expect((await fetch(second.url)).ok).toBe(true);
     } finally { await second.stop(); }
   } finally { await first.stop(); }
   const fixed = await startLive(dir, "--port", new URL(first.url).port);
-  try { expect(fixed.url).toBe(first.url); } finally { await fixed.stop(); }
+  try {
+    expect(fixed.origin).toBe(first.origin);
+    expect(fixed.url).not.toBe(first.url);
+    expect((await fetch(first.url)).status).toBe(404);
+  } finally { await fixed.stop(); }
 });
 
 const pickPage = async (url: string) => JSON.parse(/id="kumu-boot">([^<]*)<\/script>/.exec(await (await fetch(url)).text())![1]!).pick as PickData["pick"];
@@ -529,6 +534,10 @@ test("live だけが --root-dir で指定した起点を親から作る", async 
     cwd, env: { ...process.env, KUMU_ROOT_DIR: root }, stdio: "pipe", timeout: 5000,
   })).toThrow("not a directory");
   expect(existsSync(root)).toBe(false);
+  expect(() => execFileSync(process.execPath, [join(import.meta.dir, "../src/cli.ts"), "live", "--root-dir", root, "--out", "tmp"], {
+    cwd, env: { ...process.env, KUMU_HOME: japaneseHome(cwd) }, stdio: "pipe", timeout: 5000,
+  })).toThrow("live does not accept --out");
+  expect(existsSync(root)).toBe(false);
   await expect(main(["live", "--root-dir", join(cwd, "file.json")])).rejects.toThrow("not a directory");
   const { url, stop } = await start(["live", "--no-open", "--port", "0", "--root-dir", "new/work"], { cwd });
   try {
@@ -694,10 +703,13 @@ test.skipIf(!existsSync(CHROME))("3 形式の名前と説明だけを変更し�
     "canvas.json": { ...validCanvas, name: "" }, "doc.json": doc, "b.md": "本文。",
   });
   const chrome = await openChrome(join(dir, ".profile"));
+  const picker = await startLive(dir);
   try {
     for (const file of ["deck.json", "canvas.json", "doc.json"]) {
       const server = await startLive(dir, file);
       try {
+        expect(server.origin).toBe(picker.origin);
+        expect(server.url).toContain("/s/");
         const source = join(dir, file);
         const before = JSON.parse(readFileSync(source, "utf8"));
         await chrome.open(server.url);
@@ -742,7 +754,7 @@ test.skipIf(!existsSync(CHROME))("3 形式の名前と説明だけを変更し�
         await chrome.until('document.title === "外部変更"', "変更後のファイルを監視していない");
       } finally { await server.stop(); }
     }
-  } finally { await chrome.close(); }
+  } finally { await picker.stop(); await chrome.close(); }
 }, 60_000);
 
 test("ファイル情報の保存では改名を受け付けず、外部変更を上書きしない", async () => {

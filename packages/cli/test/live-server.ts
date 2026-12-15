@@ -29,7 +29,7 @@ export async function startLive(args: string[], o: { cwd?: string; binary?: stri
   const out = (async () => { const reader = child.stdout.getReader(); for (;;) { const { value, done } = await reader.read(); if (done) break; stdout += new TextDecoder().decode(value); } })();
   // biome-ignore lint: 試験で読む行の形
   const lines = (): any[] => stdout.split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l));
-  const urls = () => [...stderr.matchAll(/http:\/\/127\.0\.0\.1:\d+\/(?:slides|canvas|docs)?/g)].map((m) => m[0]);
+  const urls = () => [...stderr.matchAll(/http:\/\/127\.0\.0\.1:\d+\/(?:s\/[a-f0-9-]{36}\/)?(?:slides|canvas|docs)?/g)].map((m) => m[0]);
   const waitFor = async (count: number) => {
     for (let i = 0; i < 800; i++) { if (urls().length >= count) return; await Bun.sleep(10); }
     throw new Error("kumu live が URL を出さない: " + stderr);

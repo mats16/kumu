@@ -45,6 +45,7 @@ export function newInputs(dir: string): NewCandidate[] {
 }
 
 export function pickInPage(server: LocalServer, candidates: (dir: string, query: string) => LiveCandidate[], root: string, open: boolean, show: (candidate: LiveCandidate, file: string, pickerUrl: () => string) => Promise<void>): void {
+  const base = new URL(server.url).pathname;
   const app = createLocalApp(() => server.port, server.refreshBrand, server.web);
   const active = new Map<string, { file: string; pickerUrl: string }>();
   let opening = false;
@@ -73,8 +74,8 @@ export function pickInPage(server: LocalServer, candidates: (dir: string, query:
     if (!chosen || chosen.incompatible) return c.json({ error: en ? "This file is unavailable. Choose again from the updated list." : "このファイルは開けません。更新された一覧から選び直してください。", pick }, 400);
     if (opening) return c.json({ error: en ? "Another file is opening. Try again shortly." : "別のファイルを開いています。少し待ってから選び直してください。", pick }, 409);
     const file = join(dir, chosen.file);
-    const destination = "/" + chosen.kind + (chosen.page ? `#p${chosen.page}` : "");
-    const pickerUrl = path ? "/?dir=" + encodeURIComponent(path) : "/";
+    const destination = base + chosen.kind + (chosen.page ? `#p${chosen.page}` : "");
+    const pickerUrl = path ? base + "?dir=" + encodeURIComponent(path) : base;
     const current = active.get(chosen.kind);
     if (!chosen.create && current?.file === file) {
       current.pickerUrl = pickerUrl;
@@ -104,12 +105,12 @@ export function pickInPage(server: LocalServer, candidates: (dir: string, query:
     try { pick = snapshot(path); }
     catch (e) {
       // プレビュー中にフォルダが消えても一覧に戻れるようにする。作成・表示の POST は転送しない。
-      if (path && (e instanceof KumuError || ["ENOENT", "ENOTDIR", "EACCES", "EPERM"].includes((e as NodeJS.ErrnoException).code ?? ""))) return c.redirect("/");
+      if (path && (e instanceof KumuError || ["ENOENT", "ENOTDIR", "EACCES", "EPERM"].includes((e as NodeJS.ErrnoException).code ?? ""))) return c.redirect(base);
       throw e;
     }
     return sendShell(c, "kumu live", { pick, devRevision: server.web?.revision });
   });
-  app.get("/:kind{slides|canvas|docs}", (c) => c.redirect("/"));
+  app.get("/:kind{slides|canvas|docs}", (c) => c.redirect(base));
   server.use(app);
   console.error(`${server.url} (open or create a file)`);
   if (open) openInOs(server.url);

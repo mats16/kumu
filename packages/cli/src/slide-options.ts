@@ -70,9 +70,9 @@ function slideBrand(a: Args) {
   };
 }
 
-export function liveBrand(explicit: Args) {
+export function liveBrand(explicit: Args, env?: NodeJS.ProcessEnv) {
   const a = { ...explicit, flags: new Map(explicit.flags) };
-  applySettings(a, resolveSettings(explicit, BRAND_FLAGS));
+  applySettings(a, resolveSettings(explicit, BRAND_FLAGS, env));
   return slideBrand(a);
 }
 
@@ -101,7 +101,7 @@ export function targetThemeOptions(a: SlideArgs, p: Dict, file: string, data: Di
   return { resolved, options, localTheme: fallback ? null : [resolved.name, resolved.table] as [string, Dict] };
 }
 
-export async function slideArgs(argv: string[]): Promise<SlideArgs> {
+export async function slideArgs(argv: string[], env?: NodeJS.ProcessEnv): Promise<SlideArgs> {
   const a: SlideArgs = parseArgs(argv);
   const cmd = a.pos[0]!;
   // shortcut: 文書の CLI が --theme-file のままのため専用案内を出している. kumu-docs を --theme-dir にそろえたときに外す
@@ -116,7 +116,7 @@ export async function slideArgs(argv: string[]): Promise<SlideArgs> {
     catch { throw new KumuError(`--theme-dir ${dir}: Missing or unreadable directory. Pass an existing search directory.`); }
     if (!directory) throw new KumuError(`--theme-dir ${dir}: Expected a directory, received a file. Pass a search directory or set theme_file in deck.json.`);
   }
-  applySettings(a, resolveSettings(a, COMMANDS[cmd]!));
+  applySettings(a, resolveSettings(a, COMMANDS[cmd]!, env));
   // 組まないコマンドでは、別のフォルダで設定したモジュールのパスが壊れていても止めない。doctor は診断項目として報告する。
   if (COMMANDS[cmd]!.includes("--composer")) {
     const dv = one(a, "--composer");

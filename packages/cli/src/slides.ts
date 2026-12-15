@@ -50,7 +50,7 @@ export async function main(argv = process.argv.slice(2), providedClient?: Google
   // --help は値を取るオプションとして読まないよう、引数を分ける前に見る
   const asked = askedHelp(argv);
   if (asked !== null) return out(Object.hasOwn(COMMANDS, asked ?? "") ? helpOf(asked!) : USAGE);
-  const a = await slideArgs(argv);
+  const a = await slideArgs(argv, o.env);
   const cmd = a.pos[0]!;
   if (cmd === "live") return live(a, o, argv, providedClient);
   const client = providedClient ?? new GoogleClient();
@@ -197,7 +197,7 @@ async function live(a: SlideArgs, start: PreviewStartOptions, argv: string[], cl
     onBuild: live.onBuild,
     // 保存のたびに組み直すので書体は埋め込まず、画面が Google Fonts から読む（行は手元の書体のファイルで決める）
     build: async (read, fs) => {
-      Object.assign(opts, liveBrand(explicit));
+      Object.assign(opts, liveBrand(explicit, start.env));
       const deck = prepareDeck(file, { ...opts, fs }, read);
       const source = slideRevision(deck);
       const { input, title } = await loadedViewerInput(deck, { ...opts, fontsDir: fontsCacheDir(), today: today(), webFonts: true });

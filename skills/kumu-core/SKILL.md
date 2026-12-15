@@ -10,6 +10,7 @@ Research can start before a file exists and continue while you sketch a board. I
 
 | Task | What to read |
 |---|---|
+| Connect an agent to Live | [Shared Live and MCP](references/live.md) covers stdio, Streamable HTTP, preview reuse and feedback tools. |
 | Find or save a logo, photo or diagram | [Shared images](references/shared-images.md) before reuse or download. Search `~/.kumu/assets` (`$KUMU_HOME/assets` if set) first. Reuse a suitable file or save the new one there. |
 | Record sources and claims, verify evidence or merge parallel research | [Source and fact ledgers](references/ledger.md). The [ledger format](references/ledger-format.md) gives every key and check. |
 | Find earlier boards, decks, documents or ledgers | [Local search](references/search.md) covers `kumu search`, `--kind refs`, indexing and the dictionary. Search image files directly in the assets folder. |

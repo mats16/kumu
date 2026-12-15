@@ -14,7 +14,7 @@ export function Metadata({ session, close }: { session: Session; close(): void }
   async function save() {
     setSaving(true);
     try {
-      await call(fetch(`/api/${session.kind}/metadata`, {
+      await call(fetch(`/api${location.pathname}/metadata`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Kumu-Preview": session.previewId, "X-Kumu-Language": document.documentElement.lang },
         body: JSON.stringify({ hash: initial.hash, name, description }),

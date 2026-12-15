@@ -141,6 +141,8 @@ import type { BuiltinElementJson } from "${entry}";
   assert.equal(search("workflow", "complete", runId, "1", "done").step, "check");
   assert.equal(search("workflow", "complete", runId, "2", "lint").step, "render");
   const skillsRes = JSON.parse(run("npx", ["--no-install", "kumu", "skills", "--out", join(d, "skills-out")]));
+  const deskFlow = join(d, "skills-out/kumu-flow-builder/examples/deck-flow.workflow.json");
+  assert.equal(search("workflow", "start", deskFlow, d).step, "request");
   assert.deepEqual(skillsRes.skills, ["kumu-canvas", "kumu-core", "kumu-docs", "kumu-flow-builder", "kumu-slides", "kumu-slides-composers"]);
   assert.ok(files.includes("skills/kumu-flow-builder/SKILL.md"));
   assert.ok(files.includes("skills/kumu-flow-builder/examples/deck-workflow.md"));

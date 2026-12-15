@@ -24,6 +24,16 @@ The directory defaults to the definition's folder. The definition is saved with 
 
 Open **Workflows** in the Live picker or the preview toolbar to see runs under the picker root or the preview's folder. The page refreshes automatically. Runs and notes persist in `$KUMU_HOME/state/workflows.sqlite` across restarts. All clients sharing that home can access saved runs. Keep secrets out of prompts and notes.
 
+## Desk Tools sample
+
+[deck-flow.workflow.json](../examples/deck-flow.workflow.json) implements the [Desk Tools route](../examples/deck-workflow.md) for slides and documents. From the installed builder folder:
+
+```sh
+kumu workflow start examples/deck-flow.workflow.json /work/material
+```
+
+With MCP, pass the absolute path to this JSON as `file` and the existing material folder as `directory` to `workflow_start`. For a new assignment report `new` at `request`. For a follow-up start another run in the same directory and choose the change type. The agent reports the page-count band, approvals and review findings. The engine enforces the selected route, required files and local lint. Source checks can overlap other work under the agent's direction. The sample does not require Desk Tools scripts or run background reviewers itself.
+
 ## Definition
 
 Use a name, an initial step ID and a steps object. IDs and result names start with an ASCII letter followed by letters, digits, underscores or hyphens, up to 64 characters total. Every step needs a route to a final step.

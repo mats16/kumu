@@ -15,7 +15,7 @@ Choose by the requested result. If it is unclear whether the user wants a review
 |---|---|
 | Define, run or inspect a graph with retries and returns | [Saved local workflows](references/runs.md) and the [runnable slide example](examples/slides.workflow.json). |
 | Design or adapt a process | Work through the choices below. Write the project's `<name>/SKILL.md` and give an invocation. |
-| Reproduce the ai-desktools process | Adapt [deck-workflow](examples/deck-workflow.md) into a project skill. Keep its decisions unless the user changes them. |
+| Reproduce the ai-desktools process | Run [deck-flow](examples/deck-flow.workflow.json) with [saved workflows](references/runs.md) or adapt [deck-workflow](examples/deck-workflow.md) into a project skill. Keep its decisions unless the user changes them. |
 | Vary the writing or review by audience or purpose | Add [project recipes](references/recipes.md) to the workflow. |
 | Review existing correction records and suggest improvements | Follow [review feedback](examples/review-feedback.md) now. Return findings and proposals only. Skip the design interview and create no skill. |
 | Create a reusable retrospective skill | Adapt [review feedback](examples/review-feedback.md) as a separate project skill. |

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { AGENT_NAMES, detectAgents, inspectInstalledSkills, installSkills, parseAgents, readSkillBundle, SKILL_STAMP } from "../src/skills.ts";
+import { advance, parseGraph, type Run } from "../src/workflow/graph.ts";
 import { collectSkills } from "../tools/gen_skills.ts";
 
 test("同梱した skills.bundle はリポジトリの skills/ と完全に一致する", () => {
@@ -36,6 +37,29 @@ test("ビルダーは自動選択の対象になり、見本は独立したス�
   expect(Bun.YAML.parse(skill.split("---\n")[1]!)).toEqual({ name: "kumu-flow-builder", description: expect.any(String) });
   expect(files.has("agents/openai.yaml")).toBe(false);
   expect([...files.keys()].filter(path => path.endsWith("/SKILL.md"))).toEqual([]);
+});
+
+test("同梱の deck-flow は資料の規模と修正内容で経路を分け、再レビューの上限で止まる", () => {
+  const file = readSkillBundle().get("kumu-flow-builder")!.files.get("examples/deck-flow.workflow.json")!;
+  const graph = parseGraph(JSON.parse(Buffer.from(file).toString()));
+  function follow(results: string) {
+    const run: Run = { graph, runId: "test", root: ".", step: graph.initial, status: "running", revision: 0, updatedAt: "", history: [] };
+    for (const result of results.split(" ")) advance(run, result);
+    return run;
+  }
+  const plan = "new done done done success confirmed";
+  expect(follow(plan + " short done slidesUpTo20").step).toBe("writeSlides");
+  expect(follow(plan + " document done document done success ready clear ready delivered done").status).toBe("completed");
+  const trials = plan + " detailed done slidesOver20 done success accepted";
+  expect(follow(trials + " solo").step).toBe("writeSlides");
+  const review = trials + " split done done success ready";
+  expect(follow(review).step).toBe("review");
+  const fix = " slideFixes done success";
+  expect(follow(review + fix + " verified ready delivered done").status).toBe("completed");
+  expect(follow(review + (fix + " anotherRound").repeat(3))).toMatchObject({ step: "review", status: "paused" });
+  expect(follow("question done").status).toBe("completed");
+  expect(follow("smallFix done").step).toBe("returnRevision");
+  expect(follow("premiseChange").step).toBe("brief");
 });
 
 test.each([

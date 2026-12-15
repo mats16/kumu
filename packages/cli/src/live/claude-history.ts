@@ -1,6 +1,7 @@
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
 import { claudeConfigDir } from "./relay.ts";
-import { promisify } from "node:util";
+import { once } from "node:events";
+import { json } from "node:stream/consumers";
 import { cliArgs } from "../cli-args.ts";
 import type { LiveClient } from "./sessions.ts";
 import type { SessionMessage } from "@anthropic-ai/claude-agent-sdk";
@@ -78,11 +79,13 @@ export function claudeHistory(client: LiveClient, toolId: unknown, liveId: strin
     if (profile === local) match = await readConversation(lookup);
     else {
       // SDK はプロセスの環境から設定先を読む。共有ホストの他の接続に影響させない。
-      const { stdout } = await promisify(execFile)(process.execPath, [...cliArgs(), "--live-history"], {
+      const child = spawn(process.execPath, [...cliArgs(), "--live-history"], {
         env: { ...process.env, CLAUDE_CONFIG_DIR: profile, KUMU_HISTORY_REQUEST: JSON.stringify(lookup) },
-        maxBuffer: 16 * 1024 * 1024, timeout: 10_000,
+        stdio: ["ignore", "pipe", "ignore"], timeout: 10_000,
       });
-      match = JSON.parse(stdout);
+      const [[code], conversation] = await Promise.all([once(child, "close"), json(child.stdout)]);
+      if (code !== 0) throw new Error("Could not read Claude Code history.");
+      match = conversation as Conversation | null;
     }
     if (match) lookup.verified = match.claudeSessionId;
     return match;

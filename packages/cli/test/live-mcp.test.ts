@@ -66,6 +66,11 @@ test("Claude の会話 ID とツール結果を照合し、別の会話や曖昧
     const [first, second] = await Promise.all([direct.read(), other.read()]);
     expect(first.entries[0].text).toBe("以前の依頼");
     expect(second.entries[0].text).toBe("別の依頼");
+    const size = 17 * 1024 * 1024;
+    save(a, other.sessionId, toolId, otherProject, "x".repeat(size));
+    const large = await other.read();
+    expect(large?.entries[0].text.length).toBe(size);
+    expect(large.entries.at(-1).text).toBe("完了");
     save(b, fallback.sessionId);
     const fork = crypto.randomUUID();
     save(fork, fallback.sessionId);

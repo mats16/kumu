@@ -45,3 +45,13 @@ button.live-title:hover, button.kumu-canvas-title:hover { background: #2030400d;
 .workflows ol { padding-left: 28px; }
 .workflows li { border-top: 1px solid var(--kumu-line); padding: 12px 0; }
 .workflows time { margin-bottom: 4px; }
+.workflow-graph { overflow: auto; max-height: 46vh; }
+.workflow-graph svg { display: block; margin: auto; }
+.workflow-graph g { cursor: pointer; }
+.workflow-graph rect { fill: var(--kumu-panel-2); stroke: var(--c, var(--kumu-line)); }
+.workflow-graph text { fill: currentColor; text-anchor: middle; font-size: 13px; }
+.workflow-graph .ready, .workflow-graph .running { --c: var(--slides); }
+.workflow-graph .skipped { opacity: .6; }
+.workflow-graph .failed { --c: #bf3927; }
+.workflow-graph g[aria-pressed=true] rect, .workflow-graph g:hover rect { stroke: currentColor; stroke-width: 3; }
+.workflows section button, .workflow-steps button { cursor: pointer; border: 1px solid var(--kumu-line); padding: 7px 12px; margin: 8px 6px 8px 0; background: var(--kumu-panel); color: inherit; border-radius: 8px; }

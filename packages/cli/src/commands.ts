@@ -136,12 +136,15 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       in $KUMU_HOME/config.json. The display defaults to the browser language.
       Reply language, highest priority first: Claude Code managed policy, agent.reply_language (en or ja),
       Claude Code local settings, then user settings. If none sets a language, Claude chooses.
-    workflow start <workflow.json|trusted.ts|trusted.mjs> [directory]
-      Start a saved run. TypeScript and JavaScript modules execute local code. Only open trusted modules.
+    workflow start <trusted.ts> [directory]
+      Load trusted local TypeScript once. Claims can execute declared commands in the material directory.
+      workflow trust <trusted.ts> [directory] registers a snapshot for repeated MCP starts.
       workflow list [directory] lists runs in that folder and below.
-      workflow status <runId> shows the current step, revision, outcomes and history.
-      workflow complete <runId> <revision> <result> [note] records an outcome and advances.
-      workflow resume <runId> <revision> grants one extra visit after a pause.
+      workflow status <runId> shows steps, readiness, revision and history.
+      workflow claim <runId> <step> reserves agent work or runs a command.
+      workflow complete <runId> <step> <claim> <result> [outputJSON] [note] submits agent work.
+      workflow approve|reject|retry <runId> <step> <revision> [note] decides a gate or retries a stopped step.
+      workflow release <runId> <step> <revision> [note] releases abandoned work. Stop its process first.
     mcp          Start or reuse Live under KUMU_HOME and relay MCP over stdio.
       Open, list and close previews, receive feedback and propose slide variants.
     live-poll <URL> (--out <dir> | --ack <instruction-id> [--out <dir>])

@@ -1,60 +1,58 @@
-# Saved local workflows
+# Local TypeScript workflows
 
-A project skill can describe the process in prose or use a saved graph to enforce its routes. The agent reads one prompt, works in the returned root with its usual CLI and skills, then reports an outcome. The engine checks declared files, runs optional local lint and chooses the next step. It does not launch agents, record human consent, inspect images or publish. An outcome named `approved` records the caller's judgment. A human gate still needs an explicit answer before reporting that outcome.
+A run tracks work in one material directory. CLI and local MCP clients sharing KUMU_HOME share the run. Open Workflows in the Live picker or preview to inspect runs under that folder, select a step, review history, approve or reject a gate, or allow a retry.
 
-## Start and follow a run
+## Start a run
 
-The [slide example](../examples/slides.workflow.json) returns to the outline for a storyline issue, fixes individual pages for layout issues and retries a temporary render failure. From the installed kumu-flow-builder folder, with an existing material directory:
+Review the module, its imports, the material directory and the commands first. TypeScript runs with local privileges. Use erasable TypeScript syntax. From a copy installed with `kumu skills` outside node_modules, choose one example.
 
 ```sh
-kumu workflow start examples/slides.workflow.json /work/material
-kumu workflow list /work
+kumu workflow start examples/slides.workflow.ts /work/material
+kumu workflow start examples/deck-flow.workflow.ts /work/material
+```
+
+The CLI evaluates the default export once and saves the validated graph. Editing the module affects future starts. The graph freezes arguments, not executables, input files or imported scripts invoked by commands. Only trust workspaces and tools you control. Commands and their output are visible in local history. Keep secrets out of arguments and logs.
+
+For repeated starts through MCP, run `kumu workflow trust examples/slides.workflow.ts /work/material` in the CLI. This authorizes reuse of the snapshot and directory by local clients sharing KUMU_HOME. Pass the returned `definitionId` to `workflow_start`. Registration persists across restarts. MCP accepts no module paths or command overrides.
+
+## Work on ready steps
+
+```sh
+kumu workflow list /work/material
 kumu workflow status <runId>
-kumu workflow complete <runId> 0 done "Outline agreed"
+kumu workflow claim <runId> outline
+kumu workflow complete <runId> outline <claim> done '{}' 'Outline agreed'
 ```
 
-The directory defaults to the definition's folder. The definition is saved with the run. Editing the definition affects future starts. Copy the returned runId and revision for each completion. A stale revision means another caller already advanced the run. Read status before doing more work. A lost response can also mean the change was saved. Recheck status before repeating side effects.
+- `workflow_list` accepts an optional `directory`. `workflow_status` takes `runId`. Read `graph.steps`, `states`, `ready` and `history`.
+- `workflow_claim` takes `runId` and `step`. Separate workers can claim different ready steps. For agent work, keep the returned `claim`, follow the prompt using the CLI, then submit `workflow_complete` with `runId`, `step`, `claim`, `result`, optional `output` object and optional `note`. Stale claims cannot submit. Coordinate file edits separately.
+- Claiming a command immediately executes its fixed argument array in the run directory without a shell. The program name `kumu` selects this installation. Exit zero yields `success`. Errors, timeout (30 seconds), output overflow (1 MiB per stream) or failed verification yield `failure`. Inspect history before retrying side effects. No scheduler starts commands automatically.
+- Approval waits for a person. Live and `kumu workflow approve|reject <runId> <step> <revision> [note]` record that decision. MCP cannot submit approvals. This is a workflow convention for local users with CLI access.
+- `kumu workflow retry <runId> <step> <revision>` allows one more attempt on a failed or paused step. For an abandoned claim, first stop the worker and check for partial writes. Then use `kumu workflow release <runId> <step> <revision>`. Release does not terminate processes.
 
-[Local MCP](../../kumu-core/references/live.md) shares the same runs.
+## Write a graph
 
-- `workflow_start` accepts `{"file":"/work/flow.json","directory":"/work/material"}`. Only JSON is read through MCP.
-- `workflow_list` accepts an optional `directory` and includes subfolders. Relative paths use the stdio client's working directory. Use absolute paths over HTTP.
-- `workflow_status` accepts `{"runId":"…"}` and includes the history.
-- `workflow_complete` takes `{"runId":"…","revision":0,"result":"done","note":"Outline agreed"}`. Use one of the current `outcomes`. The optional note carries findings to the next step. The response includes the new step, status and revision.
-
-Open **Workflows** in the Live picker or the preview toolbar to see runs under the picker root or the preview's folder. The page refreshes automatically. Runs and notes persist in `$KUMU_HOME/state/workflows.sqlite` across restarts. All clients sharing that home can access saved runs. Keep secrets out of prompts and notes.
-
-## Desk Tools sample
-
-[deck-flow.workflow.json](../examples/deck-flow.workflow.json) implements the [Desk Tools route](../examples/deck-workflow.md) for slides and documents. From the installed builder folder:
-
-```sh
-kumu workflow start examples/deck-flow.workflow.json /work/material
-```
-
-With MCP, pass the absolute path to this JSON as `file` and the existing material folder as `directory` to `workflow_start`. For a new assignment report `new` at `request`. For a follow-up start another run in the same directory and choose the change type. The agent reports the page-count band, approvals and review findings. The engine enforces the selected route, required files and local lint. Source checks can overlap other work under the agent's direction. The sample does not require Desk Tools scripts or run background reviewers itself.
-
-## Definition
-
-Use a name, an initial step ID and a steps object. IDs and result names start with an ASCII letter followed by letters, digits, underscores or hyphens, up to 64 characters total. Every step needs a route to a final step.
-
-- An ordinary step has a `prompt` and either `next` (submit `done`) or `on` (map each result to a step ID). A self-transition retries the same work. Returning to another step preserves history and files.
-- `files` lists files required at completion under the material directory. Existence does not prove freshness.
-- A `lint` step names one local input and requires `on.success` and `on.failure`. Submit `lint`. The engine runs `kumu lint` with the completing client's settings. Exit 0 takes success, 1 takes failure with diagnostics, and execution errors leave the step unchanged.
-- `maxVisits` defaults to 3 per step across the run, including the first visit. An excess visit pauses before execution. After reviewing the reason, `kumu workflow resume <runId> <revision>` grants that visit. A final step uses `{"final":true}` and ends the run immediately.
-
-The CLI can also start a trusted local `.mjs` or `.ts` module exporting the same data as its default export. Loading the module executes code with your permissions. TypeScript needs a runtime with native support for the syntax used. For example, a module can load Markdown relative to itself at start:
+Import from `@mats16/kumu/workflow` with the npm package installed, or export a factory receiving the same helpers as in the [slide example](../examples/slides.workflow.ts).
 
 ```ts
-import { readFileSync } from "node:fs";
-const prompt = readFileSync(new URL("./review.md", import.meta.url), "utf8");
-export default {
-  name: "Review",
-  initial: "review",
+import { defineWorkflow, agent, command, approval, fileExists, gt, revise } from "@mats16/kumu/workflow";
+
+export default defineWorkflow({
+  name: "Page review",
   steps: {
-    review: { prompt, on: { approved: "end", revise: "fix" } },
-    fix: { prompt: "Address the previous findings.", next: "review" },
-    end: { final: true }
-  }
-};
+    accept: approval({ dependsOn: ["lint", "longReview"], prompt: "Accept this version?", on: { reject: revise("draft") } }),
+    draft: agent({ prompt: "Write deck.json and report pageCount.", output: { pageCount: "number" }, verify: [fileExists("deck.json")] }),
+    lint: command({ dependsOn: ["draft"], run: ["kumu", "lint", "deck.json"], on: { failure: revise("draft") } }),
+    longReview: agent({ dependsOn: ["draft"], when: gt("draft.pageCount", 20), prompt: "Check the chapter sequence." }),
+  },
+});
 ```
+
+- Step order is immaterial. Dependencies form a DAG. All parents must complete or skip. A false condition skips the step and satisfies its dependency. Repeat the guard downstream when the whole branch should skip.
+- Submit declared outputs as strings, numbers or booleans, e.g. `{"pageCount":22}`. Combine `eq("step.result", "done")`, `gt("step.field", 20)`, `all(...)`, `any(...)` and `not(...)` over ancestors. Missing values compare false. Conditions are serializable expressions.
+- Agent results are the keys of `on`, defaulting to `done`. Use `complete()`, `retry()`, `pause()`, `fail()` or `revise("ancestor")`. Commands default to completing on success and failing on failure. Approvals default to completing on approve and failing on reject. File checks require regular files inside the root.
+- A return resets the target and its descendants, including their outputs and outstanding agent claims. It preserves independent branches and history. Wait for affected commands to finish. A retry resets only that step. `maxVisits` defaults to three attempts per step across returns. A further attempt pauses for a decision.
+
+## Desk Tools example
+
+[deck-flow](../examples/deck-flow.workflow.ts) adapts the [Desk Tools process](../examples/deck-workflow.md). Choose `new` at request for new work. Start another run for a question or revision. At plan, submit `slides` with the total pageCount including dividers or `document` with zero. Slides use a short plan through ten pages, trials above twenty unless still valid, and optional split writing above thirty. A document skips trials and split writing. Plan and whole-material reviews each run alongside a source pass. The agent supplies evidence and review findings. The engine tracks dependencies and runs declared checks. No step automatically delegates, publishes or replies to comments.

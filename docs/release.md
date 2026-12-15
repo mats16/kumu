@@ -2,6 +2,8 @@
 
 ## Next release notes
 
+- **Breaking (workflow preview).** [Local workflows](../skills/kumu-flow-builder/references/runs.md) use trusted TypeScript DAGs and step claims. Replace prototype JSON flows and start new runs. Previous SQLite data is left untouched. Live shows dependencies and accepts approval and retry decisions.
+
 - **Breaking (Live).** [Shared Live and MCP](../skills/kumu-core/references/live.md) uses one server per KUMU_HOME across CLI and agent connections. A second explicit port must match the running server. Preview paths can include a session ID. Derive API paths from the returned URL. The last client releases its previews and the host exits after a minute of inactivity.
 
 - The [kumu-flow-builder](../skills/kumu-flow-builder/SKILL.md) skill can be selected automatically for requests to design or tune reusable workflows. It creates project skills named `kumu-flow-<task>` by default, with their own triggers, review gates, trial pages and writing assignments. It includes two production templates (one adapted from Desk Tools), a separate [feedback review template](../skills/kumu-flow-builder/examples/review-feedback.md) and guides to [project recipes](../skills/kumu-flow-builder/references/recipes.md) and [comparing results](../skills/kumu-flow-builder/references/comparing-workflows.md).

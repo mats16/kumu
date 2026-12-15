@@ -1,7 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { resolve } from "node:path";
-import { completeWorkflow, startFile, workflowStatus } from "../workflow/run.ts";
-import { listRuns } from "../workflow/store.ts";
+import { claimWorkflow, completeWorkflow, startWorkflow, workflowStatus } from "../workflow/run.ts";
+import { outputSchema } from "../workflow/graph.ts";
+import { listRuns, trusted } from "../workflow/store.ts";
 import { z } from "zod";
 import { KumuError } from "@kumu/core/errors";
 import { version } from "../../package.json";
@@ -71,20 +72,26 @@ export function liveMcp(live: Sessions, client: LiveClient) {
   });
   const runId = z.string().uuid(), directory = z.string().min(1).optional();
   server.registerTool("workflow_start", {
-    description: "Start a workflow JSON file. Work in directory (default: definition folder). Follow the current prompt using the CLI.",
-    inputSchema: z.strictObject({ file: z.string().min(1), directory }),
-  }, async ({ file, directory }) => result(startFile(resolve(client.cwd, file), directory && resolve(client.cwd, directory))));
+    description: "Start a snapshot registered by kumu workflow trust. The definition fixes the material directory and commands.",
+    inputSchema: z.strictObject({ definitionId: z.string().regex(/^[a-f0-9]{64}$/) }),
+  }, async ({ definitionId }) => result(startWorkflow(trusted(definitionId))));
   server.registerTool("workflow_list", {
     description: "Find saved workflow runs in a directory and its subfolders. Defaults to the client working directory.",
     inputSchema: z.strictObject({ directory }),
   }, async ({ directory }) => result(listRuns(resolve(client.cwd, directory ?? "."))));
   server.registerTool("workflow_status", {
-    description: "Read the current prompt, allowed outcomes, revision and history of a saved run.",
+    description: "Read the graph, ready steps, outputs and history. Wait for human approval at approval steps.",
     inputSchema: z.strictObject({ runId }),
   }, async args => result(workflowStatus(args.runId)));
+  const step = z.string().min(1);
+  server.registerTool("workflow_claim", {
+    description: "Reserve a ready agent step and keep its claim for completion, or execute a declared command immediately. Check its arguments first.",
+    inputSchema: z.strictObject({ runId, step }),
+  }, async args => result(await claimWorkflow(args.runId, args.step, client.env)));
   server.registerTool("workflow_complete", {
-    description: "Report one allowed result for the current revision. Include findings in note. Follow the returned prompt until completed or paused.",
-    inputSchema: z.strictObject({ runId, revision: z.int().nonnegative(), result: z.string().min(1), note: z.string().optional() }),
-  }, async args => result(await completeWorkflow(args.runId, args.revision, args.result, args.note, client.env)));
+    description: "Submit claimed agent work. Use a declared result (default done), typed output and optional findings.",
+    inputSchema: z.strictObject({ runId, step, claim: z.string().uuid(), result: z.string().min(1).default("done"),
+      output: outputSchema.optional(), note: z.string().optional() }),
+  }, async args => result(completeWorkflow(args.runId, args.step, args.claim, args.result, args.output, args.note)));
   return server;
 }

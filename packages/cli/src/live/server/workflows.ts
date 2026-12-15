@@ -3,15 +3,15 @@ import { z } from "zod";
 import { current } from "../../workflow/graph.ts";
 import { decide } from "../../workflow/run.ts";
 import { runsUnder } from "../../workflow/store.ts";
-import { jsonBody, liveError, sendShell } from "./app.ts";
+import { jsonBody, liveError, sendShell, type LiveWeb } from "./app.ts";
 
 const decision = z.strictObject({
   runId: z.string().uuid(), revision: z.int().nonnegative(), step: z.string(), action: z.enum(["approve", "reject", "retry"]),
   note: z.string().optional(),
 });
 
-export function mountWorkflows(app: Hono, root: string, prefix = "", previewId = "") {
-  app.get(prefix + "/workflows", c => sendShell(c, "kumu Live", { workflows: true }));
+export function mountWorkflows(app: Hono, web: LiveWeb | undefined, root: string, prefix = "", previewId = "") {
+  app.get(prefix + "/workflows", c => sendShell(c, web, "kumu Live", { workflows: true }));
   const api = new Hono()
     .get("/workflows", c => c.json({ previewId, runs: runsUnder(root).map(current) }, 200, { "cache-control": "no-store" }))
     .post("/workflows", jsonBody, c => {

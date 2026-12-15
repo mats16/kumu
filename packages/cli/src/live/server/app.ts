@@ -87,10 +87,10 @@ export const jsonBody = validator("json", (value, c): Record<string, unknown> =>
 });
 
 /** 画面の殻を CSP つきで返す。アプリは /assets/live.js が #app に描く。data は画面が最初に読む JSON（選択画面の候補など）。 */
-export function sendShell(c: Context, title: string, data?: object, status = 200): Response {
+export function sendShell(c: Context, web: LiveWeb | undefined, title: string, data?: object, status = 200): Response {
   const ui = uiSettings();
   const language = ui.language ?? (/^ja(?:-|,|;|$)/i.test(c.req.header("accept-language") ?? "") ? "ja" : "en");
-  return c.html(shell(title, { ...ui, language }, data), status as 200, { "content-security-policy": CSP, "cache-control": "no-store" });
+  return c.html(shell(title, { ...ui, language }, { ...data, devRevision: web?.revision }), status as 200, { "content-security-policy": CSP, "cache-control": "no-store" });
 }
 
 function shell(title: string, ui: UiSettings, data?: object): string {

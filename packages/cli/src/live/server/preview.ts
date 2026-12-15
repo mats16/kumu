@@ -98,7 +98,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   const url = server.url + o.kind;
   const lifetime = new AbortController();
   const ctx: PreviewContext = { url, cwd: o.cwd, env: o.env, signal: lifetime.signal, get buildError() { return session.error; }, rebuild: watcher.rebuild, watchFiles: watcher.watchFiles, sendState: () => { if (o.state) events.send("state", o.state()); } };
-  const app = createLocalApp(() => server.port, server.refreshBrand);
+  const app = createLocalApp(() => server.port, server.refreshBrand, server.web);
   // 同じ URL に別の原稿を開いた後、古いタブの操作が届くことがある。外部 Agent は現在の URL を直接指定する。
   app.use("/api/*", async (c, next) => {
     const id = c.req.header("X-Kumu-Preview");
@@ -117,10 +117,10 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
     return c.json({ ok: true });
   });
   o.routes?.(app, ctx);
-  mountWorkflows(app, dirname(file), "/" + o.kind, previewId);
+  mountWorkflows(app, server.web, dirname(file), "/" + o.kind, previewId);
   app.get(`/api/${o.kind}/events`, (c) => events.stream(c, () => [["session", snapshot()], ...(o.state ? [["state", o.state()] as ["state", unknown]] : [])]));
   if (!o.pickerUrl) app.get("/", (c) => c.redirect(new URL(url).pathname));
-  app.get("/" + o.kind, (c) => sendShell(c, session.title || "kumu live", { devRevision: server.web?.revision }));
+  app.get("/" + o.kind, (c) => sendShell(c, server.web, session.title || "kumu live"));
   server.mount(o.kind, app, () => !!o.state?.().feedback.some((f) => f.status !== "completed"), () => { lifetime.abort(); watcher.close(); events.close(); }, o.kind === "canvas" ? undefined : watcher.rebuild);
   const next = o.feedback ? liveNext.start(url, liveInbox(url)) : undefined;
   if (o.announce) o.announce({ url, file, next });

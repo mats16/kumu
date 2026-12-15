@@ -48,7 +48,7 @@ export function newInputs(dir: string): NewCandidate[] {
 export function pickInPage(server: LocalServer, candidates: (dir: string, query: string) => LiveCandidate[], root: string, open: boolean, show: (candidate: LiveCandidate, file: string, pickerUrl: () => string) => Promise<void>): void {
   const base = new URL(server.url).pathname;
   const app = createLocalApp(() => server.port, server.refreshBrand, server.web);
-  mountWorkflows(app, root);
+  mountWorkflows(app, server.web, root);
   const active = new Map<string, { file: string; pickerUrl: string }>();
   let opening = false;
   const folders = (dir: string) => readdirSync(dir, { withFileTypes: true })
@@ -110,7 +110,7 @@ export function pickInPage(server: LocalServer, candidates: (dir: string, query:
       if (path && (e instanceof KumuError || ["ENOENT", "ENOTDIR", "EACCES", "EPERM"].includes((e as NodeJS.ErrnoException).code ?? ""))) return c.redirect(base);
       throw e;
     }
-    return sendShell(c, "kumu live", { pick, devRevision: server.web?.revision });
+    return sendShell(c, server.web, "kumu live", { pick });
   });
   app.get("/:kind{slides|canvas|docs}", (c) => c.redirect(base));
   server.use(app);

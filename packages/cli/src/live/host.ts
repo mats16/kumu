@@ -66,17 +66,19 @@ export async function host(token: string, requestedPort = "0") {
   });
   const live = sessions(port);
   async function accept(socket: Socket) {
-    socket.setTimeout(5000, () => socket.destroy());
+    // 別の起動が失敗しても、認証途中の中継がいる間は終了しない。
+    const release = retain();
+    const deadline = setTimeout(() => socket.destroy(), 5000);
+    socket.once("close", () => { clearTimeout(deadline); release(); });
     const nonce = await readLine(socket);
     const salt = randomBytes(32).toString("hex");
     socket.write(salt + " " + proof(token, "server:" + nonce + salt) + "\n");
     const hello: Hello = JSON.parse(await readLine(socket));
     if (hello.proof !== proof(token, "client:" + salt)) return socket.destroy();
-    socket.setTimeout(0);
-    const release = retain();
+    clearTimeout(deadline);
     const mcp = hello.argv[0] === "mcp";
     const client = liveClient(hello, mcp ? undefined : notice => socket.write(JSON.stringify(notice) + "\n"));
-    socket.once("close", () => { live.disconnect(client); release(); });
+    socket.once("close", () => live.disconnect(client));
     if (mcp) {
       const server = liveMcp(live, client);
       socket.once("close", () => void server.close());

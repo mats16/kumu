@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { proof, readLine } from "../src/live/relay.ts";
 import { firstSession, japaneseHome, liveEvents, ROOT, startLive } from "./live-server.ts";
 
 test("同時起動した MCP と CLI が一つの Live を共有し、別原稿の指示と接続の寿命を分ける", async () => {
@@ -181,3 +182,29 @@ test("初回の引数エラー直後は別ポートで再試行でき、接続�
     rmSync(cwd, { recursive: true, force: true });
   }
 }, 30_000);
+
+test("初回の起動失敗と重なっても認証途中の中継が同じホストに接続できる", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kumu-handshake-")), home = japaneseHome(cwd);
+  const env = { ...process.env, KUMU_HOME: home }, cli = join(ROOT, "packages/cli/src/cli.ts");
+  mkdirSync(join(home, "state"), { recursive: true });
+  const host = Bun.spawn([process.execPath, cli, "--live-host", "0"], { cwd, env });
+  try {
+    const state = join(home, "state/live.json");
+    for (let i = 0; i < 500 && !Bun.file(state).size; i++) await Bun.sleep(10);
+    const { port, token } = JSON.parse(readFileSync(state, "utf8"));
+    const socket = connect(port, "127.0.0.1");
+    try {
+      socket.write("test\n");
+      const [salt] = (await readLine(socket)).split(" ");
+      const invalid = Bun.spawnSync([process.execPath, cli, "live", "--out", "tmp", "--no-open"], { cwd, env, timeout: 5000 });
+      expect(invalid.stderr.toString()).toContain("live does not accept --out");
+      const ready = readLine(socket);
+      socket.write(JSON.stringify({ argv: ["mcp"], cwd, env: {}, proof: proof(token, "client:" + salt) }) + "\n");
+      expect(await ready).toBe("ok");
+    } finally { socket.destroy(); }
+  } finally {
+    host.kill();
+    await host.exited;
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}, 15_000);

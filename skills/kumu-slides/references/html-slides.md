@@ -32,7 +32,7 @@ kumu live slides.html
 kumu html slides.html --out view/coverage
 ```
 
-Live displays the HTML and reloads saved edits. Live chat and element editing are unavailable for HTML. Edit the original HTML in a text editor. The `html` command writes a standalone viewer. Keep its directory separate from the source.
+Composer settings disable HTML creation and opening in the picker. Remove `--composer`, `KUMU_COMPOSER` and the `composer` setting in config.json to enable them. Live displays the HTML and reloads saved edits. Click a block, image or table cell to open chat with its source location. The buttons before the selection switch to a containing element, such as an entire card. A link navigates instead. Clear the selection to address the slide. JSON variant comparisons do not apply to HTML. With `--feedback`, HTML opens in preview mode. The `html` command writes a standalone viewer. Keep its directory separate from the source.
 
 ## CSS themes
 
@@ -78,4 +78,4 @@ Check `kumu requests slides.html` locally. For authorized publication, `kumu new
 
 An outer slides/v1 deck with `"pages":["slides.html"]` still supports inline JSON themes. In that mode put the theme and destination only in the outer manifest. Use one HTML file per deck.
 
-The synchronous browser compiler, JSON schema, composers, mixed decks, variants, source writeback, search, references and lint suppressions do not support HTML. Scene lint checks geometry, contrast and text. JSON component and reference checks cannot validate HTML structure.
+[Local search](../../kumu-core/references/search.md) indexes slide titles and body text. The synchronous browser compiler, JSON schema, composers, mixed decks, variants, source writeback, references and lint suppressions do not support HTML. Scene lint checks geometry, contrast and text. JSON component and reference checks cannot validate HTML structure.

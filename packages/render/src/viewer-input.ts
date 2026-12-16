@@ -24,6 +24,7 @@ export type CanvasInput = {
 
 /** 原稿の構造を保ち、表示に必要な属性と解決済みの CSS だけを渡す。 */
 export type HtmlPart = {
+  source?: { tag: string; line: number; range: readonly [number, number]; id?: string };
   tag: string;
   style: Record<string, string>;
   children: (HtmlPart | string)[];

@@ -112,7 +112,7 @@ export async function compileHtml(file: string, manifest: Dict | undefined, o: L
   const colors = builder.colors();
   for (const [i, page] of doc.pages.entries()) {
     try {
-      const m = await layout(styles.document.body.children[i]!, result, colors, faces, names, scale);
+      const m = await layout(styles.document.body.children[i]!, result, colors, faces, names, scale, page.origins);
       builder.add(page, m);
       htmlPages.push({ root: m.view, lang: doc.attrs[1]?.lang ?? doc.attrs[0]?.lang ?? "en" });
     } catch (e) {

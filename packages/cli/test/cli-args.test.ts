@@ -31,7 +31,7 @@ test.each([
   [[], "usage: kumu"],
   [["unknown"], "Unknown command: unknown"],
   [["rendr", "deck.json"], "Unknown command: rendr (did you mean render?)"],
-  [["lint"], "Missing arguments for lint:\n    lint <deck.json>"],
+  [["lint"], "Missing arguments for lint:\n    lint <slides.html|deck.json>"],
   [["search"], "Missing arguments for search:\n    search <query>"],
   [["search", "東京", "--theme-file", "a.json"], "kumu search --help"],
   [["index", "--theme-file", "a.json"], "kumu index --help"],

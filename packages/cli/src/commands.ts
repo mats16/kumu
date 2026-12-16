@@ -85,7 +85,7 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
     pages <deck.json> [--brief]
       Expand nested decks and list page number, type, file, kicker, num, title, lead and takeaway. Paths are relative
       to the real deck directory when possible. Use --brief for a table with one row per page.
-    lint <deck.json> [--presentation <presentation>] [--pages 3,5] [--brief] [--external] [--no-suppress] [--hook]
+    lint <slides.html|deck.json> [--presentation <presentation>] [--pages 3,5] [--brief] [--external] [--no-suppress] [--hook]
       Check source and layout, including build warnings. Add Google checks with --presentation.
       Check the entire deck. Use --pages to report only selected pages and deck-wide findings.
       Use --brief for one line per finding. Exit 1 for reported errors. Use --external for an external audience
@@ -125,13 +125,14 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
     variants <deck.json> ([--target <file#pointer>] [--candidates <JSON|->] --out <dir> | --apply <manifest.json> --variant <ID>)
       Write a comparison HTML file and manifest.json. Supply candidates as JSON or use - for stdin.
       Without candidates, generate up to three alternatives. Apply a variant by ID or restore the original with ID original.
-    live [deck.json|canvas.json|doc.md | --root-dir <dir>] [--port <number>] [--no-open] [--claude | --feedback]
-      Open the slide editor with live reload, page navigation, variant comparison, undo and windowed or full-screen
-      slideshows. Pass canvas.json for a board. Omit the file to browse folders, search or create files at /.
+    live [slides.html|deck.json|canvas.json|doc.md | --root-dir <dir>] [--port <number>] [--no-open] [--claude | --feedback]
+      Open slides with live reload, element selection in chat and windowed or full-screen slideshows.
+      Omit the file to browse, search or create files at /. New slides use a single slides.html file.
+      JSON decks also support variant comparison and undo. HTML opens in preview mode with --feedback.
       Reuse the Live server under KUMU_HOME. Use --port on first launch or match its port.
       Only the picker uses --root-dir. It creates the specified folder if missing.
       Without the flag, it uses KUMU_ROOT_DIR or the current folder.
-      Open picker links in separate tabs. Paths such as /slides/team/deck.json are relative to the picker root.
+      Open picker links in separate tabs. Paths such as /slides/team/slides.html are relative to the picker root.
       Choose Document to create doc.md with YAML front matter and open it with an outline and chat.
       Use --no-open to print the URL without launching a browser. Only /slides and /canvas support --feedback.
       By default, --claude uses the Claude Agent SDK to edit files directly and run tools with your permissions.

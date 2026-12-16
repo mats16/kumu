@@ -9,8 +9,11 @@ import { call, useApi } from "../api.ts";
 import { createPicker, targetName, unionRect, type Target } from "./hit.ts";
 import { slideZoom } from "./zoom.ts";
 
+export type HtmlTarget = { start: number; label: string };
+
 /** 中央のページ。要素の上にホバーの枠を出し、クリックで選ぶ（案を見ている間は選ばせない。選んだ所がソースにない） */
-export function SlideStage({ input, go, page, svg, notes, pickable, chat, target, onPick, banner }: {
+export function SlideStage({ input, go, page, svg, notes, pickable, chat, target, onPick, htmlStart, onHtmlPick, banner }: {
+  htmlStart?: number; onHtmlPick: (parts: HtmlTarget[]) => void;
   input: ViewerInput; go: (page:number)=>void; page: number; svg: string; notes: string; pickable: boolean; chat: boolean; target: Target | null; onPick: (t: Target, label: string) => void; banner: ComponentChildren;
 }) {
   const deck = input.deck, area = useRef<HTMLDivElement>(null), frame = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), tag = useRef<HTMLDivElement>(null);
@@ -27,7 +30,7 @@ export function SlideStage({ input, go, page, svg, notes, pickable, chat, target
   const elementsOf = useMemo(() => new Map<string, Set<string>>(), [input]), asked = useMemo(() => new Set<string>(), [input]);
   const picker = useRef<ReturnType<typeof createPicker> | null>(null);
   useLayoutEffect(() => {
-    if (!pickable) return hide();
+    if (!pickable || input.htmlPages) { picker.current = null; return hide(); }
     const svgNode = frame.current!.querySelector<SVGSVGElement>(".kumu-svg-page");
     picker.current = svgNode ? createPicker(svgNode, frame.current!, elementsOf) : null;
     for (const file of picker.current?.files() ?? []) {
@@ -37,6 +40,20 @@ export function SlideStage({ input, go, page, svg, notes, pickable, chat, target
         .then((r) => { elementsOf.set(file, new Set(r.elements)); picker.current?.reset(); }, () => asked.delete(file));
     }
   });
+  useLayoutEffect(() => {
+    if (htmlStart === undefined) return;
+    const root = frame.current!.querySelector(".kumu-html-page")?.shadowRoot;
+    const selected = root?.querySelector<HTMLElement>(`[data-kumu-start="${htmlStart}"]`);
+    if (!selected) return;
+    selected.style.outline = "3px solid var(--kumu-pick)";
+    return () => { selected.style.outline = ""; };
+  }, [input, page, htmlStart]);
+  function htmlHit(e: MouseEvent) {
+    if (!pickable || !input.htmlPages) return [];
+    const path = e.composedPath();
+    if (path.some(n => n instanceof HTMLAnchorElement)) return [];
+    return path.filter((n): n is HTMLElement => n instanceof HTMLElement && !!n.dataset.kumuStart && n.parentElement !== null);
+  }
   const pick = (e: MouseEvent) => (pickable ? picker.current?.pick(e, chat) ?? null : null);
   return (
     <main class="live-stage">
@@ -45,16 +62,19 @@ export function SlideStage({ input, go, page, svg, notes, pickable, chat, target
         <div ref={frame} class={`live-page live-stage-frame${pickable ? "" : " live-nopick"}`} style={{ aspectRatio: `${deck.pageSize.w} / ${deck.pageSize.h}`, width: `calc(min(100cqw, 100cqh * ${deck.pageSize.w} / ${deck.pageSize.h}) * var(--slide-zoom, 1))` }}
           onPointerMove={(e) => {
             if (e.pointerType === "touch") return;
+            const el = htmlHit(e)[0];
             const h = pick(e), svgNode = frame.current!.querySelector<SVGSVGElement>(".kumu-svg-page");
-            const r = h && !h.root && elementsOf.get(h.file)?.size && svgNode ? unionRect(svgNode, h.pointer, h.file) : null;
-            if (!h || !r) return hide();
+            const r = el ? el.getBoundingClientRect() : h && !h.root && elementsOf.get(h.file)?.size && svgNode ? unionRect(svgNode, h.pointer, h.file) : null;
+            if (!r) return hide();
             const c = frame.current!.getBoundingClientRect();
             Object.assign(box.current!.style, { left: `${r.left - c.left}px`, top: `${r.top - c.top}px`, width: `${r.width}px`, height: `${r.height}px` });
             box.current!.hidden = false;
-            tag.current!.textContent = targetName(h);
+            tag.current!.textContent = el ? el.dataset.kumuLabel! : targetName(h!);
           }}
           onPointerLeave={hide}
           onClick={(e) => {
+            const parts = htmlHit(e);
+            if (parts.length) return onHtmlPick(parts.map(el => ({ start: Number(el.dataset.kumuStart), label: el.dataset.kumuLabel! })));
             const h = pick(e);
             if (!h) return;
             const svgNode = frame.current!.querySelector<SVGSVGElement>(".kumu-svg-page");

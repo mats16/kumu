@@ -39,7 +39,7 @@ export function newInputs(dir: string): NewCandidate[] {
     return file;
   };
   return [
-    { create: { cover: unused("01-cover") }, kind: "slides", file: unused("deck"), title: "" },
+    { create: {}, kind: "slides", file: unused("slides", ".html"), title: "" },
     { create: {}, kind: "canvas", file: unused("canvas"), title: "" },
     { create: {}, kind: "docs", file: unused("doc", ".md"), title: "" },
   ];

@@ -63,12 +63,17 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
     const flags = [...live.bools, ...[...live.flags].flatMap(([key, values]) =>
       key === "--root-dir" ? [] : values.flatMap((value) => [key, value]))];
     const docFlags = flags.filter((v) => v !== "--feedback");
-    const candidates = (dir: string, query = "") => [...liveInputs(dir, query, catalog), ...newInputs(dir)].map((candidate) => {
-      const docs = candidate.kind === "docs";
-      const supported = docs ? DOCS_COMMANDS.live! : candidate.kind === "slides" ? COMMANDS.live! : CANVAS_COMMANDS.live!;
-      const incompatible = keys.filter((key) => key !== "--root-dir" && (!docs || docFlags.includes(key)) && !supported.includes(key));
-      return incompatible.length ? { ...candidate, incompatible } : candidate;
-    });
+    const candidates = (dir: string, query = "") => {
+      const composer = resolveSettings(live, ["--composer"], start.env).values["--composer"]!;
+      return [...liveInputs(dir, query, catalog), ...newInputs(dir)].map((candidate) => {
+        const docs = candidate.kind === "docs";
+        const supported = docs ? DOCS_COMMANDS.live! : candidate.kind === "slides" ? COMMANDS.live! : CANVAS_COMMANDS.live!;
+        const incompatible = keys.filter((key) => key !== "--root-dir" && (!docs || docFlags.includes(key)) && !supported.includes(key));
+        if (composer.value && candidate.kind === "slides" && (/\.html$/i.test(candidate.file) || (!candidate.create && candidate.htmlManifest)))
+          incompatible.push(composer.source === "env" ? "KUMU_COMPOSER" : composer.source === "config" ? "config.json: composer" : "--composer");
+        return incompatible.length ? { ...candidate, incompatible } : candidate;
+      });
+    };
     const server = start.server ?? await listen(one(live, "--port"), start.web);
     return pickInPage(server, candidates, dir, !live.bools.has("--no-open"), async ({ kind }, file, pickerUrl, previewPath) => {
       const preview = { ...start, rejectInitialBuildError: true, server, pickerUrl, previewPath };

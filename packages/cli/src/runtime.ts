@@ -24,7 +24,7 @@ export async function runCli(main: (argv: string[]) => Promise<number | void>): 
       const file = pos[1]!, fs = nodeFs();
       if (/\.md$/i.test(file)) {
         if (!discoverDocument(fs.readText(file), file)) return;
-      } else {
+      } else if (!/\.html$/i.test(file)) {
         const input = readJson(file, fs), version = input?.apiVersion;
         if (typeof version !== "string" || !/^(slides|docs|canvas|refs|references)\//.test(version)) return;
         if (input.kind === "theme" && (version === "slides/v1" || version === "docs/v1")) return;

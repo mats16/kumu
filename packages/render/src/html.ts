@@ -125,11 +125,11 @@ function completePng(data: Buffer): boolean {
 }
 
 /** SceneDeck が参照するローカル画像と URL（Iconify PNG 含む）を data: URL に解決する。 */
-export async function imageResolver(scene: SceneDeck | CanvasScene, fs: Pick<VirtualFS, "readBytes"> = { readBytes: readFileSync }, fetchImage: (url: string, init?: RequestInit) => Promise<Response> = fetch, options: { iconsDir?: string | null } = {}): Promise<ResolveImage> {
+export async function imageResolver(scene: SceneDeck | CanvasScene, fs: Pick<VirtualFS, "readBytes"> = { readBytes: readFileSync }, fetchImage: (url: string, init?: RequestInit) => Promise<Response> = fetch, options: { iconsDir?: string | null; iconsOnly?: boolean } = {}): Promise<ResolveImage> {
   const map = new Map<string, string>();
   const { refs, icons } = sceneImages(scene);
   const dir = options.iconsDir === undefined ? iconsCacheDir() : options.iconsDir;
-  await Promise.all([...refs].map(async (ref) => {
+  await Promise.all([...(options.iconsOnly ? icons : refs)].map(async (ref) => {
     try {
       if (/^https?:\/\//.test(ref)) {
         const file = dir !== null && icons.has(ref) ? iconCacheFile(ref, dir) : undefined;
@@ -145,8 +145,11 @@ export async function imageResolver(scene: SceneDeck | CanvasScene, fs: Pick<Vir
         const r = await fetchImage(ref, { signal: AbortSignal.timeout(10_000) });
         if (r.ok) {
           const data = Buffer.from(await r.arrayBuffer());
-          map.set(ref, `data:${r.headers.get("content-type")?.split(";")[0] ?? "image/png"};base64,${data.toString("base64")}`);
-          if (file && completePng(data)) {
+          const icon = icons.has(ref);
+          if (icon && !completePng(data)) return;
+          const mime = icon ? "image/png" : r.headers.get("content-type")?.split(";")[0] ?? "image/png";
+          map.set(ref, `data:${mime};base64,${data.toString("base64")}`);
+          if (file) {
             try { writeFileAtomic(file, data); } catch { /* キャッシュが書けなくても取得済みの画像で描く */ }
           }
         }

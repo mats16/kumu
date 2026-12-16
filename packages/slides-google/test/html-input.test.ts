@@ -5,10 +5,12 @@ import { fontsCacheDir } from "@kumu/core/home";
 import { Faces, layoutParagraphs, shapeTextFrame, type TextParagraph } from "@kumu/core/scene";
 import { GoogleClient } from "@kumu/google";
 import { readHtml } from "@kumu/slides-html/source";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { renderScenePageToSvg } from "@kumu/render/page-svg";
-import { sceneFonts } from "@kumu/render/html";
+import { iconify } from "@kumu/core/icons";
+import { htmlLoaded } from "../src/html-deck.ts";
+import { iconCacheFile, sceneFonts } from "@kumu/render/html";
 import { renderChanged, imagePixels } from "@kumu/render/raster";
 import { imageSize } from "@kumu/core/image";
 import { lintDeck } from "../src/lint-deck.ts";
@@ -57,12 +59,45 @@ test("HTML の元の範囲とノートを保ち、組版の前に不正入力を
     paragraph + paragraph,
     '<p><a href="#missing">Unknown</a></p>',
     '<img src="https://example.com/a.png">',
+    '<img data-icon="">',
+    '<img data-icon="tabler:../database">',
+    '<img data-icon="tabler:database?color=red">',
+    '<img data-icon="tabler:database" src="icon.png">',
+    '<div data-icon="tabler:database"></div>',
     "<script>alert(1)</script>",
     '<p onclick="alert()">X</p>',
     '<a href="javascript:alert()">X</a>',
   ])
     expect(() => read(body)).toThrow();
   await expect(prepareInput("fixtures/html/deck.json", { composer: "sharp" })).rejects.toThrow(/composer/);
+});
+
+test("HTML のアイコンは色を継承し、単体 HTML だけに画像を埋め込む", async () => {
+  const d = await html(`<div style="position:absolute;left:40px;top:60px;width:120px;height:100px;color:#112233">
+    <img data-icon="tabler:database" style="width:48px;height:48px" alt="">
+    <img data-icon="tabler:database" width="32" height="32">
+  </div>`);
+  const name = "tabler:database", url = iconify(name, "112233");
+  const icons = d.scene.pages[0]!.nodes.filter(n => n.kind === "icon");
+  expect(icons[0]).toMatchObject({ name, color: { hex: "112233" }, rect: { x: 30, y: 45, w: 36, h: 36 }, alt: "" });
+  expect(icons[1]?.alt).toBe(name);
+  const { loaded } = await encodeWithFonts(d, fontsCacheDir());
+  expect(loaded.requests.filter(r => r.createImage?.url === url)).toHaveLength(2);
+  expect(loaded.deck.icons?.[loaded.deck.slides[0]!]?.has(name)).toBeTrue();
+  const iconsDir = mkdtempSync(resolve(tmpdir(), "kumu-html-icons-"));
+  try {
+    const png = readFileSync("fixtures/parity/img/wide.png");
+    writeFileSync(iconCacheFile(url, iconsDir), png);
+    const output = await htmlLoaded(d, { iconsDir });
+    const input = JSON.parse(/id="kumu-data"[^>]*>([^<]+)/.exec(output)![1]!);
+    const images = input.htmlPages[0].root.children[0].children;
+    expect(images[0].src).toBe("data:image/png;base64," + png.toString("base64"));
+    expect(images[0].icon).toBeUndefined();
+    expect(images[1].src).toBe(images[0].src);
+    expect(JSON.stringify(d.htmlPages)).toContain('"icon":{"name":"tabler:database"');
+  } finally {
+    rmSync(iconsDir, { recursive: true, force: true });
+  }
 });
 
 test("独立した組版でハッシュとリンクが揃い、差分計画は変更なし", async () => {

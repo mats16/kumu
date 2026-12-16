@@ -1,3 +1,4 @@
+import { isIconifyName } from "@kumu/core/icons";
 import { imageSize } from "@kumu/core/image";
 import { relative, isAbsolute, sep } from "node:path";
 import { parse, serializeOuter, type DefaultTreeAdapterMap } from "parse5";
@@ -169,7 +170,11 @@ export function readHtml(file: string, fs: VirtualFS) {
           if (a.name === "href" && (el.tagName !== "a" || !/^(https?:\/\/|mailto:|#)[^\s]+$/i.test(a.value)))
             throw error("Use an HTTPS, HTTP, mailto or #slide link.");
         }
-        if (el.tagName === "img") {
+        const icon = attr(el, "data-icon");
+        if (icon !== undefined) {
+          if (el.tagName !== "img" || attr(el, "src") !== undefined || !isIconifyName(icon))
+            throw error('Use <img data-icon="tabler:database"> with an Iconify set:name and no src.');
+        } else if (el.tagName === "img") {
           const src = el.attrs.find(a => a.name === "src");
           if (!src || !/\.(png|jpe?g)$/i.test(src.value) || /^(?:[a-z]+:|\/)/i.test(src.value))
             throw error("Use a relative local PNG or JPEG path.");

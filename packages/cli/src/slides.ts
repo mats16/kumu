@@ -87,9 +87,13 @@ export async function main(argv = process.argv.slice(2), providedClient?: Google
       need(a, 2);
       const { scene, htmlPages } = await prepareInput(a.pos[1]!, slideLoadOptions(a), undefined, undefined, size(a) === "large" ? 2 : 1);
       const selected = pages(a);
-      const o = { size: size(a), pages: selected, fonts: await sceneFonts(scene, selected), resolveImage: await imageResolver(scene) };
-      if (a.bools.has("--base64")) return out(await renderImages(scene, o));
-      return out(await renderChanged(scene, { ...o, out: outDir(a), version: htmlPages ? version + "/html" : version, all: !a.bools.has("--changed") }));
+      const warnings: string[] = [];
+      const o = { size: size(a), pages: selected, fonts: await sceneFonts(scene, selected), resolveImage: await imageResolver(scene), warnings: htmlPages ? warnings : undefined };
+      const result = a.bools.has("--base64")
+        ? await renderImages(scene, o)
+        : await renderChanged(scene, { ...o, out: outDir(a), version: htmlPages ? version + "/html" : version, all: !a.bools.has("--changed") });
+      for (const warning of new Set(warnings)) console.error(`Warning: ${warning}`);
+      return out(result);
     }
     case "html": {
       need(a, 2);

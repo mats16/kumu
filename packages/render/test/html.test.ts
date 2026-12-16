@@ -145,7 +145,8 @@ test("途中で切れた PNG は保存せず、壊れたキャッシュは取得
   try {
     for (const bad of [png.subarray(0, 40), png.subarray(0, png.length - 12), corrupt]) {
       rmSync(file, { force: true });
-      await imageResolver(deck, undefined, async () => new Response(bad), { iconsDir: dir });
+      const invalid = await imageResolver(deck, undefined, async () => new Response(bad), { iconsDir: dir });
+      expect(invalid(url)).toBeNull();
       expect(existsSync(file)).toBe(false);
       writeFileSync(file, bad);
       let calls = 0;

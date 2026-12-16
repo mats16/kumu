@@ -299,7 +299,13 @@ export async function layout(
     if (radius < 0) fail("Use a non-negative border-radius.");
     if (radius && Math.abs(radius - ctx.radius * 96) > 0.01)
       warn("html/corner-radius", "Custom corner radius differs from --corner-radius.");
-    if (!depth) {
+    const name = e.getAttribute("data-icon");
+    if (name) {
+      const color = s.ink.color;
+      view.icon = { name, color: color.hex };
+      view.alt = e.getAttribute("alt") ?? name;
+      nodes.push({ kind: "icon", id: id(e, "icon"), name, color, rect: box(x, y, w, h), alt: view.alt });
+    } else if (!depth) {
       if (raw) background = paint(e, raw, s.vars);
       view.style.background = "#" + background.hex;
     } else if (media || bg?.startsWith("linear-gradient(")) {

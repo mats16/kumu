@@ -1,4 +1,5 @@
 // 改行と寸法が確定した図形を SVG にする。
+import { iconify } from "@kumu/core/icons";
 import { FONT } from "@kumu/core/brand";
 import { rootOrigin } from "@kumu/core/origin";
 import { codePoints } from "@kumu/core/py";
@@ -265,8 +266,7 @@ function drawImageNode(node: ImageNode, opts: NodeSvgOptions): string {
 function drawIconNode(node: IconNode, opts: NodeSvgOptions): string {
   const { x, y, w, h } = node.rect;
   const hex = node.color.hex.toUpperCase();
-  const fallbackUrl = `https://wsrv.nl/?url=${encodeURIComponent(`https://api.iconify.design/${node.name.replace(":", "/")}.svg?color=%23${hex}`)}&output=png&w=512`;
-  const href = opts.resolveIcon?.(node.name, hex) || opts.resolveImage?.(fallbackUrl);
+  const href = opts.resolveIcon?.(node.name, hex) || opts.resolveImage?.(iconify(node.name, hex));
   if (!href) {
     opts.warnings?.push(`Could not draw icon: ${node.name}`);
     return `<rect x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" fill="none" stroke="#cccccc" stroke-width="0.5"/>`;

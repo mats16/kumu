@@ -4,6 +4,26 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { japaneseHome, liveEvents, startLive, openChrome, CHROME } from "./live-server.ts";
 
+test("HTML の WebP 出力は取得できないアイコン名を標準エラーに出す", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-icon-warning-"));
+  try {
+    const file = join(dir, "slides.html");
+    writeFileSync(file, '<section data-slide id="one"><img data-icon="tabler:missing" style="position:absolute;left:0px;top:0px;width:48px;height:48px"></section>');
+    for (const args of [["--out", dir, "--changed"], ["--base64"]]) {
+      const script = `import { main } from "./packages/cli/src/slides.ts";
+        const request = globalThis.fetch;
+        globalThis.fetch = (url, init) => url.startsWith("https://wsrv.nl/") ? new Response(null, {status: 503}) : request(url, init);
+        await main(${JSON.stringify(["render", file, "--copyright", "© Example", ...args])});`;
+      const result = Bun.spawnSync([process.execPath, "-e", script], { env: { ...process.env, KUMU_HOME: japaneseHome(dir) } });
+      expect(result.stderr.toString()).toContain("Warning: Could not draw icon: tabler:missing");
+      expect(result.exitCode).toBe(0);
+      expect(JSON.parse(result.stdout.toString())).toBeTruthy();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("Live はサーバーで HTML を解析し、保存すると変更したページを読み直す", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-html-live-"));
   const file = join(dir, "slides.html");
@@ -12,12 +32,14 @@ test("Live はサーバーで HTML を解析し、保存すると変更したペ
   const save = (text: string) =>
     writeFileSync(
       file,
-      `<title>運行状況</title><link rel="stylesheet" href="theme.css"><section data-slide id="one"><p style="color:var(--accent)">${text}</p><p><a href="#two">Next</a></p></section><section data-slide id="two"><p>Two</p></section>`,
+      `<title>運行状況</title><link rel="stylesheet" href="theme.css"><section data-slide id="one"><p style="color:var(--accent)">${text}</p><p><a href="#two">Next</a></p><img data-icon="tabler:database" style="position:absolute;top:100px;left:60px;width:48px;height:48px;color:var(--accent)" alt="DB"></section><section data-slide id="two"><p>Two</p></section>`,
     );
   save("One");
   try {
     const live = await startLive(["live", file, "--no-open", "--copyright", "© Example"], { home: japaneseHome(dir) });
     try {
+      const shell = await fetch(live.url);
+      expect(shell.headers.get("content-security-policy")).toMatch(/img-src [^;]*https:\/\/api\.iconify\.design/);
       const events = await liveEvents(live.url);
       try {
         const first = await events.next("session");
@@ -45,6 +67,9 @@ test("Live はサーバーで HTML を解析し、保存すると変更したペ
               '!!document.querySelector(".live-stage-frame .kumu-html-page")?.shadowRoot?.textContent.includes("One")',
               "HTML を直接表示できない",
             );
+            const icon = 'document.querySelector(".live-stage-frame .kumu-html-page").shadowRoot.querySelector("img")';
+            expect(await chrome.evaluate(icon + ".src")).toBe("https://api.iconify.design/tabler/database.svg?color=%23112233");
+            expect(await chrome.evaluate(icon + ".alt")).toBe("DB");
             expect(await chrome.evaluate('!!document.querySelector(".live-stage-frame svg")')).toBeFalse();
             await chrome.until('!!document.querySelector(".live-rail")', "スライドが開かない");
             await chrome.until('!!document.querySelector(".live-stage-frame.live-nopick")', "HTML の要素選択が有効");

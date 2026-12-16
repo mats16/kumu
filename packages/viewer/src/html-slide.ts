@@ -70,6 +70,8 @@ export function htmlSlide(page: HtmlPage) {
     transformOrigin: "0 0",
     transform: "scale(tan(atan2(100cqw, 1280px)))",
     textSpacingTrim: "space-all",
+    // macOS の既定の描画では Google の画像より文字が太くなる。
+    webkitFontSmoothing: "antialiased",
     direction: "ltr",
   });
   host.attachShadow({ mode: "open" }).append(root);

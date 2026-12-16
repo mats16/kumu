@@ -386,14 +386,16 @@ test("CSS の変数と同値の固定色を区別し、マスター・字幅・�
   expect(runs[0]!.color).toEqual({ role: "HYPERLINK", hex: "123456" });
   expect(runs[1]!.color).toEqual({ hex: "123456" });
   expect(runs.at(-1)!.fontFamily).toBe(p.themeCtx.mono);
-  expect(list.paragraphs[0]!.measuredWraps).toEqual([4]);
-  expect(shapeTextFrame(list.shapeType, list.rect).w - list.paragraphs[0]!.indentStart!).toBeCloseTo(90, 1);
+  expect(list.paragraphs[0]!.measuredWraps).toEqual([2, 4]);
+  const frame = shapeTextFrame(list.shapeType, list.rect);
+  expect(frame.x).toBeCloseTo(30);
+  expect(frame.w).toBeCloseTo(90);
   const { loaded } = await encodeWithFonts(p, fontsCacheDir());
   expect(loaded.requests.some(r => r.updateTextStyle?.style.fontFamily === p.themeCtx.mono)).toBeTrue();
   expect(loaded.requests.some(r => r.updateTextStyle?.style.foregroundColor?.opaqueColor.rgbColor)).toBeTrue();
   expect(
     loaded.requests.find(r => r.updateParagraphStyle?.style.indentStart)?.updateParagraphStyle.style.indentStart.magnitude,
-  ).toBeCloseTo(23.4, 1);
+  ).toBeCloseTo(36, 1);
 }, 15000);
 
 test("HTML と body の属性をマスターと計測に使い、マニフェストは共通のキーで検証する", async () => {
@@ -725,4 +727,60 @@ test("優先順位で負けた宣言の変数は解決せず、一部が残る�
   expect(d.htmlPages![0]!.root.children[0]).toMatchObject({ style: { "padding-left": "4px", "padding-top": "8px" } });
   await expect(load("p { padding:var(--missing); padding-top:0 }")).rejects.toThrow(/Missing or cyclic/);
   await expect(load("p { color:red; color:var(--missing) }")).rejects.toThrow(/Missing or cyclic/);
+});
+
+test("箇条書きのマーカーと本文を一緒に補正し、項目間の余白を保って一つの枠に出力する", async () => {
+  const d = await html(`<ul id="summary-list" style="line-height:1.8;width:240px">
+    <li style="margin-bottom:12px">要点は「速く・正しく・伝わる」の 3 つ</li>
+    <li style="margin-top:8px">次回までに試作を 1 本作る</li>
+  </ul>`);
+  expect(d.htmlPages![0]!.root.children[0]).toMatchObject({
+    children: Array(2).fill({ children: [{
+      style: { "padding-left": "48px", position: "relative", top: expect.stringMatching(/^-/) },
+      children: [{ style: { left: (18 - 0.54 * 18) / 0.75 + "px", position: "absolute" } }, { tag: "span" }],
+    }] }),
+  });
+  const { resolved, loaded } = encodePreparedDeck(d);
+  const list = resolved.pages[0]!.nodes[0]!;
+  if (list.kind !== "text") throw Error("リストがない");
+  expect(list.paragraphs).toMatchObject([{ bullet: true }, { bullet: true, spaceAbove: 9 }]);
+  const frame = shapeTextFrame(list.shapeType, list.rect);
+  expect(frame.x).toBeCloseTo(0);
+  expect(frame.w).toBeCloseTo(180);
+  for (const line of list.lines) {
+    expect(line.indent + line.w).toBeLessThanOrEqual(frame.w + 0.001);
+    if (line.first) expect(line.indentFirstLine).toBe(18);
+  }
+  await expect(html('<ul style="width:20px"><li>本文</li></ul>')).rejects.toThrow(/list item width/);
+  const second = list.lines.findIndex(l => l.paraIndex === 1);
+  expect(second).toBeGreaterThan(1);
+  const previous = list.lines[second - 1]!;
+  expect(list.lines[second]!.top).toBeCloseTo(previous.top + previous.height + 9);
+  const bullets = loaded.requests.filter(r => r.createParagraphBullets);
+  expect(bullets).toHaveLength(1);
+  const id = bullets[0]!.createParagraphBullets.objectId;
+  const styles = loaded.requests.filter(r => r.updateParagraphStyle?.objectId === id);
+  expect(styles.some(r => r.updateParagraphStyle.style.lineSpacing === 150)).toBeTrue();
+  expect(styles.some(r => r.updateParagraphStyle.style.spaceAbove?.magnitude === 9)).toBeTrue();
+  expect(loaded.requests.slice(loaded.requests.indexOf(bullets[0]!) + 1)).toContainEqual({
+    updateParagraphStyle: { objectId: id, textRange: { type: "ALL" }, style: { spacingMode: "NEVER_COLLAPSE" }, fields: "spacingMode" },
+  });
+  expect(loaded.requests.some(r => r.insertText?.text === "要点は「速く・正しく・伝わる」の 3 つ\n次回までに試作を 1 本作る")).toBeTrue();
+
+  for (const style of ["padding-left:20px", "background:red", "text-align:center"]) {
+    const separate = await html(`<ul><li>甲</li><li style="${style}">乙</li></ul>`);
+    expect(encodePreparedDeck(separate).loaded.requests.filter(r => r.createParagraphBullets)).toHaveLength(2);
+  }
+});
+
+test("項目内の大きな文字に合わせて丸と本文の間を空ける", async () => {
+  const d = await html('<ul style="width:500px"><li><span style="font-size:128px">重要</span>です</li><li>次</li></ul>');
+  const [first, next] = encodePreparedDeck(d).resolved.pages[0]!.nodes;
+  if (first?.kind !== "text" || next?.kind !== "text") throw Error("項目がない");
+  expect(first.lines[0]!.indentFirstLine).toBe(72);
+  expect(first.lines[0]!.indent).toBe(144);
+  expect(next.lines[0]!.indent).toBe(36);
+  expect(d.htmlPages![0]!.root.children[0]).toMatchObject({
+    children: [{ children: [{ style: { "padding-left": "192px" } }] }, { children: [{ style: { "padding-left": "48px" } }] }],
+  });
 });

@@ -384,6 +384,9 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
           { createParagraphBullets: { objectId: oid, textRange: { type: "ALL" }, bulletPreset: "BULLET_DISC_CIRCLE_SQUARE" } },
           { updateParagraphStyle: { objectId: oid, textRange: { type: "ALL" }, style: { indentStart: ptDim(firstPara.indentStart ?? base.fontSize * 1.3), indentFirstLine: ptDim(firstPara.indentFirstLine ?? base.fontSize / 2) }, fields: "indentStart,indentFirstLine" } },
         );
+        // 箇条書きの作成時に COLLAPSE_LISTS が設定され、項目間の余白が消える。
+        if (node.paragraphs.some(p => p.spaceAbove))
+          reqs.push({ updateParagraphStyle: { objectId: oid, textRange: { type: "ALL" }, style: { spacingMode: "NEVER_COLLAPSE" }, fields: "spacingMode" } });
       }
       return oid;
     };

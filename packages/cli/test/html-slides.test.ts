@@ -157,6 +157,8 @@ test.skipIf(!existsSync(CHROME))(
       expect(ratio).toBeCloseTo(560 / 1280, 3);
       const shift = await chrome.evaluate<number>(`parseFloat(getComputedStyle(${shadow}.querySelector("h1 span")).top)`);
       expect(shift).toBeCloseTo(-2.85, 1);
+      if (await chrome.evaluate('CSS.supports("-webkit-font-smoothing", "antialiased")'))
+        expect(await chrome.evaluate(`getComputedStyle(${shadow}.querySelector("h1 span")).webkitFontSmoothing`)).toBe("antialiased");
       expect(await chrome.evaluate('JSON.parse(document.querySelector("#kumu-data").textContent).deck.pages[0].notes')).toContain("再測定");
       await chrome.evaluate(shadow + '?.querySelector("a").click()');
       await chrome.until(shadow + '?.querySelector("table")?.textContent.includes("翌日")', "リンク先に進まない");

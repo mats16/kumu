@@ -83,6 +83,33 @@ export async function layout(
       "text-align": s.align.toLowerCase(),
     });
   }
+  function mergeList(list: Element, at: number) {
+    const items = nodes.slice(at);
+    const first = items[0];
+    if (first?.kind !== "text" || items.length !== list.children.length) return;
+    const ref = first.paragraphs[0]!;
+    const paragraphs = [];
+    let bottom = first.rect.y, last = first;
+    for (const item of items) {
+      if (item.kind !== "text" || item.baseStyle || item.rect.x !== first.rect.x || item.rect.w !== first.rect.w) return;
+      const p = item.paragraphs[0]!;
+      if (!p.bullet || p.align !== ref.align || p.indentStart !== ref.indentStart || p.indentFirstLine !== ref.indentFirstLine) return;
+      // 固定高や相殺済みのマージンも、前の最終行からの距離で段落間隔に換算する。
+      const gap = roundHalfEven(item.rect.y - bottom, 4);
+      if (gap < -0.001) return;
+      paragraphs.push(gap > 0.001 ? { ...p, spaceAbove: gap } : p);
+      bottom = item.rect.y + pt(textBounds[item.id]!.reduce((sum, line) => sum + line[3], 0));
+      last = item;
+    }
+    const key = id(list, "text");
+    textBounds[key] = items.flatMap(item => textBounds[item.id]!);
+    nodes.splice(at, items.length, {
+      ...first,
+      id: key,
+      paragraphs,
+      rect: { ...first.rect, h: last.rect.y + last.rect.h - first.rect.y },
+    });
+  }
   let background = colors.BACKGROUND!;
   async function walk(e: Element, parent: Style, x0: number, y0: number, available: number, depth: number, previousBottom = 0) {
     const tag = e.localName,
@@ -254,38 +281,49 @@ export async function layout(
       if (!depth) fail("Wrap slide text in a paragraph.");
       const result = text(e, s, inner);
       content = result.hasLine ? result.height / 0.75 : 0;
-      const key = id(e, "text"),
-        bullet = tag === "li",
-        gutter = bullet ? 1.3 * s.ink.fontSize : 0;
-      const para = bullet ? { ...result.p, bullet: true, indentStart: gutter, indentFirstLine: 0 } : result.p;
+      const key = id(e, "text"), line = result.lines[0]!, para = result.p;
+      const gutter = (para.indentStart ?? 0) / 0.75;
+      const textWidth = inner - gutter;
       const rect = box(x + l, y + t, inner, Math.max(content, (fixed ?? 0) - t - b));
       if (para.runs.some(run => run.text)) nodes.push({
         kind: "text",
         id: key,
-        rect: { x: rect.x - TEXT_X - gutter, y: rect.y - 7.2, w: rect.w + 2 * TEXT_X + gutter, h: rect.h + 14.4 },
+        rect: { x: rect.x - TEXT_X, y: rect.y - 7.2, w: rect.w + 2 * TEXT_X, h: rect.h + 14.4 },
         valign: "TOP",
         paragraphs: [para],
         ...(result.baseStyle && { baseStyle: result.baseStyle }),
         lines: undefined,
       });
       textBounds[key] = result.lines.map(line => [
-        x + l + (inner - line.w / 0.75) * (para.align === "CENTER" ? 0.5 : para.align === "END" ? 1 : 0),
+        x + l + gutter + (textWidth - line.w / 0.75) * (para.align === "CENTER" ? 0.5 : para.align === "END" ? 1 : 0),
         y + t + line.top / 0.75,
         line.w / 0.75,
         line.height / 0.75,
       ]);
       typeset(view, s, result);
+      view.children = result.children;
+      // マーカーも本文と同じ基準線補正を受け、li の背景と枠は動かさない。
+      if (para.bullet) {
+        view.style.color = "#" + para.runs[0]!.color.hex;
+        const item = part("div", { "padding-left": gutter + "px", position: "relative" });
+        const diameter = 0.44 * line.big / 0.75;
+        // Chrome で 22〜36px の和文の字面は行の中心より約 1px 下にある。
+        const center = line.height / 0.75 / 2 + (s.ink.fontFamily === "Noto Sans JP" ? 1 : 0);
+        const marker = part("span", {
+          position: "absolute", left: (para.indentFirstLine! - 0.54 * line.big) / 0.75 + "px", top: center - diameter / 2 + "px",
+          width: diameter + "px", height: diameter + "px", "border-radius": "50%", background: "currentColor",
+        });
+        item.children = [marker, ...result.children];
+        view.children = [item];
+      }
       // CSS は行間を上下に等分する。Slides は基準線を固定し、余白を行の下に置く。
-      const line = result.lines[0];
       if (line && s.ink.fontFamily === "Noto Sans JP" && result.p.runs.every(r => r.fontFamily === s.ink.fontFamily && r.fontSize === s.ink.fontSize)) {
         const [asc, desc] = faces.vertical(s.ink.fontFamily, s.ink.bold ? 700 : 400);
         // Noto Sans JP のブラウザ描画では +0.03em で Google の large 画像との差が最小（docs/rendering.md）。
         const cssBase = (line.height + line.big * (asc - desc)) / 2;
         const offset = (line.base + line.big * 0.03 - cssBase) / 0.75;
-        for (const run of result.children) Object.assign(run.style, { position: "relative", top: offset + "px" });
+        for (const run of view.children) if (typeof run !== "string") Object.assign(run.style, { position: "relative", top: offset + "px" });
       }
-      view.children = result.children;
-      if (bullet) Object.assign(view.style, { display: "list-item", "list-style-type": "disc", color: "#" + para.runs[0]!.color.hex });
     } else {
       let bottom = 0;
       for (const c of Array.from(e.children)) {
@@ -294,6 +332,8 @@ export async function layout(
         view.children.push(child.view);
         if (depth || !child.placed) content += child.advance;
       }
+      if (tag === "ul" && e.children.length > 1 && Array.from(e.children).every(c => c.localName === "li"))
+        mergeList(e, at);
     }
     const h = Math.max(fixed ?? content + t + b, len("min-height"));
     if (h > 16384 || (media && w * h * scale * scale > 32000000)) fail("Reduce the image dimensions.");

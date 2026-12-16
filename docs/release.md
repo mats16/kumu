@@ -2,6 +2,8 @@
 
 ## Next release notes
 
+- HTML lists reserve space for markers inside the item width, so long items may wrap earlier. Previews align markers with the first line of text. Plain unordered lists now export as one editable Google Slides text box. Applying the change replaces affected pages and can detach comments.
+
 - **Breaking (Slides CLI).** Use one [HTML file](../skills/kumu-slides/references/html-slides.md) per deck. JSON slide pages, deck manifests (including wrappers around HTML), slide schema and variants commands are no longer supported in the CLI. Live and search only discover HTML slide sources. Use CSS for layout and a separate research ledger. For an existing destination, verify the presentation ID before setting `kumu-google-file-id`, then check the replacement scope with `plan`. Replacing pages can detach comments. The JSON compiler remains available to library clients.
 
 - **Breaking (Docs).** Replace `doc.json` with a [Markdown document](../skills/kumu-docs/references/document.md) such as `doc.md`. Put the settings between YAML front matter delimiters, keeping `apiVersion: docs/v1`, `kind: document`, `name` and any `remote.google.fileId`. Combine all Markdown files in their original order below the closing delimiter, separating chapters with blank lines. If a later file starts with text that should form its own section, add a heading before that text and move any opening `<!-- facts: … -->` directly below it. Blank lines alone keep the text in the preceding section. Remove `body` and adjust relative image paths to the new document location. Update command arguments and lint hooks to use the Markdown path. Theme files remain JSON.

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 
 export type NewInput = { file: string } & (
-  | { kind: "slides"; create: { cover: string } }
+  | { kind: "slides"; create: Record<string, never> }
   | { kind: "canvas"; create: Record<string, never> }
   | { kind: "docs"; create: { body: string } }
 );
@@ -25,10 +25,24 @@ export function createInput(dir: string, input: NewInput, en: boolean): void {
       const name = en ? "New document" : "新しい文書";
       pair(body, name + "\n", { apiVersion: "docs/v1", kind: "document", name, body: [body] });
     } else {
-      const { cover } = input.create;
       const name = en ? "New presentation" : "新しいプレゼンテーション";
-      pair(cover, { apiVersion: "slides/v1", kind: "page", type: "cover", title: name },
-        { apiVersion: "slides/v1", kind: "deck", name, pages: [cover] });
+      write(file, `<!doctype html>
+<html lang="${en ? "en" : "ja"}">
+<head>
+  <meta charset="utf-8">
+  <title>${name}</title>
+  <style>
+    #cover { background: var(--inverse); color: var(--ON_INVERSE) }
+    #cover h1 { position: absolute; left: 80px; top: 280px; width: 1120px; min-height: 100px; font-size: 56px }
+  </style>
+</head>
+<body>
+  <section data-slide id="cover">
+    <h1 id="title">${name}</h1>
+  </section>
+</body>
+</html>
+`);
     }
   } catch (e) {
     throw new KumuError(en ? `Could not create ${file}. Check for duplicate filenames and folder write access.\n${(e as Error).message}` : `${file} を作成できません。ファイル名の重複とフォルダの書き込み権限を確認してください。\n${(e as Error).message}`);

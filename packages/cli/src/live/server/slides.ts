@@ -1,5 +1,6 @@
 // スライドの live の API：要素の点検・選択・案（組み込みの変換と Agent の提案）・反映・元に戻す・指示。
 // 選択と開いている案はサーバーが持ち、変わるたびに state で全部のタブへ送る。
+import type { HtmlPart } from "@kumu/render/viewer-input";
 import { randomBytes } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
@@ -25,6 +26,15 @@ import { createFeedbackQueue } from "./feedback.ts";
 import type { PreviewContext } from "./preview.ts";
 
 const MAX_UNDO = 20;
+
+function htmlElement(part: HtmlPart, start: unknown): HtmlPart | undefined {
+  if (part.source && part.source.range[0] === start) return part;
+  for (const child of part.children) {
+    if (typeof child === "string") continue;
+    const found = htmlElement(child, start);
+    if (found) return found;
+  }
+}
 
 type PageSnapshot = {
   page: number;
@@ -258,6 +268,9 @@ export function slidesLive(options: { html?: () => PreparedDeck | undefined; dec
     return { ok: true, file: applied.file, pointer: applied.pointer, undoId, newHash: applied.newHash };
   };
   function lintArgs(file: string) {
+    const html = options.html?.();
+    if (html) return html.meta.readFiles.includes(file) ? [deckFile, ...options.lintFlags ?? []] : undefined;
+    if (!/\.json$/i.test(file)) return;
     // 同じターンでページの追加や並べ替えもできる。保存前の選択や再描画待ちの画面には頼らない。
     try {
       const relative = relativePageFile(deckFile), edited = relative(file);
@@ -270,14 +283,24 @@ export function slidesLive(options: { html?: () => PreparedDeck | undefined; dec
     } catch { /* デッキをたどれないときも、保存したファイル自体のエラーは返す。 */ }
     return [file];
   }
+  const currentDeck = (): PreparedDeck => {
+    const html = options.html?.();
+    return html ? { ...html, meta: { ...html.meta, fs: snapshotFs(options.loadOpts.fs) } } : prepared();
+  };
   const chat = (c: PreviewContext) => chatApi("kumu-slides", c, deckFile, (body) => {
-    const page = body.page, p = prepared();
+    const page = body.page, p = currentDeck();
     if (typeof page !== "number" || !Number.isInteger(page) || !p.scene.pages[page - 1]) throw liveError("Specify the current page number.", "表示中のページ番号を指定する");
     const rec = body.proposalId !== undefined || body.variantId !== undefined ? currentProposal(body.proposalId) : undefined;
     if (slideRevision(p).revision !== body.revision) throw liveError("The source changed. Wait for the preview to refresh and try again.", "原稿が変更されました。画面の更新を待って送り直してください", ConflictError);
     const id = p.scene.pages[page - 1]!.id;
     const pageFile = p.meta.pageFiles[id];
     if (!pageFile) throw liveError("This page has no editable source.", "このページには編集できる原稿がありません");
+    if (p.htmlPages) {
+      const root = p.htmlPages[page - 1]!.root;
+      const part = body.htmlStart === undefined ? root : htmlElement(root, body.htmlStart);
+      if (!part?.source || body.element !== undefined) throw liveError("Select an element on this slide.", "表示中のスライドの要素を選び直してください");
+      return { page, pageFile: realpathSync.native(pageFile), slideId: root.source?.id, element: part.source };
+    }
     let file = pageFile, pointer = "", variant: unknown, element: unknown;
     if (rec) {
       const proposal = rec.evaluated;
@@ -309,11 +332,13 @@ export function slidesLive(options: { html?: () => PreparedDeck | undefined; dec
   };
   const api = new Hono()
     .route("/publish", publishApi(deckFile, options, () => {
-      const html = options.html?.();
-      const p = html ?? prepared();
-      const current = html ? { ...p, meta: { ...p.meta, fs: snapshotFs(options.loadOpts.fs) } } : p;
-      return { revision: slideRevision(current).revision, input: p, error: ctx?.buildError };
+      const current = currentDeck();
+      return { revision: slideRevision(current).revision, input: options.html?.() ?? current, error: ctx?.buildError };
     }, () => ctx!.rebuild()))
+    .use(async (c, next) => {
+      if (options.html?.() && /^\/api\/slides\/(inspect|selection|proposals|apply|undo|feedback)(?:\/|$)/.test(c.req.path)) return c.notFound();
+      await next();
+    })
     .get("/inspect", (c) => {
       const q = c.req.query(), p = prepared();
       const page = q.page ? Number(q.page) : undefined;

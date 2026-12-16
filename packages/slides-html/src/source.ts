@@ -29,6 +29,48 @@ function utf8(file: string, fs: VirtualFS) {
   }
 }
 
+function takeNotes(page: Element) {
+  const notes = elements(page).filter(n => n.tagName === "aside" && attr(n, "data-notes") !== undefined);
+  page.childNodes = page.childNodes.filter(n => !notes.includes(n as Element));
+  return notes;
+}
+
+export const inlineTag = (tag: string) => /^(span|strong|b|i|em|a|u|s|small|code|br)$/.test(tag);
+
+function pageFields(page: Element) {
+  takeNotes(page);
+  const fields: string[] = [];
+  function visit(block: Element) {
+    let text = "";
+    function flush() {
+      if (text.trim()) fields.push(text.trim());
+      text = "";
+    }
+    for (const child of block.childNodes) {
+      if ("value" in child) text += child.value;
+      else if ("tagName" in child) {
+        if (inlineTag(child.tagName)) text += child.tagName === "br" ? "\n" : plain(child);
+        else { flush(); visit(child); }
+      }
+    }
+    flush();
+  }
+  visit(page);
+  return fields;
+}
+
+// 一覧と検索では、リンク先の CSS や画像を開かない。
+export function htmlSummary(text: string) {
+  if (!/data-slide/i.test(text)) return;
+  const html = elements(parse(text))[0]!;
+  const body = elements(html).find(e => e.tagName === "body");
+  if (!body) return;
+  const pages = elements(body).filter(e => e.tagName === "section" && attr(e, "data-slide") !== undefined && attr(e, "id"));
+  if (!pages.length) return;
+  const title = elements(html).flatMap(elements).find(e => e.tagName === "title");
+  return { title: title ? plain(title).trim() : "", pageCount: pages.length, fields: () => pages.map(pageFields) };
+}
+
 function parseSlideHtml(file: string, fs: VirtualFS) {
   const raw = utf8(file, fs);
   // BOM を空白に置き換え、原稿上の位置を保ったまま本文扱いを防ぐ。
@@ -145,9 +187,8 @@ export function readHtml(file: string, fs: VirtualFS) {
         throw new KumuError(`${file}: Expected <section data-slide id="page-name"> with a unique ID.`);
       const origins: HtmlOrigin[] = [],
         named = new Map<string, number>();
-      const notes = elements(child).filter(n => n.tagName === "aside" && attr(n, "data-notes") !== undefined);
+      const notes = takeNotes(child);
       let title: string | null = null;
-      child.childNodes = child.childNodes.filter(n => !notes.includes(n as Element));
       function visit(el: Element) {
         const loc = el.sourceCodeLocation;
         const origin: HtmlOrigin = { file, line: loc?.startLine ?? 1, range: [loc?.startOffset ?? 0, loc?.endOffset ?? 0] };

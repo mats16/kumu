@@ -53,7 +53,7 @@ export function liveRouter(port: number, prefix: string, web?: LiveWeb) {
   const route = async (req: Request, env: unknown) => {
     const url = new URL(req.url);
     // 原稿のパスはエンコードしたまま照合し、形式別アプリには従来の API パスを渡す。
-    const match = /^(\/api)?\/((slides|canvas|docs)\/.+\.json)(?=\/|$)/i.exec(url.pathname);
+    const match = /^(\/api)?\/((slides|canvas|docs)\/.+\.(?:json|html))(?=\/|$)/i.exec(url.pathname);
     const kind = match?.[3] ?? /^\/(?:api\/)?([^/]+)/.exec(getPath(req))?.[1];
     const preview = kind && previews.get(match?.[2] ?? kind);
     if (!preview) return root?.fetch(req, env) ?? new Response(null, { status: 503 });

@@ -230,9 +230,6 @@ async function start(dir: string, args: string[], missingCmd = false) {
         if (selection.element.id !== "title") throw Error("表紙のタイトルを選択していない");
         writeFileSync(file, readFileSync(file, "utf8").replace(/<h1[^>]*>.*?<\\/h1>/, '<h1 id="title">' + text + '</h1>'));
       } else if (text && text !== "質問") {
-        const target = canvas || docs ? file : text === "別ページ" ? JSON.parse(readFileSync(file, "utf8")).pages[1] :
-          text === "注釈" ? selection.pageFile : selection.file;
-        const value = JSON.parse(readFileSync(target, "utf8"));
         const hook = async (tool_name, file_path) => {
           const h = options.hooks.PostToolUse.find(h => new RegExp(h.matcher).test(tool_name));
           const input = {hook_event_name:"PostToolUse", cwd:process.cwd(), tool_name, tool_input:{file_path}};
@@ -240,6 +237,18 @@ async function start(dir: string, args: string[], missingCmd = false) {
           if (output.decision || output.continue === false) throw Error("編集がブロックされた");
           return output.hookSpecificOutput?.additionalContext;
         };
+        if (text === "HTMLリンク先確認") {
+          const reports = [];
+          for (const path of [selection.pageFile, realpathSync.native("theme.css"), file, "other.css"]) {
+            writeFileSync(path, readFileSync(path));
+            reports.push(await hook("Edit", path));
+          }
+          yield result(JSON.stringify(reports));
+          return;
+        }
+        const target = canvas || docs ? file : text === "別ページ" ? JSON.parse(readFileSync(file, "utf8")).pages[1] :
+          text === "注釈" ? selection.pageFile : selection.file;
+        const value = JSON.parse(readFileSync(target, "utf8"));
         if (docs) {
           if (text === "リンク先確認。") {
             const reports = [];
@@ -491,6 +500,24 @@ test("Claude の保存後の lint はデッキの台帳とテーマを使い、�
     expect(page).not.toContain("Standalone pages");
     expect(standalone).toContain("Standalone pages have no deck ledger");
     expect(invalid).toContain("Unknown ID \"MISSING\" in facts");
+  } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
+}, 30_000);
+
+test.skipIf(process.platform === "win32")("HTML と CSS のリンク先を編集しても元のスライドを点検する", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-html-lint-"));
+  writeFileSync(join(dir, "source"), '<link rel="stylesheet" href="theme.css"><section data-slide id="cover"><h1>TODO</h1></section>');
+  writeFileSync(join(dir, "styles"), "h1 { color: #123456 }");
+  writeFileSync(join(dir, "other.css"), "");
+  symlinkSync("source", join(dir, "slides.html"));
+  symlinkSync("styles", join(dir, "theme.css"));
+  const srv = await start(dir, ["slides.html"]);
+  try {
+    const { revision } = await firstSession(srv.url);
+    const response = await post(srv.url, { prompt: "HTMLリンク先確認", page: 1, revision });
+    const result = await response.json();
+    expect(response.status, result.error).toBe(200);
+    const report = expect.stringMatching(/slides\.html[\s\S]*text\/leftover/);
+    expect(JSON.parse(result.reply)).toEqual([report, report, report, null]);
   } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 

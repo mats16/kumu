@@ -11,7 +11,7 @@ import type { LoadOptions } from "@kumu/slides-core/layout/compile-scene";
 import type { GoogleClient } from "@kumu/google";
 import { chatApi } from "./chat.ts";
 import { publishApi } from "./publish.ts";
-import { nodeFs } from "@kumu/core/fs-node";
+import { canonicalFile, nodeFs } from "@kumu/core/fs-node";
 import { writeFileAtomic } from "@kumu/core/home";
 import { prepareDeck, type PreparedDeck } from "@kumu/slides-google/prepare-deck";
 import { localImages, slideRevision } from "./slide-source.ts";
@@ -269,7 +269,11 @@ export function slidesLive(options: { html?: () => PreparedDeck | undefined; dec
   };
   function lintArgs(file: string) {
     const html = options.html?.();
-    if (html) return html.meta.readFiles.includes(file) ? [deckFile, ...options.lintFlags ?? []] : undefined;
+    if (html) {
+      const edited = canonicalFile(file);
+      if (html.meta.readFiles.some(path => canonicalFile(path) === edited)) return [deckFile, ...options.lintFlags ?? []];
+      return;
+    }
     if (!/\.json$/i.test(file)) return;
     // 同じターンでページの追加や並べ替えもできる。保存前の選択や再描画待ちの画面には頼らない。
     try {

@@ -85,7 +85,7 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
     pages <deck.json> [--brief]
       Expand nested decks and list page number, type, file, kicker, num, title, lead and takeaway. Paths are relative
       to the real deck directory when possible. Use --brief for a table with one row per page.
-    lint <deck.json> [--presentation <presentation>] [--pages 3,5] [--brief] [--external] [--no-suppress] [--hook]
+    lint <slides.html|deck.json> [--presentation <presentation>] [--pages 3,5] [--brief] [--external] [--no-suppress] [--hook]
       Check source and layout, including build warnings. Add Google checks with --presentation.
       Check the entire deck. Use --pages to report only selected pages and deck-wide findings.
       Use --brief for one line per finding. Exit 1 for reported errors. Use --external for an external audience

@@ -32,6 +32,7 @@ export async function layout(
   const nodes: SceneNode<"estimated">[] = [],
     warnings: [HtmlRule, string, number][] = [];
   const textBounds: Record<string, Rect[]> = {};
+  const itemHeights = new Map<string, number>();
   const literals = new Set<string>();
   let first: number | undefined;
   function paint(e: Element, value: string, vars: Styles): ResolvedColor {
@@ -98,7 +99,7 @@ export async function layout(
       const gap = roundHalfEven(item.rect.y - bottom, 4);
       if (gap < -0.001) return;
       paragraphs.push(gap > 0.001 ? { ...p, spaceAbove: gap } : p);
-      bottom = item.rect.y + pt(textBounds[item.id]!.reduce((sum, line) => sum + line[3], 0));
+      bottom = item.rect.y + itemHeights.get(item.id)!;
       last = item;
     }
     const key = id(list, "text");
@@ -302,6 +303,14 @@ export async function layout(
       ]);
       typeset(view, s, result);
       view.children = result.children;
+      // CSS は行間を上下に等分する。Slides は基準線を固定し、余白を行の下に置く。
+      let offset: number | undefined;
+      if (line && s.ink.fontFamily === "Noto Sans JP" && result.p.runs.every(r => r.fontFamily === s.ink.fontFamily && r.fontSize === s.ink.fontSize)) {
+        const [asc, desc] = faces.vertical(s.ink.fontFamily, s.ink.bold ? 700 : 400);
+        // Noto Sans JP のブラウザ描画では +0.03em で Google の large 画像との差が最小（docs/rendering.md）。
+        const cssBase = (line.height + line.big * (asc - desc)) / 2;
+        offset = (line.base + line.big * 0.03 - cssBase) / 0.75;
+      }
       // マーカーも本文と同じ基準線補正を受け、li の背景と枠は動かさない。
       if (para.bullet) {
         view.style.color = "#" + para.runs[0]!.color.hex;
@@ -309,19 +318,19 @@ export async function layout(
         const diameter = 0.44 * line.big / 0.75;
         // Chrome で 22〜36px の和文の字面は行の中心より約 1px 下にある。
         const center = line.height / 0.75 / 2 + (s.ink.fontFamily === "Noto Sans JP" ? 1 : 0);
+        const left = (para.indentFirstLine! - 0.54 * line.big) / 0.75;
+        const top = center - diameter / 2;
+        // 丸は重なり判定に含めるが、項目間隔の計算に使う本文の高さには加えない。
+        itemHeights.set(key, roundHalfEven(result.height, 4));
+        textBounds[key]!.push([x + l + left, y + t + top + (offset ?? 0), diameter, diameter]);
         const marker = part("span", {
-          position: "absolute", left: (para.indentFirstLine! - 0.54 * line.big) / 0.75 + "px", top: center - diameter / 2 + "px",
+          position: "absolute", left: left + "px", top: top + "px",
           width: diameter + "px", height: diameter + "px", "border-radius": "50%", background: "currentColor",
         });
         item.children = [marker, ...result.children];
         view.children = [item];
       }
-      // CSS は行間を上下に等分する。Slides は基準線を固定し、余白を行の下に置く。
-      if (line && s.ink.fontFamily === "Noto Sans JP" && result.p.runs.every(r => r.fontFamily === s.ink.fontFamily && r.fontSize === s.ink.fontSize)) {
-        const [asc, desc] = faces.vertical(s.ink.fontFamily, s.ink.bold ? 700 : 400);
-        // Noto Sans JP のブラウザ描画では +0.03em で Google の large 画像との差が最小（docs/rendering.md）。
-        const cssBase = (line.height + line.big * (asc - desc)) / 2;
-        const offset = (line.base + line.big * 0.03 - cssBase) / 0.75;
+      if (offset !== undefined) {
         for (const run of view.children) if (typeof run !== "string") Object.assign(run.style, { position: "relative", top: offset + "px" });
       }
     } else {

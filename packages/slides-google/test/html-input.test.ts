@@ -784,3 +784,16 @@ test("項目内の大きな文字に合わせて丸と本文の間を空ける",
     children: [{ children: [{ style: { "padding-left": "192px" } }] }, { children: [{ style: { "padding-left": "48px" } }] }],
   });
 });
+
+test("単独の項目と結合したリストで丸との重なりを検出し、字下げの空白は除く", async () => {
+  const overlaps = async (items: string, left: number, top: number) => {
+    const d = await html(`<ul>${items}</ul><p style="position:absolute;left:${left}px;top:${top}px;width:24px;font-size:12px">字</p>`);
+    const { loaded, metrics } = await encodeWithFonts(d, fontsCacheDir());
+    const { diagnostics } = await lintDeck(loaded, { copyright: options.copyright, metrics });
+    return diagnostics.filter(d => d.rule === "html/text-overlap");
+  };
+  const pair = "<li>甲</li><li>乙</li>";
+  expect(await overlaps(pair, 13, 28.8)).toHaveLength(1);
+  expect(await overlaps("<li>甲</li>", 13, 0)).toHaveLength(1);
+  expect(await overlaps(pair, 26, 28.8)).toHaveLength(0);
+});

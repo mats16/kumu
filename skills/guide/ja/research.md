@@ -11,11 +11,11 @@ kumu search "注文" --kind refs --root-dir .
 
 [台帳](../../kumu-core/references/ledger.md)は出典と事実を `refs.json` に記録します。ボードには未確認の問いも書けます。資料で事実として述べる前に、原文と照合して根拠を記録します。ID が一致しても、記述の正確さまでは保証されません。
 
-- スライドでは資料の設定に `"refs": "refs.json"`、該当する本文ページに `"factIds": ["F1"]` を加えます。
-- 文書では同じ設定を使い、該当する見出しの下に `<!-- facts: F1 -->` と書きます。
+- スライドは `kumu refs-dump refs.json` と HTML を照合し、出典をページ内に書きます。
+- 文書はフロントマターに `refs: refs.json`、該当する見出しの下に `<!-- facts: F1 -->` と書きます。
 
 `F1` は[台帳の形式](../../kumu-core/references/ledger-format.md)に沿って登録した実際の ID に置き換えます。資料を移動するときは台帳も一緒に移します。
 
 ## ロゴを再利用する
 
-画像を取得する前に `~/.kumu/assets` または `$KUMU_HOME/assets` を確認します。ホーム配下の `assets/team/logo.png` は `asset:team/logo.png` として参照できます。別の環境で編集する場合は同じ場所に画像を置くか、資料に同梱して相対パスで指定します。詳細は英語の[共有画像](../../kumu-core/references/shared-images.md)と[検索オプション](../../kumu-core/references/search.md)にあります。
+スライドは[共有画像](../../kumu-core/references/shared-images.md)を HTML のあるフォルダー配下にコピーし、相対パスを指定します。

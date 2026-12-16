@@ -1,6 +1,6 @@
 # Named page layouts
 
-This document records implementation decisions for `pageLayouts`. Update the [theme](../skills/kumu-slides/references/themes.md) and [component](../skills/kumu-slides/references/components.md) references when keys or defaults change.
+This document records implementation decisions for `pageLayouts`. Update the [theme](../skills/kumu-slides-composers/references/themes.md) and [component](../skills/kumu-slides-composers/references/components.md) references when keys or defaults change.
 
 Public JSON calls a section divider `divider`. Internal names and theme markers use `section`. `themeLayoutNames` translates them when loading a theme.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { fontsCacheDir, writeFileAtomic } from "@kumu/core/home";
-import { existsSync, realpathSync, readFileSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { version } from "../package.json";
 import { loadComposer } from "./composer-input.ts";
@@ -11,16 +11,11 @@ import { pollLiveFeedback } from "./live-feedback.ts";
 import { servePreview, type PreviewStartOptions } from "./live/server/preview.ts";
 import { installSkills } from "./skills.ts";
 import { update } from "./update.ts";
-import { applyManifestVariant, writeVariantOutput } from "./variants/output.ts";
-import { evaluateVariants, parseCandidates } from "./variants/evaluate.ts";
-import { inspectTarget, resolveTargetSpec } from "./variants/target.ts";
 import { KumuError } from "@kumu/core/errors";
 import type { SceneDeck } from "@kumu/core/scene";
-import { isHtml, htmlManifest, encodePreparedDeck, encodeWithFonts, loadDeckWithFonts, prepareDeck, prepareInput, presentationOf, type HtmlHost, type PreparedDeck } from "@kumu/slides-google/prepare-deck";
-import { resolveComposer } from "@kumu/elements/composer";
-import { GoogleClient, SLIDES } from "@kumu/google";
+import { loadDeckWithFonts, prepareInput, presentationOf, type HtmlHost, type PreparedDeck } from "@kumu/slides-google/prepare-deck";
+import { GoogleClient } from "@kumu/google";
 import { fileId } from "@kumu/core/remote";
-import { DECK_FIELDS } from "@kumu/slides-google/google/plan";
 import { inspect } from "@kumu/slides-google/google/inspect";
 import { thumbnails } from "@kumu/slides-google/google/thumbnails";
 import { compare } from "@kumu/slides-google/compare/compare";
@@ -30,12 +25,11 @@ import { sceneFonts, imageResolver } from "@kumu/render/html";
 import { htmlLoaded, loadedViewerInput } from "@kumu/slides-google/html-deck";
 import { renderChanged, renderImages } from "@kumu/render/raster";
 import { refsSchema } from "@kumu/core/references";
-import { specBrief, specSchema } from "@kumu/slides-core/spec/schema";
 import type { Presentation } from "@kumu/slides-google/presentation/decode";
-import { one, askedHelp, liveLintFlags, parseArgs } from "./args.ts";
+import { type Args, one, askedHelp, liveLintFlags, parseArgs } from "./args.ts";
 import { today, out, runCli } from "./runtime.ts";
 import { USAGE, COMMANDS, helpOf, need } from "./commands.ts";
-import { slideArgs, pages, size, outDir, liveBrand, slideHeader, slideLoadOptions, targetThemeOptions, type SlideArgs } from "./slide-options.ts";
+import { slideArgs, pages, size, outDir, liveBrand, slideLoadOptions } from "./slide-options.ts";
 import { dumpReferences, mergeReferences } from "./references.ts";
 import { listPages } from "./slide-pages.ts";
 import { lintSlides } from "./slide-lint.ts";
@@ -52,7 +46,7 @@ export async function main(argv = process.argv.slice(2), providedClient?: Google
   // --help は値を取るオプションとして読まないよう、引数を分ける前に見る
   const asked = askedHelp(argv);
   if (asked !== null) return out(Object.hasOwn(COMMANDS, asked ?? "") ? helpOf(asked!) : USAGE);
-  const a = await slideArgs(argv, o.env);
+  const a = slideArgs(argv, o.env);
   const cmd = a.pos[0]!;
   if (cmd === "live") return live(a, o, argv, providedClient);
   const client = providedClient ?? new GoogleClient();
@@ -74,8 +68,8 @@ export async function main(argv = process.argv.slice(2), providedClient?: Google
       return;
     }
     case "schema":
-      if (a.pos[1] === "refs") return out(refsSchema());
-      return out(a.bools.has("--brief") ? specBrief(resolveComposer(a.composer).schemas) : specSchema(resolveComposer(a.composer).schemas));
+      if (a.pos.length !== 2 || a.pos[1] !== "refs") throw new KumuError("Choose kumu schema docs, canvas or refs. For HTML slides see the kumu-slides skill.");
+      return out(refsSchema());
     case "pages":
       return listPages(a);
     case "lint":
@@ -111,8 +105,6 @@ export async function main(argv = process.argv.slice(2), providedClient?: Google
       writeFileAtomic(f, html);
       return out(f);
     }
-    case "variants":
-      return cmdVariants(a);
     case "live-poll":
       need(a, 2);
       return out(await pollLiveFeedback(a.pos[1]!, one(a, "--out"), one(a, "--ack")));
@@ -129,11 +121,7 @@ export async function main(argv = process.argv.slice(2), providedClient?: Google
       const dir = outDir(a), saved = one(a, "--google"), pid = one(a, "--presentation");
       if (!saved === !pid) throw new KumuError("For compare, specify exactly one of --presentation and --google");
       const file = a.pos[1]!;
-      const header = saved || isHtml(file) ? undefined : (await slideHeader(file)).data;
-      const opts = !header || htmlManifest(header) ? slideLoadOptions(a)
-        : (await targetThemeOptions(a, await client.request("GET", `${SLIDES}/${fileId(pid!)}?fields=${DECK_FIELDS}`), file, header)).options;
-      const input = await prepareInput(file, opts);
-      const { loaded: l } = input.htmlPages ? await encodeWithFonts(input, fontsCacheDir()) : encodePreparedDeck(input);
+      const { loaded: l } = await loadDeckWithFonts(file, slideLoadOptions(a), fontsCacheDir());
       const p = presentationOf(l) as Presentation, scene = l.deck.scene!;
       const ref = saved ? readReference(saved, pages(a)) : await googleReference(fileId(pid!), { size: size(a), pages: pages(a), out: join(dir, "google", size(a)), client });
       const tol = one(a, "--tolerance");
@@ -150,47 +138,7 @@ export async function main(argv = process.argv.slice(2), providedClient?: Google
   }
 }
 
-/** 複数バリアント比較 HTML の生成（--out）または選択案の安全なソース反映（--apply --variant）。 */
-async function cmdVariants(a: SlideArgs): Promise<void> {
-  need(a, 2);
-  const file = resolve(a.pos[1]!);
-  const opts = slideLoadOptions(a);
-  if (isHtml(file)) throw new KumuError("Variants require JSON pages. Edit the HTML source and check the Live preview.");
-  const applyFile = one(a, "--apply");
-  if (applyFile !== undefined) {
-    return out(applyManifestVariant(file, applyFile, one(a, "--variant")!, opts));
-  }
-  const prepared = prepareDeck(file, { ...opts, logWarnings: false });
-  const spec = resolveTargetSpec(file, one(a, "--target"), prepared);
-  const target = inspectTarget(file, spec.file, spec.pointer, prepared, spec.page);
-  const candArg = one(a, "--candidates");
-  let candidates;
-  if (candArg !== undefined) {
-    const raw = candArg === "-" ? readFileSync(0, "utf8") : readFileSync(resolve(candArg), "utf8");
-    candidates = parseCandidates(raw, candArg === "-" ? "stdin" : candArg);
-  }
-  const evaluated = await evaluateVariants(file, target, candidates, { loadOpts: opts, fontsDir: fontsCacheDir(), today: today() });
-  if (!evaluated.variants.length) throw new KumuError(`${target.target}: No built-in variants available. Provide alternatives with --candidates <JSON>`);
-  const { html, manifest, manifestData } = writeVariantOutput(file, outDir(a), evaluated);
-  return out({
-    html,
-    manifest,
-    file: manifestData.file,
-    target: manifestData.target,
-    pointer: manifestData.pointer,
-    page: manifestData.page,
-    baseHash: manifestData.baseHash,
-    original: { errors: manifestData.original.errors, warnings: manifestData.original.warnings },
-    variants: manifestData.variants.map((v) => ({
-      id: v.id, label: v.label, description: v.description,
-      errors: v.errors, warnings: v.warnings, deltaErrors: v.deltaErrors, deltaWarnings: v.deltaWarnings,
-    })),
-    rejected: manifestData.rejected,
-  });
-}
-
-/** HTML と JSON のどちらも、組み立て時に読んだ原稿や素材の変更を監視する。 */
-async function live(a: SlideArgs, start: PreviewStartOptions, argv: string[], client?: GoogleClient): Promise<void> {
+async function live(a: Args, start: PreviewStartOptions, argv: string[], client?: GoogleClient): Promise<void> {
   need(a, 2);
   const file = resolve(a.pos[1]!);
   const opts = slideLoadOptions(a);

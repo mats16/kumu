@@ -1,22 +1,12 @@
 # Making a theme from an existing Google Slides deck
 
-Use this when the user wants decks that look like an existing company deck or template (its colors, fonts, and the logo or shapes on its cover and section pages). kumu does not copy that deck. You read it once and write a theme file (`kind: theme`); every deck built with that theme then carries the look, both locally and in Google Slides. Every key a theme file takes is in [themes.md](themes.md).
-
-Copy this checklist and check off each step as you go.
-
-```
-- [ ] 1. Read the deck out with kumu inspect
-- [ ] 2. Copy the colors and the font
-- [ ] 3. Write the cover and section decorations and patterns
-- [ ] 4. Render a specimen and compare it with the saved page images
-- [ ] 5. Build it in Google Slides with new and look at Google's images
-```
+Use `kumu inspect` to read an existing Google Slides deck and save reference images. Recreate its colors, fonts and decorations in a [theme file](themes.md) for the JSON SDK. Compare the result locally with the saved images.
 
 ## Before you start
 
 - Ask for the deck's URL and confirm the user may read it out. `kumu inspect` writes the deck's text, images, and page images to the local folder you name.
 - That folder holds the customer's material. Keep it out of shared places (git, chat, issue trackers); keep only the theme file and the decoration images you saved for it.
-- Authentication is the same as publishing ([google-slides.md](google-slides.md)).
+- See [authentication](../../kumu-slides/references/google-slides.md#authentication) for Google access.
 
 ## 1. Read the deck out
 
@@ -48,7 +38,7 @@ Write the theme file next to where the decks will live, for example `themes/acme
 }
 ```
 
-- Colors: `masters[0].pageProperties.colorScheme.colors` lists the deck's theme colors (`DARK1`, `LIGHT1`, `ACCENT1`…; each `color` is red, green, blue from 0 to 1, so multiply by 255 and write 6 hex digits). Assign them by what they do in the deck, not by slot name: the cover and section background → `INVERSE`, the body page background → `BACKGROUND`, the brand accent → `ACCENT`, secondary text → `MUTED`, and so on (`kumu schema --brief` lists every role). Roles you do not write keep the navy values.
+- Colors: `masters[0].pageProperties.colorScheme.colors` lists the deck's theme colors (`DARK1`, `LIGHT1`, `ACCENT1`…; each `color` is red, green, blue from 0 to 1, so multiply by 255 and write 6 hex digits). Assign them by what they do in the deck, not by slot name: the cover and section background → `INVERSE`, the body page background → `BACKGROUND`, the brand accent → `ACCENT`, secondary text → `MUTED`, and so on. Roles you do not write keep the navy values.
 - Font: take the font of the body text on the master (`textRun.style.fontFamily`). The theme accepts only fonts kumu has measured; if the deck's font is not one of them, kumu stops and lists the accepted ones, so pick the closest and tell the user.
 - The theme's `copyright` and `company` set the notice and the default affiliation for all decks using it ([SKILL.md](../SKILL.md)).
 
@@ -80,7 +70,7 @@ Decorations live in the theme's page layouts as default area content (`pageLayou
 ]
 ```
 
-- For customer-specific decorations, keep the `img-N` file beside the theme under a descriptive name such as `acme-logo.png`. Relative paths in `src` resolve from the theme file. For artwork cleared for reuse across projects, follow [Shared images](../../kumu-core/references/shared-images.md) and use a reference such as `asset:acme/logo-color.png`.
+- For customer-specific decorations, keep the `img-N` file beside the theme under a descriptive name such as `acme-logo.png`. Relative paths in `src` resolve from the theme file. For artwork cleared for reuse across projects, follow [Shared images](compile.md#compiler-options) and use a reference such as `asset:acme/logo-color.png`.
 - Shapes: a filled shape becomes a `box` with `backgroundColor` (a color role; add `shape` only when the deck's shape is not a rounded rectangle); a thin line becomes a narrow box. Write the area at the element's position and size. Keep areas above the footer row (7.08 in); lint warns when an area overlaps it. If the deck's own band sits along the bottom edge, either move the footer with the theme's `footer` or keep the band and tell the user that the footer text sits on it.
 - Title width: set `title.w` so the title stops before the decorations on the right.
 - Patterns: if the deck has several kinds of cover or section page, give each its own layout and list them in the theme's `cover` and `divider` in the order the user should number them (`variant: 1`, `2`, …). Each pattern takes `pageLayout`, `tone` (`dark`, `accent`, or `light`: how bright its background is, which sets the text and footer colors; default `dark`), and `backgroundColor` (a color role; default `INVERSE`). A layout that `extends` another inherits its areas and their content; write the area again with `"content": []` to drop it.
@@ -88,24 +78,6 @@ Decorations live in the theme's page layouts as default area content (`pageLayou
 
 Some decorations cannot be written with kumu's components: groups of many shapes, gradients, cropped or masked images, rotated elements, and text in a custom font. Prefer the page image: crop that part of `p-NN.png` (or export the shapes as one PNG with a transparent background) and place it as an `image`. If that does not look right, tell the user what will differ rather than approximating silently. Before writing a theme for a new kind of company deck, check on the real deck how much of it can be reproduced this way, and report the gaps.
 
-## 4. Render a specimen and compare
+## 4. Compare a specimen
 
-Write a short deck that uses the theme (`"theme_file": "./themes/acme.json"` in its deck.json, or `"theme_name": "acme"` with `--theme-dir themes`): every cover and section pattern, and a few body pages with cards, a table, and a takeaway band.
-
-```sh
-kumu lint specimen.json --theme-dir themes --copyright "…"
-kumu render specimen.json --theme-dir themes --copyright "…" --size large --out render
-```
-
-Open each `render/p-NN.webp` next to the matching `src/p-NN.png`. Check the colors, the font, the logo position and size, the title width against the decorations, and the text color on each pattern's background. lint reports colors whose contrast is too low; change the color, not the page.
-
-## 5. Build it in Google Slides
-
-With the user's go-ahead (the Drive folder and the deck name), build the specimen as in [google-slides.md](google-slides.md):
-
-```sh
-kumu new <Drive folder> 20261206_acme-theme specimen.json --theme-dir themes --copyright "…"
-kumu thumbnails <deck> --size large --out google
-```
-
-Look at Google's images. Then give the user the theme file and its images, and either reference its path in deck.json (no extra theme flag) or pass `--theme-dir themes` to every command that looks it up by name.
+[Compile](compile.md) a small specimen with the theme. Compare the cover, divider and body pages with the original images. Check contrast, logo placement, text widths and fonts. Review [how the page reads](../../kumu-slides/references/visual-review.md#reading-the-page) and report any differences.

@@ -3,7 +3,8 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { main } from "../src/slides.ts";
+import { loadComposer } from "../src/composer-input.ts";
+import { loadDeck } from "@kumu/slides-google/prepare-deck";
 
 const page = (body: unknown[], extra: Record<string, unknown> = {}) => ({ apiVersion: "slides/v1", kind: "page", title: "t", ...extra, body });
 
@@ -14,14 +15,9 @@ test("CLI の --composer は、組み込みの名前かモジュールのパス�
     writeFileSync(deck, JSON.stringify(page([{ type: "box", backgroundColor: "PANEL", h: 1 }])));
     writeFileSync(mod, 'export default { name: "cli-square", components: { box: { expand: (e) => ({ shape: "rectangle", ...e }) } } };\n');
     const shapes = async (...args: string[]) => {
-      const logs: string[] = [], log = console.log;
-      console.log = (s: string) => void logs.push(s);
-      try {
-        await main(["requests", deck, "--copyright", "c", ...args]);
-      } finally {
-        console.log = log;
-      }
-      return (JSON.parse(logs.join("\n")) as any[]).filter((r) => r.createShape).map((r) => r.createShape.shapeType);
+      const composer = args[1] ? await loadComposer(args[1]) : undefined;
+      const { requests } = await loadDeck(deck, { copyright: "c", composer });
+      return (requests as any[]).filter((r) => r.createShape).map((r) => r.createShape.shapeType);
     };
     expect(await shapes()).toContain("ELLIPSE"); // 角丸は、隅の円と十字の四角で組む
     expect(await shapes("--composer", mod)).not.toContain("ELLIPSE");

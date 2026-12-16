@@ -13,7 +13,7 @@ kumu --version
 kumu doctor
 ```
 
-コマンドが見つからないときはインストール先の bin が PATH にあるか確認します。Node で一度だけ試すなら `npx -y -p @mats16/kumu kumu --version` も使えます。このガイドは main に合わせています。手元のバージョンで使える機能は `kumu --help` と `kumu schema --brief` で確認できます。
+コマンドが見つからないときはインストール先の bin が PATH にあるか確認します。Node で一度だけ試すなら `npx -y -p @mats16/kumu kumu --version` も使えます。このガイドは main に合わせています。手元のバージョンで使える機能は `kumu --help` と `kumu render --help` で確認できます。
 
 ## 既定値を設定する
 

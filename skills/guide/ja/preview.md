@@ -3,9 +3,9 @@
 [スライドの原稿](slides.md)を保存したフォルダーで実行します。資料ごとに出力先を分けてください。
 
 ```sh
-kumu lint deck.json
-kumu render deck.json --out slides-images --changed
-kumu html deck.json --out slides-web
+kumu lint slides.html
+kumu render slides.html --out slides-images --changed
+kumu html slides.html --out slides-web
 ```
 
 | 出力 | 確認すること |
@@ -19,9 +19,9 @@ kumu html deck.json --out slides-web
 ## 編集しながら確認する
 
 ```sh
-kumu live deck.json
+kumu live slides.html
 ```
 
-保存に合わせて表示が更新されます。文書は `doc.md`、ボードは `canvas.json` を指定します。ファイル名なしの `kumu live` でファイル選択画面を開けます。既定のチャットは Claude を使い、ファイル編集やコマンド実行が可能です。別のエージェントで指示を受け取るには[フィードバックモード](../../kumu-slides/references/live.md)を使います。
+保存に合わせて表示が更新されます。文書は `doc.md`、ボードは `canvas.json` を指定します。ファイル名なしの `kumu live` でファイル選択画面を開けます。既定のチャットは Claude を使い、ファイル編集やコマンド実行が可能です。HTML に `--feedback` を付けるとチャットは無効になります。Google スライドへの公開は引き続き可能で、新規作成時には原稿の HTML に保存先 ID が書き込まれます。指示をキューに保存できるのは Canvas だけです。使用中の Claude Code セッションに指示を送る方法は [Claude Code Channels](../../kumu-core/references/live.md#claude-code-channels) を参照してください。
 
 英語の [lint 一覧](../../kumu-slides/references/lint.md)と[画像の確認項目](../../kumu-slides/references/visual-review.md)も参照できます。

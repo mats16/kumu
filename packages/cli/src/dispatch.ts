@@ -64,13 +64,10 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
       key === "--root-dir" ? [] : values.flatMap((value) => [key, value]))];
     const docFlags = flags.filter((v) => v !== "--feedback");
     const candidates = (dir: string, query = "") => {
-      const composer = resolveSettings(live, ["--composer"], start.env).values["--composer"]!;
       return [...liveInputs(dir, query, catalog), ...newInputs(dir)].map((candidate) => {
         const docs = candidate.kind === "docs";
         const supported = docs ? DOCS_COMMANDS.live! : candidate.kind === "slides" ? COMMANDS.live! : CANVAS_COMMANDS.live!;
         const incompatible = keys.filter((key) => key !== "--root-dir" && (!docs || docFlags.includes(key)) && !supported.includes(key));
-        if (composer.value && candidate.kind === "slides" && (/\.html$/i.test(candidate.file) || (!candidate.create && candidate.htmlManifest)))
-          incompatible.push(composer.source === "env" ? "KUMU_COMPOSER" : composer.source === "config" ? "config.json: composer" : "--composer");
         return incompatible.length ? { ...candidate, incompatible } : candidate;
       });
     };
@@ -91,20 +88,18 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
     }
     return slidesMain(argv, client);
   }
-  if (cmd === "schema" && ["docs", "slides"].includes(a.pos[1] ?? "")) {
+  if (cmd === "schema" && a.pos[1] === "docs") {
     const kind = a.pos[1], i = argv.indexOf(kind!);
     const args = argv.filter((_, index) => index !== i);
-    if (kind === "docs") { process.exitCode = await docsMain(args, client); return; }
-    await slidesMain(args, client); return;
+    process.exitCode = await docsMain(args, client); return;
   }
   let input: string | undefined;
-  if (["lint", "render", "html", "variants", "live", "refs-dump"].includes(cmd ?? "")) input = a.pos[1];
+  if (["lint", "render", "html", "live", "refs-dump"].includes(cmd ?? "")) input = a.pos[1];
   else if (cmd === "new") input = a.pos[3];
   else if (cmd === "apply" || cmd === "plan") input = a.pos.slice(1).find((x) => /\.(?:json|md)$/i.test(x)); // 旧形（ID・URL が先）でも、渡した原稿の種類で振り分けて止め方を出す
   else if (cmd === "check") input = a.pos[2];
   if (input && ["new", "plan", "apply"].includes(cmd ?? "")) input = resolve(input);
   if (["themes", "export", "check"].includes(cmd ?? "") || (input && isDoc(input))) {
-    if (cmd === "variants") throw new KumuError(`variants requires slides/v1. Preview this docs/v1 document with kumu live ${input}`);
     process.exitCode = await docsMain(argv, client, start); return;
   }
   await slidesMain(argv, client, start);

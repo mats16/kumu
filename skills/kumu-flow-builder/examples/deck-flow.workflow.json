@@ -136,18 +136,18 @@
                         {
                           "id": "Draft samples",
                           "agent": "Put three contrasting body slides in the trial deck.",
-                          "files": ["deck.json"]
+                          "files": ["slides.html"]
                         },
                         {
                           "id": "Lint samples",
-                          "command": ["kumu", "lint", "deck.json", "--brief"],
+                          "command": ["kumu", "lint", "slides.html", "--brief"],
                           "on": {"failure": {"revise": "Draft samples"}},
                           "maxVisits": 12
                         },
                         {
                           "id": "Review samples",
                           "agent": "Render and inspect samples. Fix recurring issues and record conventions.",
-                          "files": ["outline.md", "deck.json"],
+                          "files": ["outline.md", "slides.html"],
                           "results": ["accepted"],
                           "on": {"recheck": {"revise": "Lint samples"}, "replan": {"revise": "Count slides"}}
                         }
@@ -167,18 +167,18 @@
                       },
                       "else": {
                         "id": "Write slides",
-                        "agent": "Write remaining slides with kumu-slides. Reuse samples and link fact IDs."
+                        "agent": "Write remaining slides with kumu-slides. Reuse the sample CSS and record fact IDs in the outline."
                       }
                     },
                     {
                       "id": "Assemble deck",
                       "agent": "Assemble in outline order. Fix errors across slides and notes.",
-                      "files": ["deck.json"],
+                      "files": ["slides.html"],
                       "maxVisits": 12
                     },
                     {
                       "id": "Lint deck",
-                      "command": ["kumu", "lint", "deck.json", "--brief"],
+                      "command": ["kumu", "lint", "slides.html", "--brief"],
                       "on": {"failure": {"revise": "Assemble deck"}},
                       "maxVisits": 12
                     }
@@ -216,7 +216,7 @@
                         {"id": "Apply feedback", "agent": "Fix affected slides and notes.", "maxVisits": 9},
                         {
                           "id": "Lint changes",
-                          "command": ["kumu", "lint", "deck.json", "--brief"],
+                          "command": ["kumu", "lint", "slides.html", "--brief"],
                           "on": {"failure": {"revise": "Apply feedback"}},
                           "maxVisits": 12
                         },

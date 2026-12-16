@@ -38,10 +38,9 @@ Built-in composers follow the same page-hash stability contract as `default`: be
 
 ## Loading
 
-- CLI: `--composer <name|path>` (or `KUMU_COMPOSER`) on every command that compiles (`schema`, `lint`, `requests`, `render`, `html`, `variants`, `live`, `new`, `plan`, `apply`, `compare`; `pages`, `thumbnails` and `inspect` stop if you pass it, but ignore `KUMU_COMPOSER`). It takes a built-in name (`default`, `sharp`) or the path of a module that has the composer as `export default` (or `export const composer`). A typed `.ts` file works as is (Node 24 strips the types, Bun reads it directly); `.mjs` and `.js` work too. Without it, decks build with `default`.
+- Canvas CLI: pass `--composer <name|path>` to compile a board.
 - Library: `compileDeck(deckJson, { copyright, composer })` (`@mats16/kumu/compile` in the browser, `@mats16/kumu` on Node) takes a built-in name such as `"sharp"` or a `Composer` object. Import a custom module yourself and pass its object; module paths are a CLI input.
-- `deck.json` cannot name a composer. It is chosen only by the caller (CLI or API), so opening a deck never runs code that came with it.
-- An element file (`"kind": "element"`) is JSON to draw: pass it where `deck.json` goes (`kumu render part.json --composer ./composer.ts --out render`), never as `--composer`. Passing any `.json` file to `--composer` stops immediately with a message explaining it takes a `.ts`/`.mjs`/`.js` module (neither PHP's `composer.json` nor slide JSON).
+- `deck.json` cannot name a composer. The application selects it through `compileDeck`, so opening a deck never runs code that came with it.
 
 ## Execution order and inheritance
 
@@ -107,7 +106,7 @@ Pick a number type by whether `0` is allowed: a padding or gap that may be `0` i
 
 Only these names are accepted; an unknown name stops with the nearest one.
 
-`npx kumu schema --composer ./composer.ts` (JSON Schema, for editor completion) and `npx kumu schema --brief --composer ./composer.ts` include the new components and added keys.
+Use the module schema and TypeScript types to check the available fields.
 
 ## `ctx`
 
@@ -131,15 +130,6 @@ There is no function to measure or place: write what you want as the returned JS
 Every error, warning, lint finding and viewer location (`origin`, `data-kumu-path`) points at the page JSON. For a part that `expand` made, it points at the element that made it and names the place inside: `p2.json.body[0]（panel を書き換えた部品の items[0]）（text）.fontSize: -1 は書けない`. An exception thrown in `expand` or `page.expand` stops with the composer's name and location.
 
 Loading `--composer` explains the common failures: a JSON file passed instead of a module (PHP `composer.json` or slide JSON), TypeScript syntax Node cannot strip (`enum`, `namespace`), and `@mats16/kumu` not installed where `composer.ts` is. A misspelled option (`--composr`) stops as an unknown option instead of building without the composer.
-
-## Google Slides
-
-`new` and `apply` record the composer's name in the deck's `appProperties` (`kumu_slide_composer`; a deck without it is treated as `default`).
-
-- Switching composers requires `apply --force` without `--pages` so the entire deck uses the same composer.
-- `plan` prints `composer: {from, to}` when the composer would change.
-- If a change stops halfway, the deck keeps a marker (`!<new name>`) and updates stop until a full `apply --force` finishes.
-- Only the name is recorded. Changing what a composer draws under the same name rebuilds the changed pages as usual.
 
 ## What a composer cannot do
 

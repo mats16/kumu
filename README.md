@@ -4,7 +4,7 @@ English | [Japanese](README.ja.md)
 
 Create office documents declaratively (slides and docs).
 
-Write unbounded whiteboards as `canvas/v1` JSON, slides as `slides/v1` JSON, and documents as Markdown with `docs/v1` YAML front matter. The inputs compile into typed intermediate representations (`CanvasScene` / `SceneDeck` / `DocumentIR`), then render locally as SVG, WebP or a single HTML viewer, or write to Google Slides and Google Docs.
+Write unbounded whiteboards as `canvas/v1` JSON, slides as static HTML and CSS, and documents as Markdown with `docs/v1` YAML front matter. The inputs compile into typed intermediate representations (`CanvasScene` / `SceneDeck` / `DocumentIR`), then render locally as SVG, WebP or a single HTML viewer, or write to Google Slides and Google Docs.
 
 | Public entry | Contents |
 |---|---|
@@ -49,7 +49,7 @@ The PyPI wheels are for macOS arm64 and Linux x64 and arm64 (glibc). Release can
 
 kumu is used mainly by AI agents (such as Claude Code). How to write, check and update files in Google Drive is in the skills you install in the agent; people can read them too. Run `kumu skills` to install the bundled skills into detected coding agents (`claude`, `codex`, `cursor`, `copilot`, `gemini`, `agents`), and `kumu doctor --brief` to diagnose the environment (skills, fonts, Google auth, composer, themes, npx, poppler, Chrome).
 
-The skills also install as a plugin. The Claude Code plugin includes a [non-blocking lint hook](skills/kumu-slides/references/lint.md#lint-in-a-file-hook) for JSON and Markdown edits. It uses Node.js and a separately installed `kumu` CLI with `lint --hook` on PATH.
+The skills also install as a plugin. The Claude Code plugin includes a [non-blocking lint hook](skills/kumu-slides/references/lint.md#lint-in-a-file-hook) for HTML, JSON and Markdown edits. It uses Node.js and a separately installed `kumu` CLI with `lint --hook` on PATH.
 
 ```sh
 claude plugin marketplace add mats16/kumu && claude plugin install kumu@kumu   # Claude Code (in a session: /plugin install kumu --marketplace mats16/kumu)
@@ -63,7 +63,7 @@ The pi skills require the next npm release after 0.5.1; 0.5.1 does not include t
 |---|---|
 | [skills/kumu-canvas](skills/kumu-canvas/SKILL.md) | write whiteboards and mind maps with familiar component syntax, preview interactive HTML, and render images for inspection |
 | [skills/kumu-core](skills/kumu-core/SKILL.md) | reuse images, search earlier work and record, verify or merge research in a ledger (`refs.json`) across Canvas, Slides and Docs |
-| [skills/kumu-slides](skills/kumu-slides/SKILL.md) | write slides as JSON, check them with lint and WebP images, and create or update a Google Slides deck when asked. Components, themes, lint rules and embedding in a web page are in its [references](skills/kumu-slides/references) |
+| [skills/kumu-slides](skills/kumu-slides/SKILL.md) | write slides as HTML and CSS, check them with lint and WebP images, and create or update a Google Slides deck when asked. Components, themes, lint rules and embedding in a web page are in its [references](skills/kumu-slides/references) |
 | [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | write team defaults and company components in a typed `composer.ts`, extend `default` or `sharp`, and check a specimen deck |
 | [skills/kumu-docs](skills/kumu-docs/SKILL.md) | write Markdown with YAML front matter, preview locally with lint, render, html and live, then write to Google Docs and verify with `check` |
 | [skills/kumu-flow-builder](skills/kumu-flow-builder/SKILL.md) | [Track a local workflow](skills/kumu-flow-builder/references/runs.md) or design a project skill for planning, trial pages, approvals and parallel writing. Adapt [deck-workflow](skills/kumu-flow-builder/examples/deck-workflow.md) or the [shorter example](skills/kumu-flow-builder/examples/research-to-delivery.md), combine [recipes](skills/kumu-flow-builder/references/recipes.md), [review feedback](skills/kumu-flow-builder/examples/review-feedback.md) or [compare workflows](skills/kumu-flow-builder/references/comparing-workflows.md). |
@@ -72,13 +72,13 @@ Ask to create or tune a reusable workflow, or call `$kumu-flow-builder` in Codex
 
 ```sh
 kumu configure                                                        # set up author, copyright and Live language interactively
-kumu lint deck.json --copyright "© 2026 Example, Inc."               # check the JSON and the layout
-kumu render deck.json --copyright "© 2026 Example, Inc." --out render   # p-01.webp … (800×450)
-kumu plan deck.json --copyright "© 2026 Example, Inc."               # preview changes to the Google Slides deck without writing
-kumu apply deck.json --copyright "© 2026 Example, Inc."              # update the deck identified by remote.google.fileId
+kumu lint slides.html --copyright "© 2026 Example, Inc."               # check HTML and layout
+kumu render slides.html --copyright "© 2026 Example, Inc." --out render   # p-01.webp … (800×450)
+kumu plan slides.html --copyright "© 2026 Example, Inc."               # preview changes to the Google Slides deck without writing
+kumu apply slides.html --copyright "© 2026 Example, Inc."              # update the deck identified by kumu-google-file-id
 kumu lint doc.md                                                   # check document structure, templates and layout
 kumu apply doc.md --copyright "© 2026 Example, Inc."               # replace the body of the existing Google Doc
-kumu schema --brief                                                   # quick reference for the JSON (slides/v1)
+kumu pages slides.html --brief
 ```
 
 Run `kumu --help` to choose a command by task. Run `kumu <command> --help` for arguments, build options and environment variables. CLI messages are always in English. Commands that write files (`render`, `thumbnails`, `html`, `compare`, `inspect`) need `--out <folder>`. Exit codes: 0 success, 1 lint found errors, 2 the command could not run. The Google token comes from `GOOGLE_OAUTH_ACCESS_TOKEN`, or else from `GOOGLE_APPLICATION_CREDENTIALS` or gcloud ADC.

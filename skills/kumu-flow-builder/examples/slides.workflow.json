@@ -12,15 +12,15 @@
           "parallel": [
             {"id": "sources", "agent": "Check the planned claims against original sources."},
             [
-              {"id": "draft", "agent": "Write or correct the deck from outline.md.", "files": ["deck.json"]},
+              {"id": "draft", "agent": "Write or correct the deck from outline.md.", "files": ["slides.html"]},
               {
                 "id": "check",
-                "command": ["kumu", "lint", "deck.json", "--brief"],
+                "command": ["kumu", "lint", "slides.html", "--brief"],
                 "on": {"failure": {"revise": "draft"}}
               },
               {
                 "id": "render",
-                "command": ["kumu", "render", "deck.json", "--out", "render"],
+                "command": ["kumu", "render", "slides.html", "--out", "render"],
                 "on": {"failure": "retry"}
               }
             ]

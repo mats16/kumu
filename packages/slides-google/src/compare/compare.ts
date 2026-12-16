@@ -86,7 +86,7 @@ export async function compare({ scene, presentation: deck }: { scene: SceneDeck;
   const bad = ref.images.filter((r) => !Number.isInteger(r.page) || r.page < 1 || r.page > n);
   if (bad.length) throw new KumuError(`Page missing from the local deck: ${bad.map((r) => r.page).join(", ")} (page count: ${n})`);
   const gs = ref.presentation?.slides;
-  if (gs && gs.length !== n) throw new KumuError(`Page counts differ (Google: ${gs.length}, local: ${n}). Compare decks built from the same deck.json`);
+  if (gs && gs.length !== n) throw new KumuError(`Page counts differ (Google: ${gs.length}, local: ${n}). Compare decks built from the same source`);
   const frames: TextFrame[][] = [];
   const svgs = ref.images.map((r) => {
     const fonts = new Set<string>(), fr: TextFrame[] = [];

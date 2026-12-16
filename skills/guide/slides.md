@@ -1,55 +1,19 @@
-# Add a diagram to a deck
+# Add a process diagram
 
-Start with the two files from [your first slide](index.md). Save this page beside them. Each card describes one step. The row places the cards side by side and `arrows` connects them.
+Insert a second section before `</body>` in [your first slide](index.md). Section order sets the page order.
 
-**`flow.json`**
-
-```json
-{
-  "apiVersion": "slides/v1",
-  "kind": "page",
-  "title": "From raw orders to a daily report",
-  "body": [
-    {"type": "row", "valign": "middle", "arrows": true,
-     "items": [
-      {"type": "card", "num": 1,
-       "title": "Ingest",
-       "text": "Keep raw data"},
-      {"type": "card", "num": 2,
-       "title": "Clean",
-       "text": "- Cast types\n- Deduplicate"},
-      {"type": "card", "num": 3,
-       "title": "Aggregate",
-       "text": "Refresh at 6 AM"}]}
-  ]
-}
-```
-
-Replace the entire contents of `deck.json` with the following. The order of `pages` sets the slide order.
-
-**`deck.json`**
-
-```json
-{
-  "apiVersion": "slides/v1",
-  "kind": "deck",
-  "name": "Orders",
-  "theme_name": "navy",
-  "pages": ["cover.json", "flow.json"]
-}
+```html
+<section data-slide id="flow">
+  <h1 style="position:absolute;left:80px;top:72px;width:1120px;height:90px;font-size:48px">Order processing</h1>
+  <p style="position:absolute;left:80px;top:260px;width:1120px;height:160px;padding:48px;background:var(--panel);font-size:40px">Confirm → Pack → Ship</p>
+</section>
 ```
 
 ```sh
-kumu pages deck.json --brief
-kumu lint deck.json
-kumu render deck.json --out slides-images
-kumu html deck.json --out slides-web
+kumu pages slides.html --brief
+kumu lint slides.html
+kumu render slides.html --out slides-images
+kumu html slides.html --out slides-web
 ```
 
-Open `slides-images/p-02.webp` to check the arrows and line breaks. The HTML viewer now has two slides. To edit the diagram, change the cards in `flow.json`.
-
-## Change the appearance
-
-The theme controls colors and fonts. The composer controls how components are assembled. Try `kumu render deck.json --composer sharp --out sharp-images` for square corners. Keep the same composer when you lint, preview and publish.
-
-Use `kumu schema --brief` for the fields supported by your installed CLI. See the [page format](../kumu-slides/references/authoring.md), [component gallery](../kumu-slides/references/components.md), [themes](../kumu-slides/references/themes.md) and [custom composers](../kumu-slides-composers/SKILL.md).
+Check the arrows and spacing in `slides-images/p-02.webp`. See [HTML and CSS](../kumu-slides/references/html-slides.md) for shared styles, themes and conversion limits.

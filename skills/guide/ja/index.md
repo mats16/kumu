@@ -11,40 +11,25 @@ npm install -g @mats16/kumu
 kumu --version
 ```
 
-## 空のフォルダーに 2 ファイルを保存する
+## 空のフォルダーに `slides.html` を保存する
 
-deck.json にページの順番を、各ページのファイルに表示内容を書きます。
-
-**`deck.json`**
-
-```json
-{
-  "apiVersion": "slides/v1",
-  "kind": "deck",
-  "name": "Orders",
-  "theme_name": "navy",
-  "pages": ["cover.json"]
-}
+```html
+<!doctype html>
+<html lang="ja">
+<title>注文処理</title>
+<body>
+<section data-slide id="orders">
+  <h1 style="position:absolute;left:80px;top:240px;width:1120px;height:150px;font-size:64px">注文処理</h1>
+</section>
+</body>
+</html>
 ```
-
-**`cover.json`**
-
-```json
-{
-  "apiVersion": "slides/v1",
-  "kind": "page",
-  "type": "cover",
-  "title": "注文処理"
-}
-```
-
-## HTML に変換して開く
 
 ```sh
-kumu lint deck.json
-kumu html deck.json --out slides-web
+kumu lint slides.html
+kumu html slides.html --out slides-web
 ```
 
-保存したフォルダーで実行します。初回はフォントを取得する場合があります。`slides-web/index.html` を開いて表紙を確認してください。`cover.json` の `title` を変えて HTML を再生成すると、変更を確認できます。
+`slides-web/index.html` を開いて表紙を確認します。`slides.html` の見出しを変えたら、再度実行します。
 
 次は[図のページを追加](slides.md)するか、[スライドで使い方を見る](tour.md)ことができます。AI エージェントには英語の[目的別索引](https://mats16.github.io/kumu/llms.txt)または[ガイド全文](https://mats16.github.io/kumu/llms-full.txt)を渡せます。

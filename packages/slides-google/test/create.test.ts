@@ -374,74 +374,39 @@ describe("createDeck", () => {
   });
 });
 
-for (const source of ["path", "inline", "directory"] as const) test(`CLI の ${source} テーマは new 後の plan・apply でも同じ定義を使う`, async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-theme-google-")), file = join(dir, "deck.json"), themeFile = join(dir, "acme.json");
-  const body = { colors: { INVERSE: "112233" }, cornerRadius: 0.2 };
-  let remote: Remote | undefined;
-  const write = () => {
-    writeFileSync(themeFile, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...body }));
-    writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "テーマ", ...(source === "inline" ? { theme: body } : source === "path" ? { theme_file: "./acme.json" } : { theme_name: "acme" }), pages: ["p.json"], remote }));
+for (const source of ["linked", "inline"] as const) test(`CLI の ${source} CSS は new 後の plan・apply でも同じ配色を使う`, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-theme-google-")), file = join(dir, "slides.html");
+  const write = (color: string, remote = "") => {
+    const css = `:root { --inverse: #${color} }`;
+    writeFileSync(join(dir, "theme.css"), css);
+    writeFileSync(file, `<head>${remote}${source === "inline" ? `<style>${css}</style>` : '<link rel="stylesheet" href="theme.css">'}</head>
+      <section data-slide id="first"><h1>本文</h1></section>`);
   };
-  writeFileSync(join(dir, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "本文" }));
   const g = new FakeGoogle(), client = new GoogleClient({ token: "t", fetch: g.fetch, err: () => {}, sleep: async () => {} });
   const print = console.log;
   const cli = async (...argv: string[]) => {
     const logs: string[] = [];
     console.log = (s) => { logs.push(s); };
-    try { await main([...argv, "--copyright", "© Example", ...(source === "directory" ? ["--theme-dir", dir] : [])], client); }
+    try { await main([...argv, "--copyright", "© Example"], client); }
     finally { console.log = print; }
     return JSON.parse(logs.join("\n"));
   };
   try {
-    write();
+    write("112233");
     expect((await cli("new", "ROOT", "20261208_theme", file)).presentationId).toBe("newpid");
-    remote = { google: { fileId: "newpid" } };
-    expect(JSON.parse(readFileSync(file, "utf8")).remote).toEqual(remote); // new が書き戻す
+    const remote = '<meta name="kumu-google-file-id" content="newpid">';
+    expect(readFileSync(file, "utf8")).toContain(remote);
     expect((await cli("plan", file)).theme).toEqual([]);
-    body.colors.INVERSE = "223344";
-    body.cornerRadius = 0.3;
-    write();
-    expect((await cli("plan", file)).theme).toEqual(expect.arrayContaining(["INVERSE", "cornerRadius"]));
+    write("223344", remote);
+    expect((await cli("plan", file)).theme).toContain("INVERSE");
     await cli("apply", file);
-    expect(themeFrom(g.pres)).toMatchObject({ INVERSE: "223344", cornerRadius: 0.3 });
-    expect(g.els().filter((e) => e.description?.includes("kumu theme=")).every((e) => e.description.includes(`kumu theme=${source === "inline" ? "inline" : "acme"} `))).toBe(true);
+    expect(themeFrom(g.pres)).toMatchObject({ INVERSE: "223344" });
     expect((await cli("plan", file)).theme).toEqual([]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-for (const next of ["white", "inline"] as const) test(`CLI の apply は同じ URL の navy を ${next} に切り替え、同じ配色でも目印を更新する`, async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-theme-switch-")), file = join(dir, "deck.json");
-  let remote: Remote | undefined;
-  const write = (theme: unknown) => writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "テーマ", ...(typeof theme === "string" ? { theme_name: theme } : { theme }), pages: ["p.json"], remote }));
-  writeFileSync(join(dir, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "本文" }));
-  const g = new FakeGoogle(), client = new GoogleClient({ token: "t", fetch: g.fetch, err: () => {}, sleep: async () => {} });
-  const print = console.log;
-  const cli = async (...argv: string[]) => {
-    const logs: string[] = [];
-    console.log = (s) => { logs.push(s); };
-    try { await main([...argv, "--copyright", "© Example"], client); } finally { console.log = print; }
-    return JSON.parse(logs.join("\n"));
-  };
-  try {
-    write("navy");
-    await cli("new", "ROOT", "20261208_switch", file);
-    remote = { google: { fileId: "newpid" } };
-    const raw = JSON.parse(readFileSync(join(BUILTIN_THEMES, "navy.json"), "utf8"));
-    const { apiVersion: _, kind: __, ...inline } = raw;
-    write(next === "inline" ? inline : next);
-    const plan = await cli("plan", file);
-    expect(plan.theme).toContain("theme");
-    if (next === "inline") expect(plan.theme).toEqual(["theme"]);
-    await cli("apply", file);
-    expect(g.els().filter((e) => e.description?.includes("kumu theme=")).every((e) => e.description.includes(`kumu theme=${next} `))).toBe(true);
-    expect((await cli("plan", file)).theme).toEqual([]);
-    expect(g.calls.filter(([m, u]) => m === "POST" && u.startsWith(UPLOAD))).toHaveLength(1);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
-});
-
-test("new・apply は一番外のデッキの説明と管理情報を Drive に書き、説明の変更だけではページを作り直さない", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-drive-")), file = join(dir, "deck.json");
-  const deck = { apiVersion: "slides/v1", kind: "deck", name: "資料", pages: ["sub.json"] };
+test("HTML の説明と管理情報を Drive に書き、説明の変更だけではページを作り直さない", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-drive-")), file = join(dir, "slides.html");
   const g = new FakeGoogle(), client = new GoogleClient({ token: "t", fetch: g.fetch, err: () => {} });
   const patches = () => g.calls.filter(([m]) => m === "PATCH").map(([, , body]) => body);
   const print = console.log;
@@ -452,57 +417,25 @@ test("new・apply は一番外のデッキの説明と管理情報を Drive に�
     return JSON.parse(output);
   };
   try {
-    writeFileSync(join(dir, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "本文" }));
-    writeFileSync(join(dir, "sub.json"), JSON.stringify({ ...deck, description: "内側", pages: ["p.json"] }));
     const create = () => cli("new", "ROOT", "20261213_説明");
-    writeFileSync(file, JSON.stringify({ ...deck, description: 1 }));
-    await expect(create()).rejects.toThrow(".description");
-    writeFileSync(file, JSON.stringify({ ...deck, description: null, remote: { google: { fileId: "pid" } } }));
-    for (const cmd of ["plan", "apply"]) await expect(cli(cmd)).rejects.toThrow(".description");
-    expect(g.calls).toEqual([]);
     const description = "資料の概要\n第 2 版";
-    writeFileSync(file, JSON.stringify({ ...deck, description }));
+    const tag = `<meta name="description" content="${description}">`;
+    writeFileSync(file, `<head>${tag}</head><section data-slide id="p"><h1>本文</h1></section>`);
     await create();
     const metadata = { properties: { kumu_api_version: "slides/v1", kumu_revision: "rev" } };
     expect(patches()).toEqual([
       { appProperties: { kumu_slide_revision: "rev", kumu_slide_composer: "default" } },
       { ...metadata, description },
     ]);
-    const published = JSON.parse(readFileSync(file, "utf8"));
-    writeFileSync(file, JSON.stringify({ ...published, description: "" }));
+    const published = readFileSync(file, "utf8");
+    writeFileSync(file, published.replace(description, ""));
     expect(await cli("plan")).toMatchObject({ description: "", rebuild: [] });
     expect(patches()).toHaveLength(2);
     expect((await cli("apply")).rebuilt).toEqual([]);
     expect(patches().at(-1)).toEqual({ ...metadata, description: "" });
-    writeFileSync(file, JSON.stringify({ ...published, description: undefined }));
+    writeFileSync(file, published.replace(tag, ""));
     await cli("apply");
     expect(patches().at(-1)).toEqual(metadata);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
-});
-
-test("内側の不正なテーマは、デッキを選ぶ部分 plan・apply でも警告だけにする", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-inner-theme-")), file = join(dir, "deck.json"), inner = join(dir, "sub.json"), page = join(dir, "p.json");
-  const write = (path: string, value: object) => writeFileSync(path, JSON.stringify(value));
-  write(file, { apiVersion: "slides/v1", kind: "deck", name: "外側", theme_name: "navy", pages: ["sub.json"] });
-  write(inner, { apiVersion: "slides/v1", kind: "deck", name: "内側", theme: { font: 3 }, pages: ["p.json"] });
-  const g = new FakeGoogle(), client = new GoogleClient({ token: "t", fetch: g.fetch, err: () => {}, sleep: async () => {} });
-  const print = console.log;
-  const cli = async (...argv: string[]) => {
-    const logs: string[] = [];
-    console.log = (s) => { logs.push(s); };
-    try { await main([...argv, ...(argv[0] === "pages" ? [] : ["--copyright", "© Example"])], client); } finally { console.log = print; }
-    return JSON.parse(logs.join("\n"));
-  };
-  try {
-    write(page, { apiVersion: "slides/v1", kind: "page", title: "元の本文" });
-    await cli("new", "ROOT", "20261208_nested", file);
-    expect(await cli("pages", file)).toMatchObject([{ page: 1, title: "元の本文" }]);
-    for (const selected of [["--pages", "1"], []]) {
-      write(page, { apiVersion: "slides/v1", kind: "page", title: selected.join(" ") || "全部" });
-      expect((await cli("plan", file, ...selected)).rebuild).toHaveLength(1);
-      expect((await cli("apply", file, ...selected)).rebuilt).toEqual([1]);
-      expect((await cli("plan", file, ...selected)).rebuild).toEqual([]);
-    }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

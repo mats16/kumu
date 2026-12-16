@@ -13,7 +13,7 @@ export type LiveCandidate = ((Material & { create?: never }) | NewCandidate) & {
 /** 選択画面が最初に読む JSON（#kumu-boot） */
 export type PickData = { pick: { dir: string; query: string; root: string; folders: string[]; platform: string; candidates: (LiveCandidate & { id: string; href: string })[] } };
 
-/** dir の slides/v1 の deck・canvas/v1・docs/v1 を名前順に返す。 */
+/** dir の HTML のスライド・canvas/v1・docs/v1 を名前順に返す。 */
 export function liveInputs(dir: string, query = "", catalog = createCatalog()): LiveCandidate[] {
   const root = realpathSync.native(dir);
   if (!query) return catalog.listFolder(root).map((m) => ({ ...m, file: basename(m.file) }));

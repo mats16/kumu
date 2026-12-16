@@ -80,7 +80,7 @@ Sources and claims live in a separate ledger (`refs.json`). If research started 
 |---|---|
 | Sources, facts, `verifiedAt`, `kumu refs-dump` and `kumu refs-merge` | [kumu-core ledgers](../kumu-core/references/ledger.md) |
 | Find earlier sources with `kumu search --kind refs` | [kumu-core search](../kumu-core/references/search.md#ledger-results) |
-| `refs` in deck.json, `factIds` and `citation` on a page | the kumu-slides skill |
+| HTML slide citations and a separate ledger | the kumu-slides skill |
 | `refs` in doc.md, `<!-- facts: … -->` under a heading, `--external` | [document.md](references/document.md#sources-and-facts-refs-and--facts----) |
 
 If the user gives a company document template as a doc.md, start from it instead of a blank file:

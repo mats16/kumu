@@ -10,7 +10,7 @@ Choose at most one of `theme`, `theme_name`, and `theme_file`. Supplying two or 
 
 | Key | Effect and cost |
 |---|---|
-| `"theme_name": "acme"` with `--theme-dir themes` or `KUMU_THEME_DIR=themes` | Shared brand assets stay in one folder for many decks; each compiling command needs the same search folders |
+| `"theme_name": "acme"` with `themeDirs: ["themes"]` | Shared brand assets stay in one folder for many decks; each compilation needs the same search folders |
 | `"theme_file": "./theme.json"` or `"theme_file": "../themes/acme.json"` | A bundled theme resolves from deck.json, so moving the bundle keeps the reference together; the referenced file and images must travel with it |
 | `"theme": {"colors": {"ACCENT": "E4002B"}, "font": "Noto Sans JP"}` | A single deck carries its own theme definition; reuse across decks means copying the values |
 
@@ -18,13 +18,11 @@ Choose at most one of `theme`, `theme_name`, and `theme_file`. Supplying two or 
 
 One theme applies to the whole compilation. Inner decks cannot change it; a different or unreadable inner theme produces a `build/warning` warning. Equivalent file paths and identical inline values produce no warning. The exclusivity rule still applies to inner decks.
 
-Name lookup checks each `--theme-dir <folder>` in order, then each `KUMU_THEME_DIR` folder, then `$KUMU_HOME/theme` (default `~/.kumu/theme`), then built-in `blue`, `navy`, `white`. The first matching `<folder>/<name>.json` wins, including built-in names. When all three keys are omitted, local compilation and `new` look up `navy` the same way. `--theme-dir` can be repeated; `KUMU_THEME_DIR` separates folders with `:` on macOS/Linux or `;` on Windows. Flags and environment variables add search directories; both contribute, and the fixed directory remains available. `theme_dir` is not accepted in [config.json](install.md#user-settings). Relative flag and environment search folders resolve from the command's working directory; `--assets` resolves from deck.json instead.
+Name lookup checks the directories in `themeDirs` in order.
 
-CLI `--theme-dir` values must be existing folders. Environment folders may be absent: lookup falls back to built-ins or reports the searched paths for an unknown name. A search entry ending in `.json` stops name lookup with instructions to pass a folder. This also applies when all theme keys are omitted (`navy` lookup). File and inline themes do not use or validate the environment search list. Explicit CLI folders are checked at entry even with those themes. No parent folders are searched automatically.
 
 The file's stem is its theme name (`acme.json` → `acme`); only letters, digits, `-`, `_` are accepted. `inline` is reserved for inline definitions: neither `"theme_name": "inline"` nor a file named `inline.json` is accepted. An inline object accepts the keys below, all optional (`{}` is valid), and omits the file headers `apiVersion`, `kind`, `$schema`. Values not written keep the defaults; there is no theme inheritance or CLI `--theme` override.
 
-File and inline themes need no `--theme-dir` for local commands, `new`, `plan`, `apply` or `compare`. Google stores the file stem or `inline` as the theme mark. Changing the chosen theme key/value and running a full `kumu apply` switches an existing presentation's theme while preserving its URL. Remove the previous key when changing forms. The marker name and values are updated even when only the name changes. When all three theme keys are omitted, Google commands use the presentation's theme mark. If that definition is unavailable locally, they reuse the saved values. An explicit `theme_name` can reuse those values only when it matches the saved mark; a different name requires a local definition, supplied through `--theme-dir` for a custom theme.
 
 ## External theme file
 
@@ -49,9 +47,9 @@ File and inline themes need no `--theme-dir` for local commands, `new`, `plan`, 
 |---|---|
 | `description` | what the theme is for (one sentence) |
 | `font`, `mono` | the text font and the monospace font. Only fonts kumu has measured are accepted; another name stops and lists them |
-| `colors` | color role → 6 hex digits (`"ACCENT": "E4002B"`). Roles you leave out keep the navy values. `kumu schema --brief` lists every role |
+| `colors` | color role → 6 hex digits (`"ACCENT": "E4002B"`). Roles you leave out keep the navy values |
 | `cornerRadius` | the corner radius of rounded boxes in inches (default `0.1`), the same for the whole deck |
-| `copyright`, `company` | a fixed copyright notice and default cover company. They override `--copyright` and `--company`. A cover's `speaker` can still replace the affiliation |
+| `copyright`, `company` | a fixed copyright notice and default cover company. They override the `copyright` and `company` options. A cover's `speaker` can still replace the affiliation |
 | `footer` | where the copyright notice and the page number go (below) |
 | `badgeSlot` | where the page badges go (below) |
 | `pageLayouts` | named page layouts (below) |
@@ -104,7 +102,7 @@ A logo or a line that every cover shows belongs to the theme, as the default con
 
 - `content` is a list of elements, written like page elements (color roles).
 - A page that writes an area of the same name replaces it; `"logo": []` hides it.
-- Images and `code.src` in external themes resolve from the theme file, including files found through `--theme-dir`. In an inline theme they resolve from deck.json, or `fs.cwd()` for a deck passed as a value. A theme reconstructed only from a Google mark has no local base: local image and code paths stop with instructions to provide the theme definition.
+- Images and `code.src` in external themes resolve from the theme file, including files found through `themeDirs`. In an inline theme they resolve from deck.json, or `fs.cwd()` for a deck passed as a value. A theme reconstructed only from a Google mark has no local base: local image and code paths stop with instructions to provide the theme definition.
 - In the browser (`compileDeck`), pass the theme file and its images in `files`.
 
 ## Footer (`footer`)
@@ -114,7 +112,7 @@ One footer for the whole deck; page types and layouts cannot change it.
 | Block | Meaning (default) |
 |---|---|
 | `copyright` `{x, y, w}` | the copyright notice (0.6, 7.08, 10.73) |
-| `pageNumber` `{x, y, w}` | the page number (11.73, 7.08, 1.0). With it written, `apply` checks the page number's position in Google and moves it back if someone moved it |
+| `pageNumber` `{x, y, w}` | Position and width of the page number (11.73, 7.08, 1.0) |
 
 Text size (9 pt) and color (from the ground) do not change. A build warns when the two overlap or when a layout's body, source or areas reach the footer row.
 
@@ -134,8 +132,7 @@ Each is a list of patterns; a page picks one with `variant` (1 is the first; wit
 
 A page's own `background` (an image over the whole page, [components.md](components.md)) can be laid over any pattern.
 
-The CLI searches `$KUMU_HOME/theme` (default `~/.kumu/theme`) for named slide themes before built-in themes. `--theme-dir` and `KUMU_THEME_DIR` add directories ahead of that fixed directory, in that order. Store reusable images in `$KUMU_HOME/assets` and reference them as `asset:logo.png`; theme-relative image paths still resolve beside the theme file.
 
 ## Color meaning
 
-Color roles describe a theme, not fixed semantic statuses. Read the selected theme's colors (`kumu themes` or the theme file) and choose the closest role: blue tones can suggest positive/completed states, yellow caution, red blocked/critical states, and gray supporting context. If the theme has no suitable hue, `ACCENT` can mark the focus and `MUTED` supporting information. Keep a meaning mapped to the same role within one deck or Canvas, and add words or marks so color alone does not carry the meaning. No additional status color keys are needed.
+Color roles describe a theme, not fixed semantic statuses. Read the selected theme's colors in the theme definition and choose the closest role: blue tones can suggest positive/completed states, yellow caution, red blocked/critical states, and gray supporting context. If the theme has no suitable hue, `ACCENT` can mark the focus and `MUTED` supporting information. Keep a meaning mapped to the same role within one deck or Canvas, and add words or marks so color alone does not carry the meaning. No additional status color keys are needed.

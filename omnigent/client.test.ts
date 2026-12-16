@@ -11,6 +11,8 @@ describe("client workflow", () => {
       "setup", "gather", "brief", "outline", "outline-review", "sources-1", "rep-pages",
       "pages", "build", "review", "sources-2", "deliver", "cleanup", "report",
     ]);
+    expect(body.steps.find(s => s.id === "sources-2")?.goal).toContain("Match each section in `slides.html` to the fact IDs in `outline.md`");
+    expect(body.steps.map(s => s.goal).join("\n")).not.toMatch(/Fix the JSON|`suppress`/);
     expect(body.steps.find((s) => s.id === "rep-pages")?.depends_on).toEqual(["outline-review"]);
   });
   test("納品は出典確認後に現在の全ページを再描画して目視確認する", () => {
@@ -21,11 +23,11 @@ describe("client workflow", () => {
     expect(deliver.goal).toContain("apply all remaining corrections");
     expect(deliver.goal).toContain("rerender every page");
     expect(deliver.goal).toContain("open every current page image");
-    expect(deliver.goal).toContain("After any later page JSON edit, repeat the entire local validation cycle: deck lint with 0 errors, rerender every page, and open every current page image");
+    expect(deliver.goal).toContain("After any later HTML or CSS edit, repeat the entire local validation cycle: deck lint with 0 errors, rerender every page, and open every current page image");
     expect(deliver.goal).toContain("This includes fixes found during visual inspection or by Google lint or compare");
     expect(deliver.goal).toContain("after rebuilding Google Slides, repeat its lint and compare checks too");
-    expect(deliver.goal!.indexOf("apply all remaining corrections")).toBeLessThan(deliver.goal!.indexOf("`kumu lint deck.json`"));
-    expect(deliver.goal!.indexOf("`kumu lint deck.json`")).toBeLessThan(deliver.goal!.indexOf("rerender every page"));
+    expect(deliver.goal!.indexOf("apply all remaining corrections")).toBeLessThan(deliver.goal!.indexOf("`kumu lint slides.html`"));
+    expect(deliver.goal!.indexOf("`kumu lint slides.html`")).toBeLessThan(deliver.goal!.indexOf("rerender every page"));
     expect(deliver.goal!.indexOf("rerender every page")).toBeLessThan(deliver.goal!.indexOf("- HTML:"));
   });
   test("並列の出典確認は報告だけを書き納品が現在のファイルへ反映する", () => {
@@ -38,7 +40,7 @@ describe("client workflow", () => {
       const source = body.steps.find((step) => step.id === stepId)!;
       expect(source.depends_on).toEqual([...dependencies]);
       expect(source.goal).toContain(`**Outputs:** \`${report}\` only; no canonical files are changed.`);
-      expect(source.goal).toContain(`This step and its nested checker must not edit \`refs.json\`, page JSON, \`deck.json\` or \`outline.md\`; write findings and questions only to \`${report}\``);
+      expect(source.goal).toContain(`This step and its nested checker must not edit \`refs.json\`, \`slides.html\` or \`outline.md\`; write findings and questions only to \`${report}\``);
       expect(deliver.depends_on).toContain(stepId);
       expect(deliver.goal).toContain(`\`${report}\``);
     }
@@ -76,7 +78,7 @@ describe("client workflow", () => {
     expect(setup).toContain("not symlinks");
     expect(setup).toContain("`agents/`, `render/` and their subpaths mean these run-specific directories");
     expect(setup).toContain("including outputs from commands in linked references");
-    expect(deliver).toContain("kumu compare deck.json --presentation <deck> --out render/compare");
+    expect(deliver).toContain("kumu compare slides.html --presentation <deck> --out render/compare");
     expect(deliver).toContain("kumu thumbnails <deck> --out render/google");
     expect(deliver).toContain("inside this run's recorded render directory");
     expect(cleanup).toContain("only the two run-specific scratch directories recorded by setup");

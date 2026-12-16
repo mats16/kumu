@@ -9,12 +9,8 @@ import { defaultTheme } from "@kumu/docs-core/theme";
 import { isDict } from "@kumu/elements/spec/schema";
 import { inlineFields, jsonFields, type Field } from "./source-text.ts";
 
-type DeckLinks = { type: "deck"; pages: string[]; refs?: string };
-type PageLinks = { type: "page"; base?: string };
 export type Metadata = { title: string } & (
   | { kind: "slides"; type: "html"; pageCount: number }
-  | (DeckLinks & { kind: "slides" })
-  | (PageLinks & { kind: "slides"; factIds: string[] })
   | { kind: "canvas"; type: "canvas"; nodeCount: number }
   | { kind: "docs"; type: "document"; factIds: string[]; refs?: string; subtitle: string }
   | { kind: "refs"; type: "ledger"; scope: ReferenceScope }
@@ -25,16 +21,7 @@ export type Extracted = { meta: Metadata; entries: Entry[] };
 
 const ledgerFields = (...values: (string | undefined)[]): Field[] => values.flatMap((text) => text ? [{ text }] : []);
 
-const strings = (v: unknown) => Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 const string = (v: unknown) => typeof v === "string" ? v : "";
-
-// 探索範囲の内外を問わず同じ参照をたどる。範囲外では本文と事実 ID を読み取らない。
-export function slideLinks(v: unknown): DeckLinks | PageLinks | undefined {
-  if (!isDict(v) || v.apiVersion !== "slides/v1") return;
-  if (v.kind === "deck") return { type: "deck", pages: strings(v.pages), refs: string(v.refs) || undefined };
-  if (v.kind === "page" || v.kind === "element")
-    return { type: "page", base: v.type === "spotlight" ? string(v.base) : undefined };
-}
 
 type DocumentMetadata = Extract<Metadata, { type: "document" }>;
 
@@ -49,11 +36,7 @@ export function documentMetadata(v: Record<string, unknown>): DocumentMetadata |
 export function jsonMetadata(v: unknown): Exclude<Metadata, { type: "document" | "ledger" | "html" }> | undefined {
   if (!isDict(v)) return;
   const title = string(v.title) || string(v.name);
-  const links = slideLinks(v);
-  if (links) {
-    return links.type === "deck" ? { kind: "slides", title, ...links }
-      : { kind: "slides", title, ...links, factIds: strings(v.factIds) };
-  } else if (v.apiVersion === "canvas/v1" && v.kind === "canvas") {
+  if (v.apiVersion === "canvas/v1" && v.kind === "canvas") {
     return { kind: "canvas", type: "canvas", title, nodeCount: Array.isArray(v.nodes) ? v.nodes.length : 0 };
   }
 }
@@ -80,7 +63,7 @@ export function jsonSource(v: unknown, file: string): Extracted | undefined {
   }
   const meta = jsonMetadata(v);
   if (!meta) return;
-  const fields = jsonFields(v, v.kind === "element" ? "element" : meta.type);
+  const fields = jsonFields(v, meta.type);
   return { meta, entries: [{ fields }] };
 }
 

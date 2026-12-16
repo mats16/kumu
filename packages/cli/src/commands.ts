@@ -8,20 +8,19 @@ import { BRAND_FLAGS } from "./config.ts";
 export const USAGE = `usage: kumu <command> [arguments] [options]
 
 Create slides, documents and canvas boards from local files.
-The apiVersion in JSON or Markdown front matter selects the format: slides/v1, docs/v1, canvas/v1 or refs/v1.
+Slides use .html, documents use Markdown with docs/v1 front matter, and Canvas and ledgers use canvas/v1 and refs/v1 JSON.
 Run kumu <command> --help for options. Shared commands default to slide help.
 Include an existing source file for its format, e.g. kumu render doc.md --help.
 
 Author and preview
-  schema       Print the JSON schema for slides (default), docs, canvas or refs.
+  schema       Print the JSON schema for docs, canvas or refs.
   copy-template  Copy a document template into a new directory.
   themes       List document themes.
   pages        List slide numbers, titles and source files.
   lint         Check source and layout. Add Google checks with a remote ID.
-  live         Preview a file or browse a folder. Use --feedback for an external agent.
+  live         Preview a file or browse a folder. Use --feedback for an external agent on Canvas.
   mcp          Connect an MCP client to shared Live over stdio.
   live-poll    Receive or acknowledge instructions from live --feedback.
-  variants     Compare slide alternatives in HTML or apply one to the source.
   render       Save local preview images or return image data.
   html         Export a self-contained HTML viewer.
 
@@ -42,8 +41,9 @@ Inspect Google files and preview changes
   export       Download a Google Doc as DOCX or PDF.
 
 Write to Google
-  new          Create a presentation or document and save its ID in the manifest.
-  apply        Update the Google file linked by remote.google.fileId.
+  new          Create a presentation or document and save its ID in the source.
+  apply        Update the linked Google file. Slides uses the kumu-google-file-id meta tag.
+               Docs uses remote.google.fileId in Markdown front matter.
 
 Setup
   configure    Edit author, copyright and Live language settings interactively.
@@ -53,9 +53,8 @@ Setup
   --version    Print the installed version.
 
 Examples
-  kumu schema slides --brief
-  kumu lint deck.json --brief
-  kumu render deck.json --pages 1,3 --out preview
+  kumu lint slides.html --brief
+  kumu render slides.html --pages 1,3 --out preview
   kumu live canvas.json --no-open --feedback
   kumu html doc.md --out preview
 
@@ -79,23 +78,18 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
 
     copy-template <template-doc.md> --out <dir>
       Copy a document template, Markdown and local images without the Google destination. Never overwrite files.
-    schema [slides|docs|canvas|refs] [--brief] [--composer <name|path>]
-      Print JSON Schema for the selected format. Slides (default) and docs support --brief.
-      For slides, --composer includes the selected composer’s components and extra fields.
-    pages <deck.json> [--brief]
-      Expand nested decks and list page number, type, file, kicker, num, title, lead and takeaway. Paths are relative
-      to the real deck directory when possible. Use --brief for a table with one row per page.
-    lint <slides.html|deck.json> [--presentation <presentation>] [--pages 3,5] [--brief] [--external] [--no-suppress] [--hook]
+    schema <docs|canvas|refs> [--brief]
+      Print JSON Schema for the selected format. Docs supports --brief.
+    pages <slides.html> [--brief]
+      List page numbers and titles in source order. Use --brief for one row per page.
+    lint <slides.html> [--presentation <presentation>] [--pages 3,5] [--brief] [--external] [--no-suppress] [--hook]
       Check source and layout, including build warnings. Add Google checks with --presentation.
       Check the entire deck. Use --pages to report only selected pages and deck-wide findings.
       Use --brief for one line per finding. Exit 1 for reported errors. Use --external for an external audience
       and --no-suppress to ignore suppressions. A refs/v1 ledger alone checks all facts, including unused ones.
       ${LINT_HOOK_HELP}
-    refs-dump <deck.json|doc.md|ledger> [--pages 3,5]
-      Print Markdown for reviewing facts, evidence, sources and page JSON (including notes) or document sections.
-      Includes ledger-only ref/* checks. It does not judge whether sources support claims. No Google requests,
-      fonts or diagrams. Docs checks local images. A ledger alone omits pages. For slides, --pages limits the
-      output to selected pages and the facts and sources they reference.
+    refs-dump <doc.md|ledger>
+      Print Markdown for reviewing facts, evidence, sources and document sections. For HTML slides pass the separate ledger.
     refs-merge <ledger>... --out <refs.json> [--facts <F1,F2>] [--rename-conflicts]
       Merge refs/v1 ledgers. Deduplicate identical IDs and values, warn about multiple IDs for a document and
       stop on conflicting IDs. Rebase relative locations. The atomic output may replace an input after validation.
@@ -113,30 +107,27 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       All roots share $KUMU_HOME/search-index.sqlite.
     dict download
       Download and verify Lindera IPADIC for Japanese base-form matching. Without it search uses substrings.
-    requests <deck.json>
+    requests <slides.html>
       Print Google Slides batchUpdate requests.
-    render <deck.json> [--size large|medium|small] [--pages 3,5] (--out <dir> [--changed] | --base64)
+    render <slides.html> [--size large|medium|small] [--pages 3,5] (--out <dir> [--changed] | --base64)
       HTML slides accept a static .html file with local CSS. Layout runs without a browser.
       Write images and return absolute paths in {rendered, unchanged, removed}. Use --changed to render only
       changed pages and remove obsolete kumu images tracked in <dir>/.kumu-render.json.
       For MCP or SDK image responses, --base64 returns [{page, mimeType, data}] without writing files.
-    html <deck.json> --out <dir>
+    html <slides.html> --out <dir>
       Write a standalone index.html with embedded JSON, JavaScript and fonts.
-    variants <deck.json> ([--target <file#pointer>] [--candidates <JSON|->] --out <dir> | --apply <manifest.json> --variant <ID>)
-      Write a comparison HTML file and manifest.json. Supply candidates as JSON or use - for stdin.
-      Without candidates, generate up to three alternatives. Apply a variant by ID or restore the original with ID original.
-    live [slides.html|deck.json|canvas.json|doc.md | --root-dir <dir>] [--port <number>] [--no-open] [--claude | --feedback]
+    live [slides.html|canvas.json|doc.md | --root-dir <dir>] [--port <number>] [--no-open] [--claude | --feedback]
       Open slides with live reload, element selection in chat and windowed or full-screen slideshows.
       Omit the file to browse, search or create files at /. New slides use a single slides.html file.
-      JSON decks also support variant comparison and undo. HTML opens in preview mode with --feedback.
+      For HTML, --feedback disables chat without adding a queue. Google Slides publishing remains available.
       Reuse the Live server under KUMU_HOME. Use --port on first launch or match its port.
       Only the picker uses --root-dir. It creates the specified folder if missing.
       Without the flag, it uses KUMU_ROOT_DIR or the current folder.
       Open picker links in separate tabs. Paths such as /slides/team/slides.html are relative to the picker root.
       Choose Document to create doc.md with YAML front matter and open it with an outline and chat.
-      Use --no-open to print the URL without launching a browser. Only /slides and /canvas support --feedback.
+      Use --no-open to print the URL without launching a browser. Only Canvas receives instructions with --feedback.
       By default, --claude uses the Claude Agent SDK to edit files directly and run tools with your permissions.
-      With --feedback, run in the background and follow the next command in stdout JSON to receive instructions,
+      For Canvas with --feedback, run in the background and follow the next command in stdout JSON to receive instructions,
       comments and drawings via live-poll. The UI saves author, copyright, display_language (en or ja), agent.model and agent.reasoning_effort
       in $KUMU_HOME/config.json. The display defaults to the browser language.
       Reply language, highest priority first: Claude Code managed policy, agent.reply_language (en or ja),
@@ -144,23 +135,22 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
     mcp [--claude-channel]
       Start or reuse Live under KUMU_HOME and relay MCP over stdio.
       --claude-channel sends chat from live_open previews to this Claude Code connection.
-      Open, list and close previews, receive feedback, propose slide variants and manage local workflows.
+      Open, list and close previews, receive feedback and manage local workflows.
     live-poll <URL> (--out <dir> | --ack <instruction-id> [--out <dir>])
-      Wait up to 50 seconds for feedback. Save images and JSON (kind slides or canvas). Acknowledge completion
+      Wait up to 50 seconds for feedback. Save Canvas images and JSON. Acknowledge completion
       with --ack. Use --out to receive the next instruction. Follow next in the result.
 
-    new <Drive-folder> <YYYYMMDD_name> <deck.json>
-      Create a presentation from the deck and its theme. Save its ID in remote.google.fileId. Stop if remote.google exists.
-      new, plan and apply also take a standalone .html deck. new adds a kumu-google-file-id meta tag.
-    plan <deck.json> [--pages 3,5]
+    new <Drive-folder> <YYYYMMDD_name> <slides.html>
+      Create a presentation and save its ID in a kumu-google-file-id meta tag. Stop if already linked.
+    plan <slides.html> [--pages 3,5]
       Preview changes without writing to Google. Include the presentation title and URL and any selected files and titles.
-    apply <deck.json> [--pages 3,5] [--force]
-      Apply the current diff to remote.google.fileId. Use page numbers from kumu pages. Dependent spotlights or
+    apply <slides.html> [--pages 3,5] [--force]
+      Apply the current diff to the presentation linked by kumu-google-file-id. Dependent
       links may also change. Stop on manual edits or open comments. --force skips these checks and replaces
       every page on a full build.
     thumbnails <presentation> [--size large|medium|small] [--pages 3,5] [--lossless] (--out <dir> | --base64)
       Save thumbnails and return absolute paths, or return base64 data.
-    compare <deck.json> (--presentation <presentation> [--size large|medium|small] | --google <dir>) [--pages 3,5] [--tolerance 0.0025] [--browser <Chrome>] [--text] --out <dir>
+    compare <slides.html> (--presentation <presentation> [--size large|medium|small] | --google <dir>) [--pages 3,5] [--tolerance 0.0025] [--browser <Chrome>] [--text] --out <dir>
       Compare at Google's image dimensions. Cache Google images and geometry by revision under <dir>/google/<size>
       or read p-NN.png or .webp and presentation.json offline with --google. Use --text at large size for line
       breaks, positions, glyph proportions and non-text pixels. pixels.gslides compares Google with resvg.
@@ -173,27 +163,27 @@ const BUILD_SETTINGS = `  Build settings
     Only flags and environment variables add search directories. Repeat a directory flag for each path.
     In environment variables, separate search directories with ":" on macOS/Linux or ";" on Windows.
     --copyright <text>      Copyright notice at bottom left on all pages (KUMU_COPYRIGHT).
-    --author-name <name>    Cover name from author.name (KUMU_AUTHOR_NAME). A cover's speaker object replaces the entire author.
-    --author-role <role>    Cover role from author.role (KUMU_AUTHOR_ROLE).
-    --company <name>        Company from author.company for the default cover and copyright (KUMU_COMPANY).
+    --author-name <name>    Author name (KUMU_AUTHOR_NAME). Write the byline directly in HTML.
+    --author-role <role>    Author role (KUMU_AUTHOR_ROLE). Write the role directly in HTML.
+    --company <name>        Company for the default copyright notice (KUMU_COMPANY).
     --theme-dir <dir>       Repeatable, relative to cwd. Search flags, KUMU_THEME_DIR, $KUMU_HOME/theme, then built-ins.
-    --assets <dir>          Repeatable, relative to deck.json. Search flags, KUMU_ASSETS, then $KUMU_HOME/assets.
+    --assets <dir>          Shared asset search path. HTML img sources resolve relative to the HTML file only.
     --composer <name|path>  Built-in default or sharp, or a .ts, .mjs or .js module exporting a composer as default
                             (KUMU_COMPOSER). Changing a saved presentation's composer requires a forced full build.`;
 
 const VALUES = new Set(["--facts", "--kind", "--root-dir", "--presentation", "--size", "--pages", "--out", "--port", "--google", "--tolerance", "--browser",
-  "--target", "--candidates", "--apply", "--variant", "--ack",
+  "--ack",
   ...BRAND_FLAGS, "--theme-dir", "--assets", "--composer", "--agent", "--scope"]);
-const COMPILE = [...BRAND_FLAGS, "--theme-dir", "--assets", "--composer"];
+const COMPILE = [...BRAND_FLAGS, "--theme-dir", "--assets"];
 /** コマンドごとに受け取るオプション（DETAILS のコマンドの行と、組むときの値の節。cli-args.test.ts で照らす）。 */
 export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   configure: [],
   skills: ["--agent", "--scope", "--out", "--dry-run"],
   doctor: ["--brief", "--online", "--execute-composer", "--composer", "--theme-dir"],
-  schema: ["--brief", "--composer"],
+  schema: ["--brief"],
   pages: ["--brief"],
   lint: ["--presentation", "--pages", "--brief", "--external", "--no-suppress", "--hook", ...COMPILE],
-  "refs-dump": ["--pages"],
+  "refs-dump": [],
   "refs-merge": ["--out", "--facts", "--rename-conflicts"],
   search: ["--root-dir", "--kind"],
   index: ["--root-dir", "--status", "--rebuild", "--remove"],
@@ -201,7 +191,6 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   requests: COMPILE,
   render: ["--size", "--pages", "--out", "--changed", "--base64", ...COMPILE],
   html: ["--out", ...COMPILE],
-  variants: ["--target", "--candidates", "--out", "--apply", "--variant", ...COMPILE],
   live: ["--root-dir", "--port", "--no-open", "--feedback", "--claude", ...COMPILE],
   mcp: ["--claude-channel"],
   "live-poll": ["--out", "--ack"],

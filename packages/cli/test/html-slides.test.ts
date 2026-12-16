@@ -115,51 +115,6 @@ test("Live はサーバーで HTML を解析し、保存すると変更したペ
   }
 }, 30000);
 
-test("HTML の初回失敗時と形式変更時に編集 API を閉じ、JSON に戻すと再開する", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-html-mode-"));
-  const file = join(dir, "deck.json"),
-    source = join(dir, "slides.html");
-  const manifest = JSON.stringify({ apiVersion: "slides/v1", kind: "deck", pages: ["slides.html"] });
-  const json = JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "JSON" });
-  writeFileSync(file, manifest);
-  writeFileSync(source, "<script>bad</script>");
-  try {
-    for (const path of [source, file]) {
-      const live = await startLive(["live", path, "--no-open", "--copyright", "© Example"], { home: japaneseHome(dir) });
-      try {
-        const events = await liveEvents(live.url);
-        try {
-          const first = await events.next("session");
-          expect(first.error).toBeTruthy();
-          const api = live.origin + "/api" + new URL(live.url).pathname;
-          const chat = () =>
-            fetch(api + "/chat", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", Origin: live.origin, "X-Kumu-Preview": first.previewId },
-              body: JSON.stringify({ prompt: "", repair: true }),
-            });
-          expect(first.mode).toBe("preview");
-          expect((await chat()).status).toBe(404);
-          if (path === source) continue;
-          writeFileSync(file, json);
-          await events.next("session", s => !s.error && s.mode === "claude");
-          expect((await fetch(api + "/selection")).status).toBe(200);
-          writeFileSync(file, manifest);
-          await events.next("session", s => s.error && s.mode === "preview");
-          expect((await chat()).status).toBe(404);
-          expect((await fetch(api + "/selection")).status).toBe(404);
-        } finally {
-          await events.close();
-        }
-      } finally {
-        await live.stop();
-      }
-    }
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}, 30000);
-
 test("Chrome の指定は HTML のセッションに影響しない", async () => {
   const { liveClient, sessions } = await import("../src/live/sessions.ts");
   const cwd = mkdtempSync(join(tmpdir(), "kumu-chrome-")),
@@ -238,3 +193,17 @@ test.skipIf(!existsSync(CHROME))("数字を含む書体名を単一の CSS 文�
     rmSync(dir, { recursive: true, force: true });
   }
 }, 30000);
+
+test("スライドの旧 JSON は Live 起動・Google 通信・出力の前に拒否する", async () => {
+  const { main } = await import("../src/dispatch.ts");
+  for (const file of ["fixtures/samples/cover.json", "fixtures/html/deck.json"]) {
+    for (const args of [["pages", file], ["lint", file], ["requests", file], ["render", file, "--base64"],
+      ["html", file, "--out", "unused"], ["live", file, "--no-open"], ["compare", file, "--presentation", "pid", "--out", "unused"],
+      ["new", "folder", "20261216_test", file], ["plan", file], ["apply", file]]) {
+      await expect(main(args)).rejects.toThrow(".html slide deck");
+    }
+    await expect(main(["refs-dump", file])).rejects.toThrow("ledger");
+  }
+  await expect(main(["schema", "slides"])).rejects.toThrow("HTML slides");
+  await expect(main(["variants", "slides.html"])).rejects.toThrow("Unknown command");
+});

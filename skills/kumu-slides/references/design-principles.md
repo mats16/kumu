@@ -23,10 +23,10 @@ A reader can name every box and still misunderstand the system. What can they **
 These are defaults, not requirements. A specific instruction wins over them:
 
 1. The user's instruction for this deck or page (「数字は 72pt で」「全ページにキッカーを付けて」).
-2. The decisions of the workspace and the brand: the theme (colors, font, cover and divider), the composer (shapes, kicker tabs, quieted warnings), and a set of sizes or a form agreed for this deck.
+2. The decisions of the workspace and the brand: the theme (colors, font, cover and divider), shared CSS for labels and shapes, and a set of sizes or a form agreed for this deck.
 3. These principles and the values in [visual-design.md](visual-design.md).
 
-When an instruction makes a page break a principle, follow the instruction. If lint warns about it, keep the warn with a `suppress` entry whose `reason` names the instruction (「ユーザーの指定で全ページにキッカーを置く」), so that the next reader sees it was chosen ([reasoned suppression](lint.md#reasoned-suppression-suppress)). Lint errors are format requirements, not taste, and stay errors. Redirecting a clear instruction toward these principles is a failure, not a fix.
+Follow explicit instructions when they conflict with a design preference. Explain any intentional lint warnings in the review notes. Resolve errors before delivery.
 
 ## Who reads the deck
 
@@ -55,7 +55,7 @@ What would change in the picture if **one fact changed**? If each branch acquire
 - **An architecture can have several valid views.** “What is at each site?” makes containment useful. “Which lookups depend on the same ledger?” makes convergence useful. Drawing the ledger twice shortens lines but may suggest two ledgers. Drawing it once makes sharing visible but may take it far from its users. [The same system in two views](reading-examples.md#store-systems).
 - **A customer's circumstances can overlap without forming a sequence.** The counter and call center share a request. The call center and repair shop share a constraint. Which team faces both? Placing the call center between the other two makes each pair adjacent. A common heading can span each pair on a different side of the team names. The overlap is visible without repeating a team or implying a handoff. Grouping everything by team instead keeps each interview together. [Both arrangements](reading-examples.md#repair-intake).
 
-What if every pair of three teams shares a *different* record? No single row puts all three pairs next to one another. A triangle gives each pair a side for its label, at the cost of a less obvious reading order. If the exact wording is long, a list of records naming the affected teams makes a different trade. [From relationships to coordinates](components.md#from-relationships-to-coordinates) shows how this change in the facts can lead to a new composition in a `frame`.
+What if every pair of three teams shares a *different* record? No single row puts all three pairs next to one another. A triangle gives each pair a side for its label, at the cost of a less obvious reading order. If the exact wording is long, a list of records naming the affected teams makes a different trade.
 
 ## Reading a dense page
 
@@ -74,7 +74,7 @@ If the reader has to switch between unrelated questions, separating views remove
 
 1. **A question gives the body a purpose.** A result page can state a finding and show how to check it. A reference page can name a task. “Who shares this service?” and “Who operates it?” can have different answers, as can “Which branch has the highest rate?” and “Which gains the most?” [Compare the same figures](reading-examples.md#booking-completion).
 
-2. **A glance and a close read reveal different things.** With the title covered, what groups or contrasts stand out? At normal size, can someone justify the conclusion and tell where it stops applying? A prominent peak can compete with a headline about a smaller change. `kumu variants` renders alternatives side by side.
+2. **A glance and a close read reveal different things.** With the title covered, what groups or contrasts stand out? At normal size, can someone justify the conclusion and tell where it stops applying? A prominent peak can compete with a headline about a smaller change. Render each alternative into a separate directory to compare them.
 
 3. **Emphasis is relative.** A contrast can draw attention to a relationship, such as two matching endpoints, as well as to a single object. Quieting a competing mark can do more than enlarging the target. A lookup page may benefit from several equally visible entry points. Lint counts accent color and `<mark>` (`layout/accent-overuse`) and repeated decoration (`structure/kicker-overuse`, `structure/takeaway-overuse`).
 
@@ -86,7 +86,7 @@ If the reader has to switch between unrelated questions, separating views remove
 
 7. **What would be lost without this mark?** A heading repeated inside every box can bury the differences. The same identifying word repeated on a diagram and in its explanation can save a search. Lint spots repeated labels and decoration. Their purpose is a [visual judgment](#habits-that-read-as-machine-made).
 
-8. **Repetition builds expectations.** Stable positions for the title, lead and source help readers find their bearings. The theme and composer provide that frame. Repeating the body layout can also help someone compare products page by page. Giving a prerequisite and three alternatives four identical pages can make the prerequisite look like another option. Lint detects repeated layouts (`layout/monotone-pages`).
+8. **Repetition builds expectations.** Stable positions for the title, lead and source help readers find their bearings. The theme and shared CSS provide that frame. Repeating the body layout can also help someone compare products page by page. Giving a prerequisite and three alternatives four identical pages can make the prerequisite look like another option. Lint detects repeated layouts (`layout/monotone-pages`).
 
 9. **Space can separate, connect or isolate.** Enlarging a single focal item may help it carry the page. Stretching a group to fill the same area may break it apart. A large gap between two routes can make each easier to follow, while a small gap can help compare matching steps. Lint reports gaps (`layout/bottom-gap`, `layout/box-bottom-gap`, `layout/mid-gap`) and density (`layout/body-chars`, `layout/body-lines`). The cost depends on what the reader needs to [see together](#reading-a-dense-page).
 
@@ -99,23 +99,23 @@ If the reader has to switch between unrelated questions, separating views remove
 - **An arrow invites a verb.** “Calls,” “copies to,” “must precede” and “may explain” are different claims. An arrow between a reported delay and manual entry can turn a possible explanation into an apparent cause. A question beside the observation leaves the cause open. A label such as “proposed” or 「仮説」 belongs with the particular change or link it qualifies. A dashed line alone could equally mean optional, planned or intermittent.
 - **Direction depends on the verb.** For a query the request goes from the caller to the store. For replication a copy goes toward the destination. Drawing both alike may suggest that a query creates a stored copy. Short labels such as 「問い合わせる」「複製する」 distinguish them. A repeated distinction can also use line style (`dash`), with a key or direct labels. Every style costs a lookup until the reader learns it. Its meaning carries over to later pages.
 - **A connection has endpoints.** “Via API” on the line describes how two systems communicate. A gateway in its own box adds a participant. A junction, a crossing and a line passing near another box can look alike. A continuous path helps a reader trace a sequence. A loop needs a visible return, and concurrent requests can converge from different directions. A line without an arrowhead can show an association without choosing a direction.
-- **Labels have scope.** A version or release stage (`GA`, `Private Preview`) beside one feature suggests it applies there. Page `badges` extend the claim to the page. A feature-level `badge` or `tag` keeps it local. A familiar logo can identify a product, while an unfamiliar one needs its name. Repeating the same logo everywhere makes it useless for finding an item. Logos with equal visual weight can have different box sizes.
+- **Labels have scope.** A version or release stage (`GA`, `Private Preview`) beside one feature suggests it applies there. Page badges extend the claim to the page. A feature-level badge or tag keeps it local. A familiar logo can identify a product, while an unfamiliar one needs its name. Repeating the same logo everywhere makes it useless for finding an item. Logos with equal visual weight can have different box sizes.
 - **A comparison needs recognizable counterparts.** When two processes run horizontally, one above the other puts corresponding stages directly across the gap. Stable positions across pages make additions and removals easier to locate. If two stages merge, preserving both old boxes would hide the change. A named merge or a visible gap can explain the break in alignment. A `spotlight` keeps its base layout. Separate pages can move things accidentally.
 
 ### Drawing the relationships in Slides
 
-- In the [Lakebase workshop examples](components.md#complex-architecture-in-a-frame), a boundary can be the destination of a connection, two aligned rows can reveal exceptions, and opposing paths can show who writes which data. A `frame` keeps each participant in one place while those relationships vary.
-- A short `label` on an `arrow` saves a round trip to a legend. A numbered arrow (`num`) and a matching `list` below have more room for a long explanation but suggest an order. A `flow` places branches, joins and returns automatically. A lone bent connector without a branch or join can trigger `build/warning`. Aligning its endpoints often removes the bend.
-- A ring can put stages around a light `box` with `"shape": "ellipse"` in a `frame`. Short arrows between `[x, y]` points along the outline follow the ring. Connecting stage boxes by `id` can route elbows outside it. The [component examples](components.md#diagrams) show the available connections.
+- In architecture diagrams, a boundary can be the destination of a connection. Two aligned rows can reveal exceptions, and opposing paths can show who writes which data. Keep participants in the same positions across related pages.
+- A short label on an arrow saves a round trip to a legend. Numbered arrows and a matching list leave room for longer explanations but imply an order. Aligned endpoints keep routes simple.
+- A ring can show a repeating cycle. Place short labels around the perimeter and leave enough room for arrowheads between stages.
 - The gap between a boundary and its contents keeps their edges distinct. kumu warns below 0.08 in (`build/warning`). About 0.15 in is the width of one 11pt full-width character. A `code` box already has a boundary. Its `title` or a plain heading avoids adding a second frame.
 
 ### Comparing quantities and applying rules
 
-- A `stat` isolates a value. `bars` show relative magnitudes. A `table` aligns exact values. A `flow` can show which conditions lead to each outcome.
+- A large number isolates a value. Bars show relative magnitudes. A table aligns exact values. A flow diagram can show which conditions lead to each outcome.
 - **A comparison needs a common reference.** Adjacent bars on the same baseline show a gap. Stacked bars make totals easy to compare but shift most segments off that baseline. A `table` with a difference column saves the reader a subtraction per row. A stable order helps track the same items across pages, while sorting a single page by the difference brings the ranking forward. Reordering months would break the timeline.
-- **Give the eye a path across a row.** In a `table`, `zebra` helps track long rows and `"borders": "grid"` clarifies ambiguous merged cells. Each adds marks. A `gantt` with minutes as periods shows overlap and sequence in a run without making readers reconstruct them from timestamps.
-- **Compare lengths on a shared scale.** Bars in one plot share a value axis. Across plots, the same unit must span the same distance in the rendered image. Even with `"max": 100` and equal box sizes, longer labels can shorten the space for horizontal bars. A `lineChart` uses its own scale in a strip above vertical bars, leaving less height for them in a fixed box.
-- **Show what the numbers mean.** In `bars`, `"max": 100` shows the room left in a percentage. A change in percentage points has a different scale. A forecast or partial period needs a text label as well as `tentative` dashes. The [numbers guide](visual-design.md#numbers) shows how to keep the baseline and units visible.
+- **Give the eye a path across a row.** Alternating backgrounds help track long rows. Borders can clarify merged cells. Each adds marks. A timeline can show overlap and sequence without making readers reconstruct them from timestamps.
+- **Compare lengths on a shared scale.** The same unit must span the same distance across plots. Longer labels can shorten the available space even when the outer boxes are identical.
+- **Show what the numbers mean.** A percentage axis ending at 100% shows the room left in a percentage. A change in percentage points has a different scale. A forecast or partial period needs a text label as well as dashes. The [numbers guide](visual-design.md#numbers) shows how to keep the baseline and units visible.
 - **The exception belongs where it changes the answer.** A deadline in a footer can be missed by someone who stops at the first applicable card. A branch before the available actions, a spanning table cell, or a condition on the affected row makes the scope clear. Repeating a condition on every row can obscure the one row that differs. [Compare the booking rules](reading-examples.md#booking-changes).
 
 ## Japanese and English
@@ -154,9 +154,9 @@ Each is a default that appears whatever the subject. When you find one, keep it 
 | A wall of text in lines wider than the eye can follow | `layout/line-length`, `layout/body-chars` |
 | Accent color on many things at once | `layout/accent-overuse` |
 | Emoji or symbols standing in for icons; long dashes; uppercase labels (「KEY POINTS」); empty phrases (「〜を実現」「シームレス」) | `text/emoji`, `text/long-dash`, `text/caps-label`, `text/empty-phrase`, `text/hype` |
-| A stripe down one side of a rounded box | `accentBar` turns a `card` square; a card written as rounded skips the bar with a build warning |
-| An icon on every card that only decorates a noun; an icon in a colored tile above each heading | Look in the images; use `icon` where the mark carries meaning |
-| Number badges on items whose order means nothing | Look in the images; `num` is for steps and order |
+| A stripe down one side of a rounded box | Check whether its ends follow the corners in the rendered image |
+| An icon on every card that only decorates a noun; an icon in a colored tile above each heading | Look in the images; use an icon where the mark carries meaning |
+| Number badges on items whose order means nothing | Look in the images; numbering is for steps and order |
 | Cards inside cards; shadows and glows; gradients and neon on dark grounds | kumu draws no shadows or gradients; keep nesting to an enclosure around peers |
 
 ## Sources

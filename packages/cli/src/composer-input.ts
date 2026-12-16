@@ -7,7 +7,7 @@ import { BUILTIN_COMPOSERS, resolveComposer, type Composer } from "@kumu/element
 /** 診断と実行で同じ入力を受け付けるため、モジュールを評価せずに検証する。組み込みなら null。 */
 export function composerModulePath(v: string): string | null {
   if (Object.hasOwn(BUILTIN_COMPOSERS, v)) return null;
-  if (/\.json$/i.test(v)) throw new KumuError(`--composer ${v}: Pass a .ts, .mjs or .js module created with defineComposer. PHP composer.json and slide JSON are invalid here. Pass kind: element JSON as input, e.g. kumu render part.json --out render or kumu render part.json --composer ./composer.ts --out render for custom components.`);
+  if (/\.json$/i.test(v)) throw new KumuError(`--composer ${v}: Pass a .ts, .mjs or .js module created with defineComposer.`);
   if (!/[\\/]|\.(m?js|cjs|m?ts)$/.test(v)) throw new KumuError(`--composer ${v}: Unknown built-in composer. Choose ${Object.keys(BUILTIN_COMPOSERS).join(", ")} or pass a module path such as ./composer.ts`);
   const file = resolve(v);
   if (!existsSync(file)) throw new KumuError(`--composer ${v}: File not found (${file})`);

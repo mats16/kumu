@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ja">
+<title>kumu で資料を作る</title>
+<style>
+section { background:var(--background); color:var(--text) }
+section > * { position:absolute;left:76px;width:1128px;min-height:84px }
+h1 { top:64px;font-size:42px }
+h2 { top:220px;font-size:55px;color:var(--accent);background:var(--panel);padding:56px }
+p { top:480px;font-size:24px }
+#p1 { background:var(--inverse);color:var(--background) }
+#p4 h2, #p8 h2 { background:var(--inverse); color:var(--background); text-align:center }
+#p3 h2, #p5 h2, #p6 h2 { width:460px; font-size:42px }
+#p3 p, #p5 p, #p6 p { left:596px; top:240px; width:590px }
+section > div { top:456px; font-size:24px; color:var(--accent) }
+</style>
+<body>
+<section data-slide id="p1"><h1>kumu で資料を作る</h1><h2>注文処理を 3 つの形式で伝える</h2><p>工程を発表し、確認事項を文書に残し、受け渡しを図にする。</p></section>
+<section data-slide id="p2"><h1>形式を選ぶ</h1><h2>スライド・文書・ボード</h2><p>順を追って見せるならスライド、詳しく読むなら文書、全体を見渡すならボード。</p></section>
+<section data-slide id="p3"><h1>1 セクションが 1 ページ</h1><h2>slides.html</h2><p>section 要素を読む順に並べ、各ページに固有の ID を付ける。</p><div>&lt;section data-slide id="order"&gt;…&lt;/section&gt;</div></section>
+<section data-slide id="p4"><h1>注文処理</h1><h2>注文確認 → 梱包 → 出荷</h2><p>矢印で前後の作業のつながりを示す。</p></section>
+<section data-slide id="p5"><h1>確認手順を文書にする</h1><h2>doc.md</h2><p>冒頭の YAML に設定をまとめ、続けて Markdown で手順を書く。</p><div>- [ ] 注文番号を照合</div></section>
+<section data-slide id="p6"><h1>受け渡しを図にする</h1><h2>canvas.json</h2><p>倉庫と配送会社を線で結び、受け渡す荷物を明記する。</p><div>倉庫  →  荷物  →  配送会社</div></section>
+<section data-slide id="p7"><h1>全ページを確認する</h1><h2>kumu live slides.html</h2><p>lint と render を実行し、読むときの大きさで各ページのラベルを確認する。</p></section>
+<section data-slide id="p8"><h1>公開後も原稿を保存する</h1><h2>new → plan → apply</h2><p>HTML の head に保存先 ID が入る。更新前に URL と対象ページを確認する。</p></section>
+</body>
+</html>

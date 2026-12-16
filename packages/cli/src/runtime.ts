@@ -24,10 +24,13 @@ export async function runCli(main: (argv: string[]) => Promise<number | void>): 
       const file = pos[1]!, fs = nodeFs();
       if (/\.md$/i.test(file)) {
         if (!discoverDocument(fs.readText(file), file)) return;
-      } else if (!/\.html$/i.test(file)) {
+      } else if (/\.html$/i.test(file)) {
+        const { hasSlideSections } = await import("@kumu/slides-html/source");
+        if (!hasSlideSections(fs.readText(file))) return;
+      } else {
         const input = readJson(file, fs), version = input?.apiVersion;
-        if (typeof version !== "string" || !/^(slides|docs|canvas|refs|references)\//.test(version)) return;
-        if (input.kind === "theme" && (version === "slides/v1" || version === "docs/v1")) return;
+        if (typeof version !== "string" || !/^(docs|canvas|refs|references)\//.test(version)) return;
+        if (input.kind === "theme" && version === "docs/v1") return;
       }
     }
     const code = await main(argv);

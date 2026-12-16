@@ -98,6 +98,12 @@ export function paragraph(
     if (last.text.length > 1) runs.push({ ...last, text: last.text.slice(0, -1) });
   }
   if (!runs.length) runs.push({ ...(end ?? style.ink), text: "" });
+  // 丸の大きさは行内の最大文字サイズで決まるため、折り返す前に装飾した文字も含めて幅を確保する。
+  const bullet = el.localName === "li";
+  const indentFirstLine = bullet ? Math.max(18, 0.75 * runs.reduce((size, r) => Math.max(size, r.fontSize), style.ink.fontSize)) : 0;
+  const indentStart = 2 * indentFirstLine;
+  width -= indentStart;
+  if (bullet && width <= 0) fail("Increase the list item width to leave room for text after the bullet.");
   const text = runs.map(r => r.text).join("");
   const chars = codePoints(text);
   const widths = runs.flatMap(r => codePoints(r.text).map(c => faces.glyph(c, r.fontFamily, r.bold ? 700 : 400)[1] * r.fontSize));
@@ -173,5 +179,6 @@ export function paragraph(
   }
   // Google の最終段落を閉じる改行は本文の範囲外なので、空行の書式を枠全体に置く。
   const baseStyle = text.endsWith("\v") ? end : undefined;
+  if (bullet) p = { ...p, bullet, indentStart, indentFirstLine };
   return { p, children, hasLine, baseStyle, ...layout };
 }

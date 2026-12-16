@@ -1,3 +1,4 @@
+import { documentSource } from "@kumu/docs-core/frontmatter";
 import { expect, test } from "bun:test";
 import { existsSync, realpathSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { connect, createServer } from "node:net";
@@ -103,8 +104,7 @@ test("Channels は接続と原稿ごとに通知を分け、同じ指示を一�
   try {
     writeFileSync(join(cwd, "board.json"), JSON.stringify({ apiVersion: "canvas/v1", kind: "canvas", name: "図", nodes: [{ id: "a", type: "card", title: "案" }] }));
     writeFileSync(join(cwd, "page.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題" }));
-    writeFileSync(join(cwd, "doc.json"), JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "Doc", body: ["body.md"] }));
-    writeFileSync(join(cwd, "body.md"), "# Body\n\nTest.");
+    writeFileSync(join(cwd, "doc.md"), documentSource({ apiVersion: "docs/v1", kind: "document", name: "Doc" }, "# Body\n\nTest."));
     for (const [index, client] of clients.entries()) {
       client.setNotificationHandler(event, message => { received[index]!.push(message.params); });
       await client.connect(new StdioClientTransport({
@@ -118,7 +118,7 @@ test("Channels は接続と原稿ごとに通知を分け、同じ指示を一�
     const board = await open(a, "board.json"), other = await open(b, "board.json");
     expect(other.url).not.toBe(board.url);
     expect(await open(a, "board.json")).toMatchObject({ reused: true, url: board.url });
-    const slide = await open(a, "page.json"), doc = await open(b, "doc.json");
+    const slide = await open(a, "page.json"), doc = await open(b, "doc.md");
     for (const [index, preview] of [board, slide, doc, other].entries()) {
       const session = await firstSession(preview.url);
       expect(session.mode).toBe("channel");
@@ -255,9 +255,8 @@ test("同時起動した MCP と CLI が一つの Live を共有し、別原稿�
       command: process.execPath, args: [join(ROOT, "packages/cli/src/cli.ts"), "mcp"], cwd: project,
       env: { KUMU_HOME: home, KUMU_ASSETS: "assets", KUMU_DOCS_LOGO: "assets/logo.png" },
     }));
-    writeFileSync(join(deck, "doc.json"), JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "Doc", cover: { lines: ["Title"] }, body: ["body.md"] }));
-    writeFileSync(join(deck, "body.md"), "# Heading\n\nBody.");
-    const doc = await call(nested!, "live_open", { file: "deck/doc.json" });
+    writeFileSync(join(deck, "doc.md"), documentSource({ apiVersion: "docs/v1", kind: "document", name: "Doc", cover: { lines: ["Title"] } }, "# Heading\n\nBody."));
+    const doc = await call(nested!, "live_open", { file: "deck/doc.md" });
     expect(await firstSession(doc.url)).toMatchObject({ kind: "docs", error: "" });
     writeFileSync(join(deck, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "Deck", pages: ["p.json", "image.json"] }));
     writeFileSync(join(deck, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "Slide",
@@ -312,27 +311,27 @@ test("初回の描画中に切断したら仮の URL を公開せず、遅れて
 test("kumu-docs live が先に起動しても kumu live と原稿を共有し、文書専用の引数を検査する", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "kumu-docs-mcp-")), home = japaneseHome(cwd);
   const bin = join(ROOT, "packages/cli/src/docs-bin.ts");
-  writeFileSync(join(cwd, "doc.json"), "{");
-  writeFileSync(join(cwd, "body.md"), "表: initial-caption\n\nParagraph.");
-  const docs = await startLive([bin, "live", "doc.json", "--no-open"], { cwd, home, binary: process.execPath });
+  writeFileSync(join(cwd, "doc.md"), "{");
+  const save = (text: string) => writeFileSync(join(cwd, "doc.md"), documentSource({ apiVersion: "docs/v1", kind: "document", name: "Doc", title: "Title" }, text));
+  const docs = await startLive([bin, "live", "doc.md", "--no-open"], { cwd, home, binary: process.execPath });
   try {
     const events = await liveEvents(docs.url);
     try {
       expect((await events.next("session")).error).not.toBe("");
-      writeFileSync(join(cwd, "doc.json"), JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "Doc", title: "Title", body: ["body.md"] }));
+      save("表: initial-caption\n\nParagraph.");
       expect((await events.next("session", s => !s.error)).kind).toBe("docs");
     } finally { await events.close(); }
-    const cli = await startLive(["live", "doc.json", "--no-open"], { cwd, home });
+    const cli = await startLive(["live", "doc.md", "--no-open"], { cwd, home });
     try {
       expect(cli.url).toBe(docs.url);
       for (const process of [docs, cli]) expect(process.stderr).toMatch(/Warning: .*initial-caption/);
-      writeFileSync(join(cwd, "body.md"), "表: updated-caption\n\nParagraph.");
+      save("表: updated-caption\n\nParagraph.");
       for (const process of [docs, cli]) {
         for (let i = 0; i < 200 && !process.stderr.includes("updated-caption"); i++) await Bun.sleep(20);
         expect(process.stderr).toMatch(/Warning: .*updated-caption/);
       }
     } finally { await cli.stop(); }
-    for (const args of [[], ["doc.json", "--feedback"]]) {
+    for (const args of [[], ["doc.md", "--feedback"]]) {
       const result = Bun.spawnSync([process.execPath, bin, "live", ...args, "--no-open"], { cwd, env: { ...process.env, KUMU_HOME: home }, timeout: 5000 });
       expect(result.exitCode).toBe(2);
     }

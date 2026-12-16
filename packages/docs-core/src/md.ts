@@ -1,7 +1,7 @@
 // 本文 Markdown を Doc の型付きブロックへ変換する。
 // 本文: # ## ### は見出し、段落は空行で区切る（行は組むときにつなぐ）、「出典: 」で始まる段落は出典の行、> は引用、- と 1. は箇条書き（2 字以上下げると 2 段目）、
 // 表の直前の「表: 題 {widths: 30 80 40}」、| の表、![題](画像){width=150}、``` はコード、```mermaid は図（直前の「図: 題 {width: 120}」）、\newpage、<br>、<!-- -->。
-// 見出しのすぐ下とファイルの先頭の <!-- facts: F1 F2 --> は、その節が頼る台帳の事実（Slides のページの factIds に当たる）
+// 見出しのすぐ下と本文の先頭の <!-- facts: F1 F2 --> は、その節が頼る台帳の事実（Slides のページの factIds に当たる）
 import { inlineLiteralAt } from "@kumu/core/inline";
 import { KumuError } from "@kumu/core/errors";
 import { Doc, type DocOptions } from "./doc.ts";
@@ -17,7 +17,7 @@ const HEADING = /^(#{1,3}) +(.+)$/u;
 // 書き損じ（fact:・Facts・置き場所の違い）を普通のコメントとして読み飛ばすと、紐付けたつもりの節が点検から抜けるので、fact で始まるコメントはすべて見る
 const FACTS_OPEN = /^<!--\s*facts?\b/iu;
 const FACTS_FORM = /^<!-- ?facts: +([A-Za-z0-9][A-Za-z0-9_-]*(?: +[A-Za-z0-9][A-Za-z0-9_-]*)*) ?-->$/u;
-const FACTS_HOW = "Use one <!-- facts: F1 F2 --> line per section, directly below the heading with only blank lines in between, or at the start of the file for text before the first heading.";
+const FACTS_HOW = "Use one <!-- facts: F1 F2 --> line per section, directly below the heading with only blank lines in between, or at the start of the body for text before the first heading.";
 
 /** コメントを除いた行のブロック種別。インライン単位と実際のブロック解析で同じ境界を使う。 */
 function blockKind(line: string, next: () => string): string {
@@ -132,7 +132,7 @@ function markdownComments(body: string, file: string): { text: string; comments:
   return { text: chunks.join(""), comments };
 }
 
-/** 本文の facts のコメント。キーは紐付ける見出しの行（ファイルの先頭なら 0） */
+/** 本文の facts のコメント。キーは紐付ける見出しの行（本文の先頭なら 0） */
 function factComments(body: string, file: string, text: string, comments: MarkdownComment[]): Map<number, { ids: string[]; line: number }> {
   const out = new Map<number, { ids: string[]; line: number }>();
   const lines = text.split("\n");
@@ -191,7 +191,7 @@ export function cells(row: string): string[] {
 export interface MdOptions extends Omit<DocOptions, "theme" | "base"> {
   /** テーマのファイル（名前はファイルの名前） */
   themeFiles?: string[];
-  /** doc.json に theme がないときのテーマ */
+  /** doc.md に theme がないときのテーマ */
   defaultTheme?: string;
   /** 表紙のロゴ（URL か assets の中のパス） */
   logo?: string;
@@ -202,23 +202,21 @@ export interface MdOptions extends Omit<DocOptions, "theme" | "base"> {
 /** 記法を解釈する単位の原稿と、結合した各継続行の開始位置を渡す。図表番号は含めない。 */
 type SourceLine = (block: number, line: number, text: string, literal?: boolean, continuations?: number[]) => void;
 
-/** 1 ファイルの末尾でブロックを閉じる。図表の番号は Doc が文書全体で保持する。 */
 export function parseMarkdown(d: Doc, body: string, file: string, source?: SourceLine): void {
-  d.fileStart = d.blocks.length;
-  d.fileStarts.push(d.fileStart);
+  d.bodyStart = d.blocks.length;
   const apply = d.o.applyTheme ?? true;
   const setLine = (line: number) => { d.origin = { file, pointer: "", line }; };
   const { text, comments } = markdownComments(body, file);
-  if (/^\s*---\n[\s\S]*?\n---(?:\n|$)/.test(text)) throw new KumuError("Move front matter to doc.json. Keep only body text in the Markdown file.", { file, pointer: "", line: 1 });
+  if (/^\s*---\n[\s\S]*?\n---(?:\n|$)/.test(text)) throw new KumuError("Use only one YAML front matter block at the start of the document.", { file, pointer: "", line: 1 });
   const facts = factComments(body, file, text, comments), lead = facts.get(0);
   let headings = 0, omittedBody = false;
   const bind = (key: number) => { const f = facts.get(key); facts.delete(key); if (f) d.factBindings.push({ block: d.blocks.length - 1, ids: f.ids, origin: { file, pointer: "", line: f.line } }); };
-  const leadEnds = () => { // ファイルの先頭の紐付けは、最初の見出しより前の本文に付く。本文がなければどの節にも付かない
+  const leadEnds = () => { // 本文の先頭の紐付けは、最初の見出しより前の本文に付く。本文がなければどの節にも付かない
     if (!lead) return;
-    const emitted = d.blocks.length > d.fileStart;
+    const emitted = d.blocks.length > d.bodyStart;
     if (!emitted && !omittedBody) throw new KumuError("No body text precedes the first heading for the initial <!-- facts: … --> comment. Move the comment directly below the heading.", { file, pointer: "", line: lead.line });
-    // 図を省いた節の ID も検証するが、次の見出しやファイルのブロックには紐付けない。
-    d.factBindings.push({ block: emitted ? d.fileStart : null, ids: lead.ids, origin: { file, pointer: "", line: lead.line } });
+    // 図を省いた節の ID も検証するが、次の見出しには紐付けない。
+    d.factBindings.push({ block: emitted ? d.bodyStart : null, ids: lead.ids, origin: { file, pointer: "", line: lead.line } });
     facts.delete(0);
   };
   const L = text.split("\n");

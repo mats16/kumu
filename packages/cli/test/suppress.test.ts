@@ -1,3 +1,4 @@
+import { documentSource, frontmatter } from "@kumu/docs-core/frontmatter";
 // Slides・Docs の理由付き suppress と --no-suppress の結合試験。
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -240,19 +241,19 @@ describe("Slides の理由付き suppress", () => {
 });
 
 describe("Docs の理由付き suppress", () => {
-  test("doc.json の suppress・match・--brief・--no-suppress・unused-suppress・copy-template での除外が動く", async () => {
+  test("doc.md の suppress・match・--brief・--no-suppress・unused-suppress・copy-template での除外が動く", async () => {
     const dir = mkdtempSync(join(tmpdir(), "kumu-suppress-docs-"));
     try {
-      writeFileSync(join(dir, "body.md"), "# 背景\n\nこの文書は AIエージェントについて説明する。\n");
-      const docFile = join(dir, "doc.json");
-      writeFileSync(docFile, JSON.stringify({
-        apiVersion: "docs/v1", kind: "document", name: "抑制テスト", body: ["body.md"],
+      const text = "# 背景\n\nこの文書は AIエージェントについて説明する。\n";
+      const docFile = join(dir, "doc.md");
+      writeFileSync(docFile, documentSource({
+        apiVersion: "docs/v1", kind: "document", name: "抑制テスト",
         suppress: [
           { rule: "structure/no-summary", reason: "調査メモのため背景から始める" },
           { rule: "text/ja-latin-space", match: "AIエージェント", reason: "公式表記に合わせる" },
           { rule: "text/bold-many", reason: "太字を削ったので不要になった" },
         ],
-      }));
+      }, text));
 
       const res = await captureDocs(["lint", docFile]);
       expect(res.code).toBe(0);
@@ -285,13 +286,13 @@ describe("Docs の理由付き suppress", () => {
       // テンプレートの suppress は複製先に持ち越さない
       const outDir = join(dir, "copied");
       await kumu(["copy-template", docFile, "--out", outDir]);
-      expect(JSON.parse(readFileSync(join(outDir, "doc.json"), "utf8")).suppress).toBeUndefined();
+      expect(frontmatter(readFileSync(join(outDir, "doc.md"), "utf8"), "doc.md").data.suppress).toBeUndefined();
 
       // error 規則の抑制はスキーマ検証で止める
-      writeFileSync(docFile, JSON.stringify({
-        apiVersion: "docs/v1", kind: "document", name: "誤り", body: ["body.md"],
+      writeFileSync(docFile, documentSource({
+        apiVersion: "docs/v1", kind: "document", name: "誤り",
         suppress: [{ rule: "structure/head-period", reason: "見出しに句点を付けたい" }],
-      }));
+      }, text));
       await expect(captureDocs(["lint", docFile])).rejects.toThrow("Cannot suppress error rule");
     } finally {
       rmSync(dir, { recursive: true, force: true });

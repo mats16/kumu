@@ -83,7 +83,7 @@ export async function build(did: string, doc: DocumentIR, o: BuildOptions): Prom
         return { ...result, requests: 0 };
       }
     }
-    await guard(did, revision, STAMP, "doc.json", { ignoredCommentIds: o.ignoredCommentIds, client });
+    await guard(did, revision, STAMP, "doc.md", { ignoredCommentIds: o.ignoredCommentIds, client });
   }
   // 読み直したリビジョンで共同編集を追認せず、自分の書き込みの応答だけで進める。
   const send: Send = async (reqs) => {

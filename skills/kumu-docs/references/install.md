@@ -42,7 +42,7 @@ The command downloads to a private temporary file, runs it only after curl succe
 
 ## Installing skills as a plugin
 
-The same skills install as a plugin, without `kumu skills`. Install the CLI separately as above. The Claude Code plugin also includes a [non-blocking hook](../../kumu-slides/references/lint.md#lint-in-a-file-hook) for JSON edits. The hook needs `node` and a `kumu` CLI with `lint --hook` on PATH. Copying skills with `kumu skills` does not install the hook.
+The same skills install as a plugin, without `kumu skills`. Install the CLI separately as above. The Claude Code plugin also includes a [non-blocking hook](../../kumu-slides/references/lint.md#lint-in-a-file-hook) for JSON and Markdown edits. The hook needs `node` and a `kumu` CLI with `lint --hook` on PATH. Copying skills with `kumu skills` does not install the hook.
 
 | Agent | Install | Skills follow |
 |---|---|---|

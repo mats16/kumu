@@ -1,3 +1,4 @@
+import { documentSource } from "@kumu/docs-core/frontmatter";
 // kumu の CLI の引数の誤り。どれも Google を呼ぶ前・デッキを読む前に、直し方の分かる KumuError で止まる。
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -75,12 +76,12 @@ test.each([
   expect((e as Error).message).toContain(message);
 });
 
-test("頭に 旧 doc.md .md は、文書として組まずに止める", async () => {
+test("版のない front matter は組む前に止める", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-cli-args-"));
   try {
     const md = join(dir, "doc.md");
     writeFileSync(md, "---\nname: 文書\n---\n本文\n");
-    await expect(main(["apply", md])).rejects.toThrow("Legacy doc.md");
+    await expect(main(["apply", md])).rejects.toThrow("apiVersion");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -101,8 +102,8 @@ test("文書のコマンドは KUMU_COMPOSER を読まない（壊れたパス�
   const dir = mkdtempSync(join(tmpdir(), "kumu-cli-args-"));
   process.env.KUMU_COMPOSER = "./nope.ts";
   try {
-    const md = join(dir, "doc.json");
-    writeFileSync(md, JSON.stringify({apiVersion:"docs/v1",kind:"document",name:"文書",body:[]}));
+    const md = join(dir, "doc.md");
+    writeFileSync(md, documentSource({apiVersion:"docs/v1",kind:"document",name:"文書",body:[]}));
     await expect(main(["apply", md])).rejects.toThrow("body");
   } finally {
     delete process.env.KUMU_COMPOSER;
@@ -379,20 +380,32 @@ test("lint --hook はテーマ単体をページや文書として検査しな�
   }
 });
 
+test("lint --hook は YAML の版で文書を見分け、本文中のパスを無視する", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-hook-")), file = join(dir, "doc.md");
+  try {
+    writeFileSync(file, "---\n[Link](docs/v1)\n");
+    expect(run("lint", file, "--hook")).toMatchObject({ stdout: "", stderr: "", status: 0 });
+    writeFileSync(file, '---\napiVersion: "docs\\/v1"\nkind: document\nname: 題\n---\n# 要旨。\n');
+    expect(run("lint", file, "--hook", "--brief").stdout).toContain("structure/head-period");
+    writeFileSync(file, "---\napiVersion: docs/v1\nkind: document\n");
+    expect(run("lint", file, "--hook").stderr).toContain("YAML front matter");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("lint --hook は各形式で指摘を残して 0 で終える", () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-hook-")), file = join(dir, "input.json");
   try {
-    writeFileSync(join(dir, "body.md"), "# 要旨\n\nTODO を書く。\n");
     for (const input of [
       { apiVersion: "slides/v1", kind: "page", title: "句点。", body: [] },
       { apiVersion: "canvas/v1" },
-      { apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] },
+      { apiVersion: "docs/v1", kind: "document", name: "題" },
     ]) {
-      writeFileSync(file, JSON.stringify(input));
-      const strict = run("lint", file, "--brief");
+      const source = input.kind === "document" ? join(dir, "doc.md") : file;
+      writeFileSync(source, input.kind === "document" ? documentSource(input, "# 要旨\n\nTODO を書く。\n") : JSON.stringify(input));
+      const strict = run("lint", source, "--brief");
       expect(strict.status, strict.stderr).toBe(1);
       expect(strict.stdout).toContain("error");
-      const hook = run("lint", file, "--brief", "--hook");
+      const hook = run("lint", source, "--brief", "--hook");
       expect([hook.status, hook.stdout, hook.stderr]).toEqual([0, strict.stdout, strict.stderr]);
     }
     writeFileSync(file, JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: {}, facts: { F1: { claim: "3倍", category: "number" } } }));
@@ -410,7 +423,7 @@ test("copy-template のヘルプは統合 CLI の呼び出し方と文書用の�
   const got: string[] = [];
   console.log = (s: string) => got.push(s);
   await main(["help", "copy-template"]);
-  expect(got[0]).toStartWith("usage: kumu copy-template <template-doc.json> --out <dir>");
+  expect(got[0]).toStartWith("usage: kumu copy-template <template-doc.md> --out <dir>");
   expect(got[0]).toContain("--lang <language>");
   expect(got[0]).not.toContain("--composer");
 });
@@ -418,17 +431,16 @@ test("copy-template のヘルプは統合 CLI の呼び出し方と文書用の�
 test("文書のコマンドに渡す文書のオプション（--lang）は、kumu の側で止めない", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-cli-args-")), cwd = process.cwd();
   try {
-    const tpl = join(dir, "tpl.json");
-    writeFileSync(join(dir, "body.md"), "本文\n");
-    writeFileSync(tpl, JSON.stringify({apiVersion:"docs/v1",kind:"document",name:"テンプレート",body:["body.md"]}));
+    const tpl = join(dir, "tpl.md");
+    writeFileSync(tpl, documentSource({apiVersion:"docs/v1",kind:"document",name:"テンプレート"}, "本文\n"));
     process.chdir(dir);
     console.log = () => {};
     await expect(main(["init", tpl, "--out", join(dir, "out")])).rejects.toThrow("kumu copy-template");
     expect(existsSync(join(dir, "out"))).toBe(false);
     await expect(main(["copy-template", tpl, "--out", join(dir, "out"), "--force"])).rejects.toThrow("copy-template does not accept");
     expect(existsSync(join(dir, "out"))).toBe(false);
-    await main(["copy-template", tpl, "--out", join(dir, "out"), "--lang", "en"]); // docs に渡り、Google を呼ばずに doc.json と本文を書く
-    expect(existsSync(join(dir, "out/doc.json"))).toBe(true);
+    await main(["copy-template", tpl, "--out", join(dir, "out"), "--lang", "en"]); // docs に渡り、Google を呼ばずに doc.md と本文を書く
+    expect(existsSync(join(dir, "out/doc.md"))).toBe(true);
   } finally {
     process.chdir(cwd);
     rmSync(dir, { recursive: true, force: true });

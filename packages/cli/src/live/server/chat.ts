@@ -125,9 +125,9 @@ async function claude(skill: Skill, path: string, prompt: string, images: Return
   }
   const { query } = await import("@anthropic-ai/claude-agent-sdk");
   const docsGuide = skill === "kumu-docs"
-    ? " The file is the document manifest. selection.sources identifies the source locations for the visible page. To edit the document body, edit the Markdown files listed in the manifest's body field."
+    ? " The file is Markdown with YAML front matter. Edit the body below the closing --- in the same file. selection.sources identifies the source locations for the visible page."
     : "";
-  const lintTarget = skill === "kumu-docs" ? "the manifest or Markdown files" : "JSON files";
+  const lintTarget = skill === "kumu-docs" ? "the document" : "JSON files";
   const messages = query({
     prompt: input(),
     options: {

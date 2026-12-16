@@ -2,6 +2,8 @@
 
 ## Next release notes
 
+- **Breaking (Docs).** Replace `doc.json` with a [Markdown document](../skills/kumu-docs/references/document.md) such as `doc.md`. Put the settings between YAML front matter delimiters, keeping `apiVersion: docs/v1`, `kind: document`, `name` and any `remote.google.fileId`. Combine all Markdown files in their original order below the closing delimiter, separating chapters with blank lines. If a later file starts with text that should form its own section, add a heading before that text and move any opening `<!-- facts: … -->` directly below it. Blank lines alone keep the text in the preceding section. Remove `body` and adjust relative image paths to the new document location. Update command arguments and lint hooks to use the Markdown path. Theme files remain JSON.
+
 - [Claude Code Channels](../skills/kumu-core/references/live.md#claude-code-channels) can receive chat from Slides, Canvas and Docs via `kumu mcp --claude-channel`. Each connection opens private previews. The chat panel shows the verified Claude Code conversation, including earlier messages about other files in that session. Keep preview URLs private. Permission prompts stay in the terminal.
 
 - **Breaking (deck-flow example).** The bundled [deck-flow](../skills/kumu-flow-builder/examples/deck-flow.workflow.json) now handles slides only. Refresh the installed definition for new runs. Step IDs have changed, and `Count slides` takes `done` with a page count. Saved runs keep their original graph.

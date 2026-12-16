@@ -1,3 +1,13 @@
+---
+name: 試し_Lakebase の検討｜Internal Only
+cover:
+  lines:
+    - Lakebase の導入の検討
+    - 提案書
+  left: Acme 株式会社
+apiVersion: docs/v1
+kind: document
+---
 <!-- 組まない覚え書き -->
 # 1. 要旨
 

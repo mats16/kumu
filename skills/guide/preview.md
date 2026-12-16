@@ -22,6 +22,6 @@ If a font or icon cannot be loaded, allow the initial download or populate the c
 kumu live deck.json
 ```
 
-The local preview follows saved changes. Substitute `doc.json` or `canvas.json` to review other formats. Run `kumu live` without a filename to open the picker. The default chat uses Claude and can edit files or run commands. For a separate agent, [feedback mode](../kumu-slides/references/live.md) queues instructions for that agent to retrieve.
+The local preview follows saved changes. Substitute `doc.md` or `canvas.json` to review other formats. Run `kumu live` without a filename to open the picker. The default chat uses Claude and can edit files or run commands. For a separate agent, [feedback mode](../kumu-slides/references/live.md) queues instructions for that agent to retrieve.
 
 See the [lint reference](../kumu-slides/references/lint.md) and [visual checklist](../kumu-slides/references/visual-review.md).

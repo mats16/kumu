@@ -58,7 +58,7 @@ test("同梱の deck-flow は規模別の分岐、並行レビュー、修正と
     }
     return current(run);
   }
-  expect(JSON.stringify(graph)).not.toMatch(/doc\.json|document/i);
+  expect(JSON.stringify(graph)).not.toMatch(/doc\.md|document/i);
   expect(follow("Review outline").ready).toEqual(["Review outline", "Verify outline facts"]);
   expect(follow("Write slides").states["Sketch outline"]!.status).toBe("completed");
   expect(follow("Write slides", 11).states["Outline each slide"]!.status).toBe("completed");

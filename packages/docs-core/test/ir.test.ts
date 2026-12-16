@@ -23,7 +23,7 @@ test("Windows の画像パスも原稿配下は相対、原稿外と assets は�
   const files = new Set(["C:\\draft\\sub\\a.png", "C:\\draft\\logo.png", "D:\\assets\\b.png"]);
   const fs = { ...memoryFs(), ...win32, exists: (p: string) => files.has(p) };
   const d = new Doc("題", { theme: defaultTheme(), fs, base: "C:\\draft", assetsDirs: ["D:\\assets"] });
-  d.imageBase = "C:\\draft\\sub"; d.image("a.png"); d.imageBase = undefined;
+  d.image("sub/a.png");
   d.cover(["表紙"], null, "C:\\draft\\logo.png"); d.image("b.png");
   expect(d.blocks[0]).toMatchObject({ src: "sub/a.png" });
   expect(d.blocks[1]).toMatchObject({ logo: "logo.png" });

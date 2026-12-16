@@ -1,3 +1,4 @@
+import { documentSource } from "@kumu/docs-core/frontmatter";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -21,10 +22,11 @@ const quiet = async (fn: () => Promise<number>) => {
   try { expect(await fn()).toBe(0); return out.join(""); } finally { process.stdout.write = write; }
 };
 
+const saveDoc = (file: string, text: string) => writeFileSync(file, documentSource({ apiVersion: "docs/v1", kind: "document", name: "報告" }, text));
+
 test("Docs は Google 認証や composer なしで WebP・変更差分・単一 HTML を生成する", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-preview-")), file = join(dir, "doc.json"), old = process.env.KUMU_COMPOSER;
-  writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] }));
-  writeFileSync(join(dir, "body.md"), "# 要旨\n\n本文です。\n\n\\newpage\n\n# 次の節\n\n次の本文です。\n");
+  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-preview-")), file = join(dir, "doc.md"), old = process.env.KUMU_COMPOSER;
+  writeFileSync(file, documentSource({ apiVersion: "docs/v1", kind: "document", name: "題" }, "# 要旨\n\n本文です。\n\n\\newpage\n\n# 次の節\n\n次の本文です。\n"));
   process.env.KUMU_COMPOSER = "/missing/composer.ts";
   try {
     const args = ["render", file, "--out", join(dir, "render"), "--changed"];
@@ -50,7 +52,7 @@ test("Docs の出力指定の誤りは原稿を読む前に止める", async () 
 });
 
 test("プレビューは同じ URL の寸法と画素を一度の取得でそろえ、次の描画では失敗も取り直す", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-images-")), file = join(dir, "doc.json"), counts = new Map<string, number>();
+  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-images-")), file = join(dir, "doc.md"), counts = new Map<string, number>();
   let failed = true;
   const png = Buffer.alloc(24); png.set([137, 80, 78, 71, 13, 10, 26, 10]); png.writeUInt32BE(200, 16); png.writeUInt32BE(100, 20);
   const server = Bun.serve({ port: 0, fetch(req) {
@@ -60,8 +62,7 @@ test("プレビューは同じ URL の寸法と画素を一度の取得でそろ
   } });
   const url = `http://127.0.0.1:${server.port}/image.png`, retry = `http://127.0.0.1:${server.port}/retry.png`;
   try {
-    writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", cover: { lines: ["題"], logo: url }, body: ["body.md"] }));
-    writeFileSync(join(dir, "body.md"), `![図](${url})\n\n![同じ図](${url})\n\n![再試行](${retry})\n\n![同じ再試行](${retry})\n`);
+    writeFileSync(file, documentSource({ apiVersion: "docs/v1", kind: "document", name: "題", cover: { lines: ["題"], logo: url } }, `![図](${url})\n\n![同じ図](${url})\n\n![再試行](${retry})\n\n![同じ再試行](${retry})\n`));
     const doc = compileDocument(file, { fs: nodeFs() }), warnings: string[] = [];
     const first = await documentPreview(doc, { warn: (w) => warnings.push(w.message) });
     expect(counts.get("/image.png")).toBe(1); expect(counts.get("/retry.png")).toBe(1);
@@ -80,9 +81,8 @@ test("プレビューは同じ URL の寸法と画素を一度の取得でそろ
 });
 
 test("文書の live は欠落画像の追加・削除・再配置から復帰し、本文保存でも Viewer を更新する", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-live-")), file = join(dir, "doc.json"), body = join(dir, "body.md"), image = join(dir, "later.gif");
-  writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] }));
-  writeFileSync(body, "更新前の本文。\n\n![図](later.gif)\n");
+  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-live-")), file = join(dir, "doc.md"), image = join(dir, "later.gif");
+  saveDoc(file, "更新前の本文。\n\n![図](later.gif)\n");
   const server = await startLive(["live", file, "--port", "0", "--no-open"]);
   try {
     const { url } = server;
@@ -99,7 +99,7 @@ test("文書の live は欠落画像の追加・削除・再配置から復帰�
     await waitFor(500, "Asset not found");
     writeFileSync(image, gif);
     await waitFor(200, "更新前の本文。");
-    writeFileSync(body, "更新後の本文。\n");
+    saveDoc(file, "更新後の本文。\n");
     await waitFor(200, "更新後の本文。");
     await events.close();
   } finally { await server.stop(); rmSync(dir, { recursive: true, force: true }); }
@@ -114,15 +114,14 @@ test("live の言語設定を分けても書体はテスト共通のキャッシ
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-async function withLiveDoc(text: string, run: (browser: Awaited<ReturnType<typeof openChrome>>, body: string, setMargin: (mm: number) => void) => Promise<void>) {
+async function withLiveDoc(text: string, run: (browser: Awaited<ReturnType<typeof openChrome>>, file: string, setMargin: (mm: number) => void) => Promise<void>) {
   // 初回の書体取得をサーバーの起動待ちに含めない。
   await fetchFonts(fontsCacheDir());
-  const dir = mkdtempSync(join(tmpdir(), "kumu-live-docs-")), file = join(dir, "doc.json"), body = join(dir, "body.md");
+  const dir = mkdtempSync(join(tmpdir(), "kumu-live-docs-")), file = join(dir, "doc.md");
   const theme = join(dir, "standard.json");
   const setMargin = (mm: number) => writeFileSync(theme, JSON.stringify({ apiVersion: "docs/v1", kind: "theme", margins: [25, mm] }));
   setMargin(30);
-  writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "報告", body: ["body.md"] }));
-  writeFileSync(body, text);
+  saveDoc(file, text);
   const server = await startLive(["live", file, "--theme-file", theme, "--no-open", "--port", "0"], { home: japaneseHome(dir) });
   try {
     const browser = await openChrome(join(dir, "profile"));
@@ -130,19 +129,19 @@ async function withLiveDoc(text: string, run: (browser: Awaited<ReturnType<typeo
       await browser.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
       await browser.open(server.url);
       await browser.until(`!!document.querySelector('main svg[data-kumu-id]')`, "用紙が出ない");
-      await run(browser, body, setMargin);
+      await run(browser, file, setMargin);
     } finally { await browser.close(); }
   } finally { await server.stop(); rmSync(dir, { recursive: true, force: true }); }
 }
 
 test.skipIf(!existsSync(CHROME))("文書の live は更新後も入力中のページ番号を保ち、表示幅に応じて倍率ボタンを切り替える", async () => {
   const text = "# 最初\n\n本文。\n\n\\newpage\n\n# 最後\n\n末尾。";
-  await withLiveDoc(text, async ({ click, key, send, evaluate, until }, body) => {
+  await withLiveDoc(text, async ({ click, key, send, evaluate, until }, file) => {
     const field = 'input[aria-label="ページ番号"]';
     const value = `document.querySelector('${field}').value`;
     await click(field);
     await key("2");
-    writeFileSync(body, text + "\n\n追記。");
+    saveDoc(file, text + "\n\n追記。");
     await until(`document.querySelector('main').textContent.includes('追記。')`, "入力中に更新が届かない");
     expect(await evaluate(value)).toBe("2");
     await key("Enter");
@@ -207,7 +206,7 @@ test.skipIf(!existsSync(CHROME))("狭い画面でも文書のツールバーが�
 
 test.skipIf(!existsSync(CHROME))("文書の live は用紙を縦に並べ、目次で選んだ場所と倍率を保存後も保つ", async () => {
   const text = "# 要旨\n\n本文。\n\n\\newpage\n\n## 次の節\n\n更新前。\n\n### 詳細\n\n続き。\n";
-  await withLiveDoc(text, async (browser, body, setMargin) => {
+  await withLiveDoc(text, async (browser, file, setMargin) => {
     const { evaluate, until, click } = browser;
     expect(await evaluate(`document.querySelectorAll('main svg[data-kumu-id]').length`)).toBe(2);
     expect(await evaluate(`document.querySelector('main textarea, [contenteditable], .live-chat:not([hidden]), .kumu-docs-readonly, .kumu-viewer')`)).toBeNull();
@@ -227,7 +226,7 @@ test.skipIf(!existsSync(CHROME))("文書の live は用紙を縦に並べ、目�
     await click('button[aria-label="拡大"]');
     await until(`${last}.width > ${width} && Math.abs(${heading} - ${before}) < 5`, "拡大で見出しの位置がずれた");
     const top = await evaluate<number>(`${last}.top`);
-    writeFileSync(body, text.replace("更新前", "保存後"));
+    saveDoc(file, text.replace("更新前", "保存後"));
     await until(`document.querySelector('main').textContent.includes('保存後')`, "本文が更新されない");
     expect(await evaluate(`[location.hash, ${last}.width > ${width}, ${last}.top]`)).toEqual(["#p2", true, top]);
     await click('button[aria-label="前のページ"]');
@@ -242,7 +241,7 @@ test.skipIf(!existsSync(CHROME))("文書の live は用紙を縦に並べ、目�
     await until(`${first}.height < 600`, "2 ページが見える倍率にならない");
     await evaluate(`document.querySelector("main").scrollTop = 100000`);
     await until(`location.hash === '#p2' && document.querySelector('input[aria-label="ページ番号"]').value === '2'`, "スクロールでページ番号が変わらない");
-    writeFileSync(body, text.replace("更新前", "末尾で保存"));
+    saveDoc(file, text.replace("更新前", "末尾で保存"));
     await until(`document.querySelector('main').textContent.includes('末尾で保存')`, "末尾での更新が届かない");
     expect(await evaluate(`location.hash`)).toBe("#p2");
 
@@ -264,12 +263,12 @@ test.skipIf(!existsSync(CHROME))("文書の live は用紙を縦に並べ、目�
     setMargin(12);
     await until(`${pan} < ${initial} - 50 && ${visible}`, "余白を狭めると見出しが左に隠れた");
     await evaluate(`${pan} = 80`);
-    writeFileSync(body, text.replace("更新前", "横移動後に保存"));
+    saveDoc(file, text.replace("更新前", "横移動後に保存"));
     await until(`document.querySelector('main').textContent.includes('横移動後に保存')`, "横移動後の更新が届かない");
     expect(await evaluate(pan)).toBe(80);
     await evaluate(`document.querySelector('main').scrollTop += ${heading} - document.querySelector('main').getBoundingClientRect().top - 50`);
     await until(`!!document.querySelector('nav button:last-child[aria-current]')`, "見えている見出しが選ばれない");
-    writeFileSync(body, text.replace("更新前", "見出しの手前で保存"));
+    saveDoc(file, text.replace("更新前", "見出しの手前で保存"));
     await until(`document.querySelector('main').textContent.includes('見出しの手前で保存')`, "見出しの手前での更新が届かない");
     expect(await evaluate(`document.querySelector('nav button:last-child').getAttribute('aria-current')`)).toBe("location");
     await browser.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
@@ -278,19 +277,19 @@ test.skipIf(!existsSync(CHROME))("文書の live は用紙を縦に並べ、目�
     await evaluate(`document.querySelector('main').scrollLeft = 100000`);
     await click("nav button");
     await until(`document.querySelector('nav').hidden && ${visible}`, "目次を閉じると見出しが左に隠れた");
-    writeFileSync(body, "見出しのない本文。");
+    saveDoc(file, "見出しのない本文。");
     await until(`location.hash === '#p1' && document.querySelector('nav[aria-label="ページ一覧"]')?.querySelectorAll('button').length === 1`, "見出しがない文書のページ一覧が出ない");
   });
 }, 45_000);
 
 test.skipIf(!existsSync(CHROME))("文書の live は保存で移動した見出しを追い、ページ移動では前の節の続きを区別する", async () => {
   const text = "## 詳細\n\n前の節。\n\n# 導入\n\n本文。\n\n## 詳細\n\n次の節。\n\n\\newpage\n\n末尾。";
-  await withLiveDoc(text, async ({ click, until, evaluate }, body) => {
+  await withLiveDoc(text, async ({ click, until, evaluate }, file) => {
     const selected = `document.querySelector('nav button[aria-current] span')?.textContent`;
     await click("nav button:last-child");
     await until(`!!document.querySelector('nav button:last-child[aria-current]')`, "同名の見出しを選べない");
     const longer = text.replace("本文。", "本文。\n\n\\newpage\n\n" + "導入の続き。\n\n".repeat(12));
-    writeFileSync(body, longer);
+    saveDoc(file, longer);
     await until(`document.querySelectorAll('main section').length === 3`, "改ページが反映されない");
     expect(await evaluate(`[location.hash, document.querySelector('nav button:last-child').getAttribute('aria-current')]`)).toEqual(["#p2", "location"]);
 
@@ -299,17 +298,16 @@ test.skipIf(!existsSync(CHROME))("文書の live は保存で移動した見出�
     await click("nav button:last-child");
     await click('button[aria-label="前のページ"]');
     await click('button[aria-label="次のページ"]');
-    writeFileSync(body, longer.replace("本文。", "追記。"));
+    saveDoc(file, longer.replace("本文。", "追記。"));
     await until(`document.querySelector('main').textContent.includes('追記。')`, "追記が届かない");
     expect(await evaluate(`[location.hash, ${selected}]`)).toEqual(["#p2", "導入"]);
   });
 }, 45_000);
 
 test.skipIf(!existsSync(CHROME))("A4 Viewer は縦横比を保って画面に収まり、次ページへ送れる", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-browser-")), file = join(dir, "doc.json");
+  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-browser-")), file = join(dir, "doc.md");
   try {
-    writeFileSync(file, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] }));
-    writeFileSync(join(dir, "body.md"), "# 要旨\n\n最初のページ。\n\n\\newpage\n\n次のページ。\n");
+    writeFileSync(file, documentSource({ apiVersion: "docs/v1", kind: "document", name: "題" }, "# 要旨\n\n最初のページ。\n\n\\newpage\n\n次のページ。\n"));
     const path = (await quiet(() => main(["html", file, "--out", join(dir, "html")]))).trim();
     const script = `setTimeout(async () => {
       await document.fonts.ready;

@@ -15,7 +15,7 @@ const sections = [
   ] },
   { en: "Create", ja: "資料を作る", pages: [
     ["slides", "Slides", "スライド", "Add a diagram, choose a theme and render pages"],
-    ["documents", "Documents", "文書", "Write a docs/v1 manifest and Markdown body"],
+    ["documents", "Documents", "文書", "Write Markdown with docs/v1 YAML front matter"],
     ["canvas", "Canvas", "ホワイトボード", "Connect nodes in canvas/v1 and export a board"],
     ["research", "Sources and images", "出典と画像", "Search local files, cite facts and reuse assets"],
   ] },

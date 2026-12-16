@@ -1,3 +1,4 @@
+import { documentSource } from "../src/frontmatter.ts";
 import { expect, test } from "bun:test";
 import { KumuError } from "@kumu/core/errors";
 import { memoryFs } from "@kumu/core/fs";
@@ -60,9 +61,8 @@ test("強調内のコードとエスケープの閉じタグを文字として�
   expect(runs("<mark>tick ` and slash \\q</mark>")).toEqual([["tick ` and slash \\q", emph]]);
 });
 
-const compile = (body: string) => compileDocument("doc.json", { fs: memoryFs({
-  "doc.json": JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] }),
-  "body.md": body,
+const compile = (body: string) => compileDocument("doc.md", { fs: memoryFs({
+  "doc.md": documentSource({ apiVersion: "docs/v1", kind: "document", name: "題" }, body),
 }) });
 
 test("Markdown の見出し・本文・箇条書き・表にも強調と段落内改行を反映する", () => {
@@ -81,6 +81,6 @@ test("記法のエラーに本文のファイルと行を付ける", () => {
     let error: unknown;
     try { compile(body); } catch (e) { error = e; }
     expect(error).toBeInstanceOf(KumuError);
-    expect((error as KumuError).origin).toMatchObject({ file: "body.md", line: 1 });
+    expect((error as KumuError).origin).toMatchObject({ file: "doc.md", line: 6 });
   }
 });

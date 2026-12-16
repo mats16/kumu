@@ -36,7 +36,7 @@ Slides defines `SLIDES_RULES` in `@kumu/slides-core/lint-rules`. Docs defines `R
 
 `@kumu/core/suppress` owns `validateSuppressions`, `applySuppressions` and `suppressType`.
 
-- The `suppress` array in `deck.json`, page JSON and `doc.json` takes `{ rule, reason, match? }`. A reason must contain non-whitespace text. Reject unknown IDs with a suggestion from a matching suffix or `nearKey`. Reject suppression of errors and `build/unused-suppress`.
+- The `suppress` array in `deck.json`, page JSON and `doc.md` takes `{ rule, reason, match? }`. A reason must contain non-whitespace text. Reject unknown IDs with a suggestion from a matching suffix or `nearKey`. Reject suppression of errors and `build/unused-suppress`.
 - Keep suppressed diagnostics in `suppressed` with `reason` and `scope` (`"deck" | "page" | "document"`). JSON, `--brief` and the HTML checks panel always show them. `--no-suppress` reports all findings in full.
 - Report unmatched entries as `build/unused-suppress` warnings. Exclude layers that did not run, such as Google rules during local checks or viewer-only rules in the CLI. Suppressions never change the page hash.
 

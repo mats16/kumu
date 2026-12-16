@@ -1,4 +1,4 @@
-// kumu live をファイルなしで呼んだとき、指定したフォルダ以下の kumu の JSON から開くものをブラウザーで選ばせる。
+// kumu live をファイルなしで呼んだとき、指定したフォルダ以下の kumu の原稿 から開くものをブラウザーで選ばせる。
 import { lstatSync, readdirSync, realpathSync } from "node:fs";
 import { basename, join, relative, sep } from "node:path";
 import { KumuError } from "@kumu/core/errors";
@@ -41,7 +41,7 @@ export function newInputs(dir: string): NewCandidate[] {
   return [
     { create: { cover: unused("01-cover") }, kind: "slides", file: unused("deck"), title: "" },
     { create: {}, kind: "canvas", file: unused("canvas"), title: "" },
-    { create: { body: unused("body", ".md") }, kind: "docs", file: unused("doc"), title: "" },
+    { create: {}, kind: "docs", file: unused("doc", ".md"), title: "" },
   ];
 }
 

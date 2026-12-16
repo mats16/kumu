@@ -60,7 +60,7 @@
         },
         {
          "type": "tag",
-         "text": "doc.json + Markdown",
+         "text": "doc.md",
          "h": 0.73,
          "backgroundColor": "CARD"
         },

@@ -45,11 +45,10 @@ export interface DocumentIR {
   readonly blocks: readonly DocBlock[];
   readonly warnings: readonly DocumentWarning[];
   readonly readFiles: readonly string[];
-  /** doc.json の refs が指す台帳 */
+  /** doc.md の refs が指す台帳 */
   readonly refs?: ReferenceScope;
   readonly factBindings: readonly FactBinding[];
-  /** 本文ファイルごとの最初のブロック（節はここと見出しで区切る） */
-  readonly fileStarts: readonly number[];
+  readonly bodyStart: number;
 }
 export const paragraphStyle = (b: Extract<DocBlock, { runs: Run[] }>): StyleName => b.kind === "heading" ? `HEADING_${b.level}` : b.kind === "title" ? "TITLE" : b.kind === "subtitle" ? "SUBTITLE" : "NORMAL_TEXT";
 
@@ -96,9 +95,9 @@ export interface DocOptions {
   fs?: VirtualFS;
   /** 図表の題の言語（ja なら「表 1　…」、ほかは「Table 1. …」） */
   lang?: string;
-  /** 手元の画像のパスを解くフォルダ（doc.json のフォルダ） */
+  /** 手元の画像のパスを解くフォルダ（doc.md のフォルダ） */
   base?: string;
-  /** doc.json のフォルダにない画像を探すフォルダ（ワークスペースの assets/ など） */
+  /** doc.md のフォルダにない画像を探すフォルダ（ワークスペースの assets/ など） */
   assetsDirs?: string[];
   /** mermaid の図を PNG に描き、base からのパスを返す（mermaid.ts の mermaidPng） */
   renderDiagram?: (code: string, theme: Theme) => string;
@@ -111,15 +110,13 @@ export class Doc implements DocumentIR {
   suppress?: readonly Suppression[];
   manifestFile?: string;
   origin?: SourceOrigin;
-  imageBase?: string;
-  fileStart = 0;
-  fileStarts: number[] = [];
+  bodyStart = 0;
   refs?: ReferenceScope;
   factBindings: FactBinding[] = [];
   readonly fs: VirtualFS;
   blocks: DocBlock[] = [];
   warnings: DocumentWarning[] = [];
-  meta: DocumentMeta = {}; // doc.json の先頭（compileDocument）
+  meta: DocumentMeta = {}; // doc.md の先頭（compileDocument）
   fig = 0;
   tab = 0;
   readonly name: string;
@@ -166,7 +163,7 @@ export class Doc implements DocumentIR {
   /** 直前の本文の段落（「次のとおりです。」などの前置き）を、次の箇条書き・表と同じページに置く。 */
   keepLead(): void {
     const b = this.blocks.at(-1);
-    if (this.blocks.length > this.fileStart && b?.kind === "paragraph" && !b.keepWithNext) b.keepWithNext = true;
+    if (this.blocks.length > this.bodyStart && b?.kind === "paragraph" && !b.keepWithNext) b.keepWithNext = true;
   }
 
   bullets(items: string[], numbered = false): void {
@@ -209,7 +206,7 @@ export class Doc implements DocumentIR {
     this.add({ kind: "table", rows: rows.map((r) => [...r.map((c) => runs(c, {}, this.origin)), ...Array.from({ length: n - r.length }, (): Run[] => [])]), caption, widths });
   }
 
-  /** 図。src は URL（SVG は PNG にする）か、doc.json のフォルダからのパスか、assets の中のパス。width は mm（本文の幅 150 mm で書く）。 */
+  /** 図。src は URL（SVG は PNG にする）か、doc.md のフォルダからのパスか、assets の中のパス。width は mm（本文の幅 150 mm で書く）。 */
   image(src: string, caption: string | null = null, width = 120): void {
     if (!Number.isFinite(width) || width <= 0) throw new KumuError("Figure width must be a finite positive number");
     const T = this.theme.textMm;
@@ -230,7 +227,7 @@ export class Doc implements DocumentIR {
     if (width !== null && (!Number.isFinite(width) || width <= 0)) throw new KumuError("Figure width must be a finite positive number");
     const path = this.o.renderDiagram?.(code, this.theme) ?? "";
     if (!path || !this.fs.exists(this.path(path))) {
-      this.warn("Skipped text size and width checks for the unrendered Mermaid diagram. Run kumu render doc.json --out <dir> and check again.", "build/diagram-unrendered");
+      this.warn("Skipped text size and width checks for the unrendered Mermaid diagram. Run kumu render doc.md --out <dir> and check again.", "build/diagram-unrendered");
       if (caption) caption = (this.lang === "ja" ? `図 ${++this.fig}　` : `Figure ${++this.fig}. `) + caption;
       this.add({ kind: "image", src: path, caption, widthMm: Math.min((width ?? 120) * this.theme.scale, this.theme.textMm), diagram: true });
       return;
@@ -239,22 +236,20 @@ export class Doc implements DocumentIR {
     const w = Math.min(width ? width * this.theme.scale : natural, this.theme.textMm);
     const got = (this.theme.styles.NORMAL_TEXT[0] * w) / natural;
     if (got < SMALL_PT) this.warn(`Scaling the Mermaid diagram to ${roundHalfEven(w).toFixed(0)} mm reduces its text to ${roundHalfEven(got, 1).toFixed(1)}pt (below 9pt). Change direction (flowchart LR to TB) or split the diagram.`, "layout/min-size");
-    const previous = this.imageBase;
-    this.imageBase = this.base;
-    try { this.image(path, caption, w / this.theme.scale); } finally { this.imageBase = previous; }
+    this.image(path, caption, w / this.theme.scale);
   }
 
   pagebreak(): void {
     this.add({ kind: "pageBreak" });
   }
 
-  /** 手元の画像のパス（doc.json のフォルダから）。 */
+  /** 手元の画像のパス（doc.md のフォルダから）。 */
   path(p: string): string {
     return this.fs.resolve(this.base, p);
   }
 
   private asset(p: string): string {
-    const abs = this.fs.resolve(this.imageBase ?? this.base, p);
+    const abs = this.fs.resolve(this.base, p);
     if (this.fs.exists(abs)) {
       const base = this.fs.resolve(this.base);
       this.readFiles.push(abs);

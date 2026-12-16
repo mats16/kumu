@@ -1,3 +1,4 @@
+import { documentSource } from "../src/frontmatter.ts";
 import { expect, test } from "bun:test";
 import { memoryFs } from "@kumu/core/fs";
 import { compileDocument } from "../src/compile-document.ts";
@@ -10,23 +11,22 @@ const ledger = JSON.stringify({ apiVersion: "refs/v1", kind: "refs",
     F1: { claim: "同じハードウェアで集計が最大 3.2倍", category: "number", basis: { refs: ["S1"] }, verifiedAt: "2026-12-01" },
     F2: { claim: "売上が 3.2倍", category: "number", basis: { refs: ["S1"] } },
   } });
-const compile = (md: string | string[], doc: Record<string, unknown> = { refs: "refs.json" }, applyTheme = true) => {
-  const bodies = Array.isArray(md) ? md : [md];
-  return compileDocument("doc.json", { applyTheme, fs: memoryFs({
-    "doc.json": JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: bodies.map((_, i) => `${i}.md`), ...doc }),
-    "refs.json": ledger, ...Object.fromEntries(bodies.map((b, i) => [`${i}.md`, b])),
+const compile = (md: string, doc: Record<string, unknown> = { refs: "refs.json" }, applyTheme = true) => {
+  return compileDocument("doc.md", { applyTheme, fs: memoryFs({
+    "doc.md": documentSource({ apiVersion: "docs/v1", kind: "document", name: "題", ...doc }, md),
+    "refs.json": ledger,
   }) });
 };
 
 test("節は見出しかファイルの先頭から次の見出しまで。子の見出しは親の facts を引き継がない", () => {
-  const d = compile(["冒頭の 3.2倍。\n\n# 速さ\n<!-- facts: F1 -->\n\n最大 3.2倍。\n\n## 内訳\n\n3.2倍。\n", "<!-- facts: F2 -->\n売上は 3.2倍。\n"]);
-  expect(docSections(d).map((s) => [s.title, s.factIds])).toEqual([["(opening)", undefined], ["速さ", ["F1"]], ["内訳", undefined], ["(opening)", ["F2"]]]);
+  const d = compile("冒頭の 3.2倍。\n\n# 速さ\n<!-- facts: F1 -->\n\n最大 3.2倍。\n\n## 内訳\n\n3.2倍。\n\n# 売上\n<!-- facts: F2 -->\n売上は 3.2倍。\n");
+  expect(docSections(d).map((s) => [s.title, s.factIds])).toEqual([["(opening)", undefined], ["速さ", ["F1"]], ["内訳", undefined], ["売上", ["F2"]]]);
   const ds = lintDocReferences(d, { today: "2026-12-02" });
-  expect(ds.map((x) => [x.rule, x.message.split(":")[0]])).toEqual([["ref/no-facts", "(opening)"], ["ref/no-facts", "内訳"], ["ref/unverified-fact", "(opening)"]]);
+  expect(ds.map((x) => [x.rule, x.message.split(":")[0]])).toEqual([["ref/no-facts", "(opening)"], ["ref/no-facts", "内訳"], ["ref/unverified-fact", "売上"]]);
   // 候補は数字が同じ事実をすべて出し、選び方を案内する
   expect(ds[1]!.message).toContain('Candidates for "3.2倍": F1 "同じハードウェアで集計が最大 3.2倍" (公式), F2 "売上が 3.2倍" (公式)');
   expect(ds[1]!.message).toContain("the section's <!-- facts: … -->");
-  expect(ds[1]!.origin).toEqual({ file: "0.md", pointer: "", line: 8 });
+  expect(ds[1]!.origin).toEqual({ file: "doc.md", pointer: "", line: 14 });
 });
 
 test("社外向けでは公開でない出典へのリンクを止める", () => {
@@ -48,7 +48,7 @@ test("facts のコメントの書き損じ・置き場所・未知の ID・台�
     ["# 速さ\n<!-- facts: F9 -->\n", 'Unknown ID "F9" in facts'],
     ["# 速さ\n<!-- facts: F1\n\n製品を提供。\n", "Unclosed comment"],
   ] as const) expect(() => compile(md), md).toThrow(message);
-  expect(() => compile("# 速さ\n<!-- facts: F1 -->\n", {})).toThrow("Missing refs in doc.json");
+  expect(() => compile("# 速さ\n<!-- facts: F1 -->\n", {})).toThrow("Missing refs in doc.md");
   // 普通のコメントは今までどおり読み飛ばす
   expect(() => compile("# 速さ\n<!-- factory の話 -->\n<!-- メモ -->\n")).not.toThrow();
   // コードの中の facts のコメントは見本の文字で、紐付けではない
@@ -56,7 +56,7 @@ test("facts のコメントの書き損じ・置き場所・未知の ID・台�
   expect(code.factBindings).toEqual([]);
 });
 
-test("doc.json の古い名前は新しい名前を示して止める。台帳のない文書は ref の点検をしない", () => {
+test("doc.md の古い名前は新しい名前を示して止める。台帳のない文書は ref の点検をしない", () => {
   expect(() => compile("# 題\n", { source: "https://docs.google.com/document/d/x" })).toThrow("Did you mean original?");
   expect(() => compile("# 題\n", { references_file: "refs.json" })).toThrow("Did you mean refs?");
   expect(lintDocReferences(compile("# 速さ\n\n3.2倍。\n", {}))).toEqual([]);
@@ -77,12 +77,10 @@ test("図を省くテンプレートの読み方でも冒頭節の事実を検�
   const diagram = "<!-- facts: F1 -->\n\n```mermaid\nflowchart LR; A --> B\n```\n";
   expect(compile(diagram, { refs: "refs.json" }, false).blocks).toEqual([]);
   const next = "# 次の節\n<!-- facts: F2 -->\n本文。\n";
-  for (const bodies of [diagram + next, [diagram, next]]) {
-    const d = compile(bodies, { refs: "refs.json" }, false);
-    expect(docSections(d).map((s) => [s.title, s.factIds])).toEqual([["次の節", ["F2"]]]);
-  }
+  const d = compile(diagram + next, { refs: "refs.json" }, false);
+  expect(docSections(d).map((s) => [s.title, s.factIds])).toEqual([["次の節", ["F2"]]]);
   expect(() => compile(diagram.replace("F1", "F9"), { refs: "refs.json" }, false)).toThrow('Unknown ID "F9" in facts');
-  expect(() => compile(diagram, {}, false)).toThrow("Missing refs in doc.json");
+  expect(() => compile(diagram, {}, false)).toThrow("Missing refs in doc.md");
   expect(docSections(compile(diagram + "\n本文。\n", { refs: "refs.json" }, false)).map((s) => s.factIds)).toEqual([["F1"]]);
 });
 
@@ -92,7 +90,7 @@ test("コード内の閉じていない HTML コメントは後続の節や fact
   const d = compile(example + "# 提供状況\n<!-- facts: F2 -->\n製品を提供。\n");
   expect(docSections(d).map((s) => [s.title, s.factIds])).toEqual([["(opening)", undefined], ["提供状況", ["F2"]]]);
   expect(d.blocks[0]).toMatchObject({ kind: "code", text: "<!--" });
-  expect(d.factBindings[0]!.origin.line).toBe(6);
+  expect(d.factBindings[0]!.origin.line).toBe(12);
   expect(lintDocReferences(d).map((x) => x.rule)).toContain("ref/unverified-fact");
   expect(() => compile(example + "# 題\n<!-- facts: F9 -->\n本文。\n")).toThrow('Unknown ID "F9" in facts');
   expect(() => compile(example + "# 題\n<!-- facts: F2\n本文。\n")).toThrow("Unclosed comment");
@@ -104,7 +102,7 @@ test("通常コメントの閉じ忘れは開始行で止まり、コード本�
   for (const note of ["<!-- editor note", "本文 <!-- editor note"]) {
     let error: unknown;
     try { compile("# 題\n" + note + "\n# 結論\n残す本文。\n"); } catch (e) { error = e; }
-    expect(error).toMatchObject({ message: expect.stringContaining("Unclosed comment"), origin: { file: "0.md", pointer: "", line: 2 } });
+    expect(error).toMatchObject({ message: expect.stringContaining("Unclosed comment"), origin: { file: "doc.md", pointer: "", line: 8 } });
   }
   expect(compile("```html\n<!-- editor note\n```\n# 結論\n残す本文。\n").blocks[0]).toMatchObject({ kind: "code", text: "<!-- editor note" });
 });
@@ -153,10 +151,10 @@ test("後続行の注記は引用・箇条書き・複数行注記でも先に�
   for (const prefix of ["<!-- 注記 --> <!-- 別の注記 -->", "<!-- 複数行\nINTERNAL `note`\n-->"]) {
     const d = compile("未閉じ `\n" + prefix + " # 結論\n<!-- facts: F2 -->\n本文の `code`。\n");
     expect(docSections(d).map((s) => s.title)).toEqual(["(opening)", "結論"]);
-    expect(d.factBindings[0]!.origin.line).toBe(prefix.split("\n").length + 2);
+    expect(d.factBindings[0]!.origin.line).toBe(prefix.split("\n").length + 8);
     expect(JSON.stringify(d.blocks)).not.toContain("INTERNAL");
   }
-  expect(() => compile("未閉じ `\n<!-- 未閉じ注記\n次の `code`。\n")).toThrow("Unclosed comment on line 2");
+  expect(() => compile("未閉じ `\n<!-- 未閉じ注記\n次の `code`。\n")).toThrow("Unclosed comment on line 8");
 });
 
 test("複数行コードの閉じ記号の後にある注記はコードを壊さず、分断されたフェンスは前のコードを閉じない", () => {
@@ -177,5 +175,5 @@ test("長いコード行のコメント開始記号は文字のまま保ち、�
   for (const opener of [notes + " ```js", "`" + notes + "`<!-- 注記 -->`js", " \t\u3000" + notes + "```js"]) {
     expect(compile(opener + "\n" + literal + "\n```\n").blocks[0]).toMatchObject({ kind: "code", text: literal });
   }
-  expect(() => compile("<!--".repeat(16_000))).toThrow("Unclosed comment on line 1");
+  expect(() => compile("<!--".repeat(16_000))).toThrow("Unclosed comment on line 7");
 });

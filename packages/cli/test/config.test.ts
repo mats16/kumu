@@ -1,3 +1,4 @@
+import { documentSource, frontmatter } from "@kumu/docs-core/frontmatter";
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -160,7 +161,7 @@ test("Slides と Docs が同じ設定解決を使い、使わないキーの値�
   expect(slides.status).toBe(0);
   const docs = cli(["themes"], env);
   expect(docs.status).toBe(0);
-  const broken = cli(["lint", "skills/kumu-docs/examples/doc.json"], env);
+  const broken = cli(["lint", "skills/kumu-docs/examples/doc.md"], env);
   expect(broken.status).toBe(2);
   expect(broken.stderr).toContain("/docs/lang");
 });
@@ -229,19 +230,18 @@ test.each(["config", "env", "flag"])("copy-template は %s の既定ロゴをテ
   if (source === "env") env.KUMU_DOCS_LOGO = logo;
   const extra = source === "flag" ? ["--logo", logo] : [];
   const template = join(dir, "template"); mkdirSync(template);
-  const manifest = join(template, "doc.json"), out = join(dir, "out");
-  const meta = { apiVersion: "docs/v1", kind: "document", name: "雛形", cover: { lines: ["題"] }, body: ["body.md"] };
-  writeFileSync(manifest, JSON.stringify(meta));
-  writeFileSync(join(template, "body.md"), "# 要旨\n\n本文です。\n");
+  const manifest = join(template, "doc.md"), out = join(dir, "out");
+  const meta = { apiVersion: "docs/v1", kind: "document", name: "雛形", cover: { lines: ["題"] } };
+  writeFileSync(manifest, documentSource(meta, "# 要旨\n\n本文です。\n"));
   const result = cli(["copy-template", manifest, "--out", out, ...extra], env);
   expect(result.stderr).toBe("");
   expect(result.status).toBe(0);
-  expect(JSON.parse(readFileSync(join(out, "doc.json"), "utf8")).cover).toEqual({ lines: ["題"] });
-  expect(readFileSync(join(out, "body.md"), "utf8")).toContain("本文です");
+  expect(frontmatter(readFileSync(join(out, "doc.md"), "utf8"), "doc.md").data.cover).toEqual({ lines: ["題"] });
+  expect(readFileSync(join(out, "doc.md"), "utf8")).toContain("本文です");
   expect(existsSync(join(out, "logo.png"))).toBe(false);
-  const document = compileDocument(join(out, "doc.json"), { fs: nodeFs(), logo });
+  const document = compileDocument(join(out, "doc.md"), { fs: nodeFs(), logo });
   expect(document.blocks.find((b) => b.kind === "cover")).toMatchObject({ logo });
-  writeFileSync(manifest, JSON.stringify({ ...meta, cover: { ...meta.cover, logo } }));
+  writeFileSync(manifest, documentSource({ ...meta, cover: { ...meta.cover, logo } }));
   const blocked = join(dir, "blocked");
   const explicit = cli(["copy-template", manifest, "--out", blocked, ...extra], env);
   expect(explicit.status).toBe(2);
@@ -274,7 +274,7 @@ test("書体の保存先は設定できず、CLI の --fonts も受け取らな�
   const { env, path } = setup({ fonts: "./fonts" });
   expect(readConfig(env).errors[0]!.origin?.pointer).toBe("/fonts");
   writeFileSync(path, "{}");
-  for (const argv of [["render", "skills/kumu-slides/examples/minimal/deck.json"], ["render", "skills/kumu-docs/examples/doc.json"], ["doctor"]]) {
+  for (const argv of [["render", "skills/kumu-slides/examples/minimal/deck.json"], ["render", "skills/kumu-docs/examples/doc.md"], ["doctor"]]) {
     const result = cli([...argv, "--fonts", "/unused"], env);
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("--fonts");
@@ -318,9 +318,8 @@ test("CLI は既定のテーマを探し、Slides・Canvas・Docs で同じ画�
   const board = cli(["html", canvas, "--out", dir], env);
   expect(board.status, board.stderr).toBe(0);
   expect(readFileSync(join(dir, "index.html"), "utf8")).toContain(logo.toString("base64"));
-  const doc = join(dir, "doc.json");
-  writeFileSync(doc, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "素材", cover: { lines: ["素材"], logo: "acme/logo-color.png" }, body: ["body.md"] }));
-  writeFileSync(join(dir, "body.md"), "# 素材\n\n![Acme logo](acme/logo-color.png)\n");
+  const doc = join(dir, "doc.md");
+  writeFileSync(doc, documentSource({ apiVersion: "docs/v1", kind: "document", name: "素材", cover: { lines: ["素材"], logo: "acme/logo-color.png" } }, "# 素材\n\n![Acme logo](acme/logo-color.png)\n"));
   const docs = cli(["lint", doc, "--assets", "missing"], { ...env, KUMU_ASSETS: "also-missing" });
   expect(docs.status, docs.stderr).toBe(0);
 });
@@ -336,11 +335,10 @@ test("Slides と Docs は追加先の同名素材を優先し、不在なら次�
   const flagDir = join(dir, "flag"), envDir = join(dir, "env"), fixed = join(home, "assets");
   const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=", "base64");
   for (const folder of [flagDir, envDir, fixed]) { mkdirSync(folder); writeFileSync(join(folder, "logo.png"), image); }
-  const deck = join(dir, "deck.json"), doc = join(dir, "doc.json");
+  const deck = join(dir, "deck.json"), doc = join(dir, "doc.md");
   writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "素材", pages: ["page.json"] }));
   writeFileSync(join(dir, "page.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "素材", body: [{ type: "image", src: "asset:logo.png", h: 1 }] }));
-  writeFileSync(doc, JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "素材", body: ["body.md"] }));
-  writeFileSync(join(dir, "body.md"), "# 素材\n\n![ロゴ](logo.png)\n");
+  writeFileSync(doc, documentSource({ apiVersion: "docs/v1", kind: "document", name: "素材" }, "# 素材\n\n![ロゴ](logo.png)\n"));
   const a = args([["--assets", [flagDir]]]);
   applySettings(a, resolveSettings(a, ["--assets"], { ...env, KUMU_ASSETS: envDir }));
   const options = { fs: nodeFs(), copyright: "", assetsDirs: a.flags.get("--assets") };

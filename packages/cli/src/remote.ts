@@ -1,9 +1,10 @@
-// JSON と HTML の保存先を検証し、new で作ったファイルの ID を元の形式で書き戻す。
+// JSON・Markdown・HTML の保存先を検証し、new で作ったファイルの ID を元の形式で書き戻す。
 import { readFileSync, realpathSync } from "node:fs";
 import { KumuError } from "@kumu/core/errors";
 import type { VirtualFS } from "@kumu/core/fs";
 import { writeFileAtomic } from "@kumu/core/home";
 import { fileId, remoteType, type Remote } from "@kumu/core/remote";
+import { frontmatter } from "@kumu/docs-core/frontmatter";
 import { formatJsonLike } from "./source-file.ts";
 
 const isDict = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -57,16 +58,18 @@ export function writeRemoteFileId(file: string, id: string, preview?: { fs: Virt
       return true;
     }
     const raw = source ? Buffer.from(source).toString("utf8") : readFileSync(target, "utf8");
-    const doc = JSON.parse(raw);
+    const md = /\.md$/i.test(file) ? frontmatter(raw, file) : undefined;
+    const doc = md?.data ?? JSON.parse(raw);
     const remote = remoteOf(file, doc), saved = remote?.google?.fileId;
     if (saved !== undefined) {
       process.stderr.write(`Warning: Preserved remote.google.fileId (${saved}) added to ${file}. To manage the new file (${id}), set remote.google.fileId to ${id} in another source.\n`);
       return false;
     }
-    const updated = formatJsonLike({ ...doc, remote: { ...remote, google: { fileId: id } } }, raw);
+    const fields = { remote: { ...remote, google: { fileId: id } } };
+    const updated = md ? md.update(fields) : formatJsonLike({ ...doc, ...fields }, raw);
     // 全ページの検査や一時ファイルの作成中にも、原稿やリンク先が変わりうる。
     writeFileAtomic(target, updated, () => {
-      if (source && (realpathSync.native(file) !== target || !readFileSync(target).equals(source)))
+      if (realpathSync.native(file) !== target || !readFileSync(target).equals(source ?? Buffer.from(raw)))
         throw new KumuError("The published source was replaced");
     });
     return true;

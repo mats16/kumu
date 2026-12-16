@@ -14,14 +14,14 @@
    "left": "Acme 株式会社",
    "logo": "https://example.com/logo.png",
    "origin": {
-    "file": "basic.json",
+    "file": "basic.md",
     "pointer": "/cover"
    }
   },
   {
    "kind": "pageBreak",
    "origin": {
-    "file": "basic.json",
+    "file": "basic.md",
     "pointer": "/cover"
    }
   },
@@ -35,9 +35,9 @@
     ]
    ],
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 2
+    "line": 12
    }
   },
   {
@@ -72,9 +72,9 @@
     ]
    ],
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 4
+    "line": 14
    }
   },
   {
@@ -107,9 +107,9 @@
     ]
    ],
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 7
+    "line": 17
    }
   },
   {
@@ -122,9 +122,9 @@
     ]
    ],
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 10
+    "line": 20
    }
   },
   {
@@ -166,9 +166,9 @@
     }
    ],
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 12
+    "line": 22
    }
   },
   {
@@ -195,9 +195,9 @@
     }
    ],
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 17
+    "line": 27
    }
   },
   {
@@ -209,9 +209,9 @@
     ]
    ],
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 20
+    "line": 30
    }
   },
   {
@@ -280,9 +280,9 @@
     57.4
    ],
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 24
+    "line": 34
    }
   },
   {
@@ -302,9 +302,9 @@
     ]
    ],
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 29
+    "line": 39
    }
   },
   {
@@ -342,9 +342,9 @@
    "caption": null,
    "widths": null,
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 31
+    "line": 41
    }
   },
   {
@@ -382,9 +382,9 @@
    "caption": "表 2　列の数に合わない",
    "widths": null,
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 36
+    "line": 46
    }
   },
   {
@@ -397,9 +397,9 @@
     ]
    ],
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 40
+    "line": 50
    }
   },
   {
@@ -408,9 +408,9 @@
    "caption": "図 1　構成",
    "widthMm": 100,
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 42
+    "line": 52
    }
   },
   {
@@ -419,9 +419,9 @@
    "caption": "図 2　SVG",
    "widthMm": 120,
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 44
+    "line": 54
    }
   },
   {
@@ -430,9 +430,9 @@
    "caption": "図 3　手元",
    "widthMm": 150,
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 46
+    "line": 56
    }
   },
   {
@@ -441,9 +441,9 @@
    "caption": "図 4　写しの流れ",
    "widthMm": 120,
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 49
+    "line": 59
    }
   },
   {
@@ -452,9 +452,9 @@
    "caption": null,
    "widthMm": 80,
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 54
+    "line": 64
    }
   },
   {
@@ -466,9 +466,9 @@
     ]
    ],
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 59
+    "line": 69
    }
   },
   {
@@ -480,26 +480,26 @@
     ]
    ],
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 61
+    "line": 71
    }
   },
   {
    "kind": "code",
    "text": "a = 1\nprint(\"あ\")",
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 63
+    "line": 73
    }
   },
   {
    "kind": "pageBreak",
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 68
+    "line": 78
    }
   },
   {
@@ -512,9 +512,9 @@
     ]
    ],
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 70
+    "line": 80
    }
   },
   {
@@ -534,9 +534,9 @@
     ]
    ],
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 72
+    "line": 82
    }
   }
  ],
@@ -544,18 +544,18 @@
   {
    "message": "Column widths [1, 2, 3] do not match the column count (2). Using equal widths.",
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 36
+    "line": 46
    }
   },
   {
    "message": "Figure width 200 mm exceeds the text width of 150 mm. Reduced to 150 mm.",
    "rule": "layout/wide-figure",
    "origin": {
-    "file": "basic-body.md",
+    "file": "basic.md",
     "pointer": "",
-    "line": 46
+    "line": 56
    }
   }
  ],

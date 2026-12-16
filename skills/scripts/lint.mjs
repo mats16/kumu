@@ -19,13 +19,13 @@ function cli() {
 let file;
 try { file = JSON.parse(readFileSync(0, "utf8")).tool_input?.file_path; }
 catch { process.exit(0); }
-if (typeof file === "string" && /\.json$/i.test(file)) {
+if (typeof file === "string" && /\.(?:json|md)$/i.test(file)) {
   const [command, ...args] = cli();
   if (!command) process.exit(0);
   const { status, stdout, stderr } = spawnSync(command, [...args, "lint", resolve(file), "--hook", "--brief"], {
     encoding: "utf8", timeout: 30_000,
   });
-  // CLI が未導入か --hook に未対応なら、無関係な JSON の編集にもエラーが出るのを防ぐ。
+  // CLI が未導入か --hook に未対応なら、無関係なファイル の編集にもエラーが出るのを防ぐ。
   if (status === 0) {
     const report = [stdout, stderr].map(s => s.trim()).filter(s => s && s !== "No findings").join("\n");
     if (report) console.log(JSON.stringify({

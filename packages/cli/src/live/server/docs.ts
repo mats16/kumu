@@ -1,10 +1,7 @@
-import { readFileSync, realpathSync } from "node:fs";
-import { dirname, resolve } from "node:path";
 import type { Hono } from "hono";
 import { canonicalFile } from "@kumu/core/fs-node";
 import { formatOrigin } from "@kumu/core/origin";
 import type { SceneDeck } from "@kumu/core/scene";
-import { validateDocument } from "@kumu/docs-core/schema";
 import { ConflictError, sha256, type SourceInputs } from "../../source-file.ts";
 import { liveError } from "./app.ts";
 import { chatApi } from "./chat.ts";
@@ -15,23 +12,17 @@ export function docsLive(file: string, lintFlags: string[]) {
 
   function lintArgs(edited: string) {
     try {
-      const manifest = realpathSync.native(file), path = canonicalFile(edited);
-      if (path === manifest) return [file, ...lintFlags];
-      // 同じターンで body を追加できるので、プレビューの再描画を待たずに読み直す。
-      const { body } = validateDocument(JSON.parse(readFileSync(file, "utf8")), file);
-      if (body.some(name => canonicalFile(resolve(dirname(manifest), name)) === path)) return [file, ...lintFlags];
+      if (canonicalFile(edited) === canonicalFile(file)) return [file, ...lintFlags];
     } catch { /* 文書をたどれないときも、編集した JSON 自体は点検する。 */ }
     return /\.json$/i.test(edited) ? [edited] : undefined;
   }
 
   return {
     built(scene: SceneDeck, inputs: SourceInputs) {
-      // Markdown の位置はマニフェスト基準だが、Claude の作業場所は live の起動フォルダ。
-      const base = dirname(realpathSync.native(file));
       const pages = scene.pages.map(({ nodes }) => {
         const sources = new Set<string>();
         for (const { origin } of nodes) if (origin?.file)
-          sources.add(formatOrigin({ ...origin, file: resolve(base, origin.file) }));
+          sources.add(formatOrigin(origin));
         return [...sources];
       });
       const revision = sha256(JSON.stringify([[...inputs], pages]));

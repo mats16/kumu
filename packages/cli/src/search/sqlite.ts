@@ -39,11 +39,7 @@ function indexScope(db: DatabaseSync, { type, path }: Target) {
 
 const schema = `
   CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, stamp TEXT NOT NULL, meta TEXT NOT NULL, updated TEXT NOT NULL);
-  CREATE TABLE IF NOT EXISTS document_bodies(document TEXT NOT NULL REFERENCES files(path) ON DELETE CASCADE,
-    path TEXT NOT NULL, PRIMARY KEY(path,document));
-  CREATE INDEX IF NOT EXISTS by_document ON document_bodies(document);
   CREATE INDEX IF NOT EXISTS file_spellings ON files(path_fold(path));
-  CREATE INDEX IF NOT EXISTS body_spellings ON document_bodies(path_fold(path));
   CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY, path TEXT NOT NULL REFERENCES files(path) ON DELETE CASCADE,
     data TEXT NOT NULL, normalized TEXT NOT NULL);
   CREATE INDEX IF NOT EXISTS by_path ON entries(path);
@@ -88,16 +84,9 @@ function scopedIndex(db: DatabaseSync, target: Target) {
       return new Map(db.prepare(`SELECT path,stamp,meta FROM files WHERE ${where}`).all(...bounds)
         .map((r) => [String(r.path), { stamp: r.stamp, meta: String(r.meta) }]));
     },
-    // 宣言時のパスはフォルダ名の表記も変わり得る。範囲は発見した本文との照合で絞る。
-    bodyPaths: () => db.prepare("SELECT DISTINCT path FROM document_bodies WHERE path_fold(path)>=? AND path_fold(path)<? ORDER BY path")
-      .all(...pathRange(foldPath(target.path))).map((r) => String(r.path)),
     remove: (path: string) => forget.run(path),
-    insert(path: string, stamp: string, meta: Metadata, bodies: string[]) {
+    insert(path: string, stamp: string, meta: Metadata) {
       add.run(path, stamp, JSON.stringify(meta), new Date().toISOString());
-      if (bodies.length) {
-        const body = db.prepare("INSERT OR IGNORE INTO document_bodies(document,path) VALUES(?,?)");
-        for (const file of bodies) body.run(path, file);
-      }
     },
     insertEntry(path: string, item: Entry, normalized: string, forms: string) {
       const { lastInsertRowid } = entry.run(path, JSON.stringify(item), normalized);

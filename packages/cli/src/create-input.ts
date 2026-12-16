@@ -1,3 +1,4 @@
+import { documentSource } from "@kumu/docs-core/frontmatter";
 import { unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { KumuError } from "@kumu/core/errors";
@@ -5,7 +6,7 @@ import { KumuError } from "@kumu/core/errors";
 export type NewInput = { file: string } & (
   | { kind: "slides"; create: { cover: string } }
   | { kind: "canvas"; create: Record<string, never> }
-  | { kind: "docs"; create: { body: string } }
+  | { kind: "docs"; create: Record<string, never> }
 );
 
 export function createInput(dir: string, input: NewInput, en: boolean): void {
@@ -21,9 +22,8 @@ export function createInput(dir: string, input: NewInput, en: boolean): void {
     if (input.kind === "canvas") {
       write(file, { apiVersion: "canvas/v1", kind: "canvas", name: en ? "New canvas" : "新しい Canvas", layout: "mindmap", nodes: [{ id: "root", type: "card", title: en ? "First idea" : "最初のアイデア" }], edges: [] });
     } else if (input.kind === "docs") {
-      const { body } = input.create;
       const name = en ? "New document" : "新しい文書";
-      pair(body, name + "\n", { apiVersion: "docs/v1", kind: "document", name, body: [body] });
+      write(file, documentSource({ apiVersion: "docs/v1", kind: "document", name }, name + "\n"));
     } else {
       const { cover } = input.create;
       const name = en ? "New presentation" : "新しいプレゼンテーション";

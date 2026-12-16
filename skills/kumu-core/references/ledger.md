@@ -41,7 +41,7 @@ For [file hooks](../../kumu-slides/references/lint.md#lint-in-a-file-hook), `kum
 
 - **Computed facts** (`category: computed`, such as a ratio of two values) have no original for the result. Verify the inputs instead: each input value matches its source (quote each input in `basis.quotes`), the formula in `basis.note` reproduces the claim and its rounding, and the inputs share conditions (same year, currency, unit) or the claim says they do not.
 - **When `verifiedAt` stops holding**: after changing a fact's `claim`, `category` or `basis`, delete its `verifiedAt` (nobody has checked the new content). After rereading a source and moving its `checkedAt` forward, the facts relying on it need checking again: lint reports `ref/unverified-fact` while `verifiedAt` is older than a basis source's `checkedAt`. kumu cannot see edits to a claim, so deleting `verifiedAt` after an edit is up to you.
-- `kumu refs-dump refs.json` prints the ledger as one Markdown list for checking: each fact with its quotes under it, each source with the facts that rely on it, and the rules each fact breaks. One opening of a source covers every fact on its line. It judges nothing and exits 0. Given a deck.json or doc.json it also prints each page or section's text and the facts bound to it ([ledger-format.md](ledger-format.md#refs-dump)).
+- `kumu refs-dump refs.json` prints the ledger as one Markdown list for checking: each fact with its quotes under it, each source with the facts that rely on it, and the rules each fact breaks. One opening of a source covers every fact on its line. It judges nothing and exits 0. Given a deck.json or doc.md it also prints each page or section's text and the facts bound to it ([ledger-format.md](ledger-format.md#refs-dump)).
 
 ## Import selected facts
 
@@ -81,7 +81,7 @@ During Canvas work, keep the ledger separate. Check it directly with `kumu lint 
 A later deck or document can reference that same file. Bind the IDs whose claims the final wording actually makes.
 
 - **Slides** (`deck.json`) uses `"refs": "../research/refs.json"` relative to deck.json. See [where to write `factIds`](../../kumu-slides/references/authoring.md#sources-and-facts-refs-factids-citation).
-- **Docs** (`doc.json`): the same `"refs"` key, relative to doc.json. Each section lists its facts in an HTML comment right under its heading: `<!-- facts: F1 F2 -->`. See the kumu-docs skill.
+- **Docs** (`doc.md`): the same `"refs"` key, relative to doc.md. Each section lists its facts in an HTML comment right under its heading: `<!-- facts: F1 F2 -->`. See the kumu-docs skill.
 
 Lint of the material then checks each page or section that has numbers:
 

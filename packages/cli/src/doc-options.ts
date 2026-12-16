@@ -28,27 +28,27 @@ export const USAGE = `usage: kumu-docs <command> [arguments]
   kumu-docs --version
   kumu-docs --help or kumu-docs <command> --help
   Local commands
-    schema [--brief]                           Print the doc.json schema or compact reference (kumu schema docs).
+    schema [--brief]                           Print the YAML front matter schema or compact reference (kumu schema docs).
     themes                                     List standard and custom themes.
-    lint <doc.json> [--document <document>] [--template <doc.json>] [--brief] [--external] [--no-suppress] [--hook]
+    lint <doc.md> [--document <document>] [--template <doc.md>] [--brief] [--external] [--no-suppress] [--hook]
       Check structure, writing, layout and section facts. Add Google checks with --document.
       Use --external to flag links to sources in the refs ledger unless marked public: true.
       Use --no-suppress to include suppressed findings.
       ${LINT_HOOK_HELP}
-    refs-dump <doc.json>                       Print facts, sources and linked sections in Markdown. No theme resolution.
-    render <doc.json> [--size large|medium|small] [--pages 1,3] (--out <dir> [--changed] | --base64)
+    refs-dump <doc.md>                         Print facts, sources and linked sections in Markdown. No theme resolution.
+    render <doc.md> [--size large|medium|small] [--pages 1,3] (--out <dir> [--changed] | --base64)
       Return absolute WebP paths in {rendered, unchanged, removed} or base64 data.
-    html <doc.json> --out <dir>                Write index.html with fonts, images and viewer embedded.
-    live <doc.json> [--port <number>] [--no-open] [--claude]  Open a scrolling preview with editable file details at /docs. Print the URL as JSON.
+    html <doc.md> --out <dir>                  Write index.html with fonts, images and viewer embedded.
+    live <doc.md> [--port <number>] [--no-open] [--claude]  Open a scrolling preview with editable file details at /docs. Print the URL as JSON.
       Reuse the Live port for this KUMU_HOME. --port selects the port on first launch.
-      Browse the outline and see changes on save. Chat (default --claude) uses Claude Code to edit the manifest and Markdown files directly.
+      Browse the outline and see changes on save. Chat (default --claude) uses Claude Code to edit the Markdown source files directly.
       Settings saves display_language, author and copyright in $KUMU_HOME/config.json.
   Google commands
-    new <Drive-folder> <YYYYMMDD_name> [doc.json]
+    new <Drive-folder> <YYYYMMDD_name> [doc.md]
       Create and populate a Google Doc. Save its ID in remote.google.fileId. Stop if remote.google exists.
-    apply [doc.json] [--force]
+    apply [doc.md] [--force]
       Replace the body of remote.google.fileId. Stop on manual edits or open comments. --force skips these checks.
-    check <document> [doc.json] [--template <doc.json>] [--out <dir>]
+    check <document> [doc.md] [--template <doc.md>] [--out <dir>]
       Check the saved document and export document.json, text.md, doc.pdf and page images.
     export <document> <output.docx|output.pdf> Export as Word or PDF.
 ${DOC_BUILD_SETTINGS}
@@ -59,7 +59,7 @@ const VALUES = new Set(["--copyright", "--company", "--theme-file", "--default-t
 export const OPTIONS: readonly string[] = [...BOOLS, ...VALUES];
 export function parseDocArgs(argv: string[], env?: NodeJS.ProcessEnv): Args {
   const a = parseArgs(argv, BOOLS, (x) => {
-    if (argv[0] === "live" && x === "--feedback") throw new KumuError("--feedback supports slides and canvas. Use kumu live <doc.json> to edit a document in chat.");
+    if (argv[0] === "live" && x === "--feedback") throw new KumuError("--feedback supports slides and canvas. Use kumu live <doc.md> to edit a document in chat.");
     // 書き損じを黙って捨てると、渡したつもりの値なしで組むため止める
     if (["--composer", "--presentation", "--lossless"].includes(x)) throw new KumuError(`${x} applies only to slides. Remove it for documents.`);
     if (!VALUES.has(x)) {

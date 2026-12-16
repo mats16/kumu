@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
 import { delimiter, resolve } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { kumuHome } from "@kumu/core/home";
@@ -65,7 +64,7 @@ export function sessions(port: number) {
     const file = args.pos[1] === undefined ? undefined : resolve(client.cwd, args.pos[1]);
     if (docsOnly && !file) throw new KumuError("Pass a docs/v1 document to kumu-docs live.");
     // kumu-docs は壊れた原稿も監視し、保存後の再ビルドで復帰する。
-    const document = docsOnly || !!file && existsSync(file) && isDoc(file);
+    const document = docsOnly || !!file && isDoc(file);
     const previewOnly = document && !client.announce && !channel;
     if (previewOnly) args.bools.delete("--feedback");
     if (!args.bools.has("--feedback")) args.bools.delete("--claude");

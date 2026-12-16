@@ -1,3 +1,4 @@
+import { documentSource } from "@kumu/docs-core/frontmatter";
 // kumu variants（単一比較 HTML・manifest・安全な書き戻し）とクライアント生成物の鮮度テスト。
 import { afterEach, expect, test } from "bun:test";
 import { execFile } from "node:child_process";
@@ -204,8 +205,8 @@ test("リンクの後の .. は実ファイルとして解決し、比較・検�
 }));
 
 test("文書（docs/v1）を variants に渡すと閲覧用の live を案内する", () => withTmp(async (dir) => {
-  const doc = join(dir, "doc.json");
-  writeFileSync(doc, JSON.stringify({ apiVersion: "docs/v1", kind: "document", title: "文書", body: "body.md" }));
+  const doc = join(dir, "doc.md");
+  writeFileSync(doc, documentSource({ apiVersion: "docs/v1", kind: "document", name: "文書" }));
   await expect(cliMain(["variants", doc, "--out", join(dir, "o")])).rejects.toThrow(`kumu live ${doc}`);
 }));
 

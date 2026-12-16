@@ -1,5 +1,5 @@
 // 組んだ文書を確かめる。
-// doc.json（組む前の Doc）と組んだ文書（documents.get の JSON）を、1 行 1 要素の同じ形にして比べる。
+// doc.md（組む前の Doc）と組んだ文書（documents.get の JSON）を、1 行 1 要素の同じ形にして比べる。
 import { roundHalfEven, strip } from "@kumu/core/py";
 import { paragraphStyle, type DocumentIR, type Run, type RunStyle, type SkeletonApproval } from "@kumu/docs-core/doc";
 import { SMALL_PT, type StyleName, type Theme } from "@kumu/docs-core/theme";
@@ -101,7 +101,7 @@ export function runsOf(p: J, t: Theme, flat = false): Run[] {
   return rs;
 }
 
-/** 組んだ文書（documents.get の JSON）を、canonDoc と同じ形にする。書式で塊の種類を見分ける（引用は左の線、コードは塗り、題は中央）。t は doc.json のテーマ。 */
+/** 組んだ文書（documents.get の JSON）を、canonDoc と同じ形にする。書式で塊の種類を見分ける（引用は左の線、コードは塗り、題は中央）。t は doc.md のテーマ。 */
 export function canonJson(doc: J, t: Theme): string[] {
   const st = doc.documentStyle, objs = doc.inlineObjects ?? {}, lists = doc.lists ?? {};
   const m = (k: string) => st[k]?.magnitude ?? 72;
@@ -165,7 +165,7 @@ export function unifiedDiff(a: string[], b: string[]): string[] {
   return out;
 }
 
-/** doc.json（組む前の Doc）と組んだ文書の差。- は doc.json、+ は組んだ文書。 */
+/** doc.md（組む前の Doc）と組んだ文書の差。- は doc.md、+ は組んだ文書。 */
 export const fidelity = (d: DocumentIR, doc: J): string[] => unifiedDiff(canonDoc(d), canonJson(doc, d.theme));
 
 /** 節ごとの骨組み（箇条書きの段ごとの項目の数、表の大きさ、図の数）。言葉の違う版どうしを比べる。節は、文字のある見出しのうち、いちばん上の段で分ける。先頭は表紙。 */

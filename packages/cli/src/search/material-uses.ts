@@ -5,7 +5,7 @@ import { referencedSlideLinks, referencePath } from "./discover.ts";
 import type { Metadata } from "./extract.ts";
 
 export type Material = { file: string; title: string } & (
-  | { kind: "slides"; pageCount: number }
+  | { kind: "slides"; pageCount: number; htmlManifest?: true }
   | { kind: "canvas"; nodeCount: number }
   | { kind: "docs"; subtitle: string }
 );
@@ -55,6 +55,12 @@ export function createMaterialLookup(files: Map<string, Metadata>) {
         pageCounts.set(path, page - start);
         return;
       }
+      if (links?.type === "html") {
+        // HTML はデッキ全体を占めるため、参照元でも原稿のページ番号をそのまま使う。
+        record?.(path, { file });
+        page += links.pageCount;
+        return;
+      }
       page++;
       if (!links) return;
       record?.(path, { file, page }, ledger);
@@ -71,7 +77,9 @@ export function createMaterialLookup(files: Map<string, Metadata>) {
       const { title } = meta;
       if (meta.type === "canvas") materials.push({ file, title, kind: "canvas", nodeCount: meta.nodeCount });
       if (meta.type === "document") materials.push({ file, title, kind: "docs", subtitle: meta.subtitle });
-      if (meta.type === "deck") materials.push({ file, title, kind: "slides", pageCount: walkDeck(file) });
+      if (meta.type === "html") materials.push({ file, title, kind: "slides", pageCount: meta.pageCount });
+      if (meta.type === "deck") materials.push({ file, title, kind: "slides", pageCount: walkDeck(file),
+        ...(meta.pages.some(name => /\.html$/i.test(name)) && { htmlManifest: true as const }) });
     }
     return materials;
   }
@@ -81,7 +89,7 @@ export function createMaterialLookup(files: Map<string, Metadata>) {
     for (const [file, meta] of files) {
       if (meta.kind !== kind) continue;
       if (meta.type === "deck") walkDeck(file, mark);
-      if (meta.type === "canvas") add(file, { file });
+      if (meta.type === "canvas" || meta.type === "html") add(file, { file });
       if (meta.type === "document") {
         add(file, { file });
         const refs = meta.refs && target(file, meta.refs);
@@ -91,9 +99,10 @@ export function createMaterialLookup(files: Map<string, Metadata>) {
     resolved.add(kind);
   }
 
-  function usesOf(path: string, kind: Material["kind"]) {
+  function usesOf(path: string, kind: Material["kind"], page?: number) {
     resolveUses(kind);
-    return uses.get(path) ?? [];
+    const locations = uses.get(path) ?? [];
+    return page === undefined ? locations : locations.map(({ file }) => ({ file, page }));
   }
 
   function factsWithUses(facts: ReferenceMatches["facts"]) {

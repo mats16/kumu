@@ -1,4 +1,5 @@
 import { CELL_X, TEXT_X, resolveNode, type TableNode, type Faces, type ResolvedColor, type SceneNode, type TableCellNode } from "@kumu/core/scene";
+import type { HtmlOrigin } from "@kumu/core/origin";
 import { roundHalfEven } from "@kumu/core/py";
 import type { HtmlPart } from "@kumu/render/viewer-input";
 import type { HtmlRule } from "@kumu/slides-core/lint-rules";
@@ -21,8 +22,13 @@ export async function layout(
   faces: Faces,
   pages: string[],
   scale: number,
+  origins: readonly HtmlOrigin[],
 ) {
   const { ctx, styles } = theme;
+  function source(e: Element) {
+    const { line, range } = origins[index(e)]!;
+    return { tag: e.localName, line, range, id: e.id || undefined };
+  }
   const nodes: SceneNode<"estimated">[] = [],
     warnings: [HtmlRule, string, number][] = [];
   const textBounds: Record<string, Rect[]> = {};
@@ -145,6 +151,7 @@ export async function layout(
       padding: "0",
       border: "none",
     });
+    view.source = source(e);
     if (!depth) Object.assign(view.style, { position: "relative", overflow: "hidden" });
     if (depth === 1) Object.assign(view.style, { position: "absolute", left: x + "px", top: y + "px" });
     if (depth > 1) Object.assign(view.style, { "margin-left": ml + "px", "margin-top": mt + "px", "margin-bottom": mb + "px" });
@@ -192,6 +199,7 @@ export async function layout(
           if (cell.hasAttribute("rowspan") || cell.hasAttribute("colspan")) fail("Use unmerged cells.");
           const cs = tableStyle(cell, rs),
             td = part(cell.localName);
+          td.source = source(cell);
           const result = text(cell, cs, cw - (2 * CELL_X) / 0.75);
           const layer = [cs, rs, parent].find(layer => layer !== s && layer.values.background && layer.values.background !== "transparent");
           const fill = layer ? paint(cell, layer.raw.background!, layer.vars) : undefined;

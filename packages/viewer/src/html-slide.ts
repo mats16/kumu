@@ -25,6 +25,10 @@ function build(p: HtmlPart): HTMLElement {
   )
     throw Error("Unsupported slide element.");
   const e = document.createElement(p.tag);
+  if (p.source) {
+    e.dataset.kumuStart = String(p.source.range[0]);
+    e.dataset.kumuLabel = p.source.id ? "#" + p.source.id : p.source.tag + " · L" + p.source.line;
+  }
   for (const [key, value] of Object.entries(p.style)) {
     if (
       !/^(display|left|top|position|overflow|width|height|box-sizing|margin(-[a-z]+)?|padding(-[a-z]+)?|color|background|border(-radius|-spacing)?|font-family|font-size|font-weight|font-style|text-decoration|text-align|line-height|white-space|vertical-align|table-layout|list-style-type)$/.test(

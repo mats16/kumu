@@ -14,6 +14,8 @@ It exits with 1 when any displayed finding has `severity: "error"`. With `--page
 
 `kumu lint "$file" --hook` takes one path and always exits 0. It keeps findings on stdout and execution errors on stderr. The exit code no longer tells you whether lint ran or passed.
 
+Pass the owning slide file to lint a standalone `.html` deck. Live chat runs the hook on the owning deck when Claude edits the HTML source or its local CSS, including through symbolic links.
+
 A filename pattern such as `*.json` also matches unrelated files. The hook silently skips valid JSON unless its top-level `apiVersion` is a string starting with `slides/`, `docs/`, `canvas/`, `refs/` or the retired `references/` prefix. This also skips a kumu source with a missing or non-string version. The hook skips standalone `slides/v1` and `docs/v1` files with `kind: "theme"`. Lint the source that uses the theme to check it in context. Malformed JSON and unsupported kumu versions still produce an error message.
 
 The Claude Code plugin includes a [PostToolUse hook](https://code.claude.com/docs/en/hooks#add-context-for-claude). After Write, Edit or MultiEdit changes a `.json` file, the hook runs `kumu lint "$file" --hook --brief` and returns findings and execution errors to Claude as `additionalContext`. Clean and unrelated files stay quiet. Edits made through shell commands or other programs do not trigger it. The hook uses `node` and `kumu` on PATH. It skips the check if the CLI is missing or predates `--hook`. It installs nothing.

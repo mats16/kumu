@@ -52,7 +52,7 @@ export function createCatalog(getTokenizer = createTokenizerProvider()) {
     const matches = hits.flatMap(({ path, entry }) => {
       const meta = files.get(path)!;
       if (meta.kind === "refs" || (kind && meta.kind !== kind)) return [];
-      return [{ kind: meta.kind, file: path, title: meta.title, ...excerpt(entry.fields, terms, findForm), uses: usesOf(path, meta.kind) }];
+      return [{ kind: meta.kind, file: path, title: meta.title, ...excerpt(entry.fields, terms, findForm), uses: usesOf(path, meta.kind, meta.type === "html" && entry.key ? Number(entry.key) : undefined) }];
     });
     function references() {
       const { sources, facts } = ledgerMatches(files, hits);

@@ -18,11 +18,13 @@ export async function runCli(main: (argv: string[]) => Promise<number | void>): 
   try {
     if (hook && askedHelp(argv) === null) {
       const { pos } = parseArgs(argv);
-      if (pos.length !== 2) throw new KumuError("Pass one JSON file at a time to lint");
-      // 設定や composer を読む前に対象を絞る。未対応の版や旧台帳には直し方を伝える。
-      const input = readJson(pos[1]!, nodeFs()), version = input?.apiVersion;
-      if (typeof version !== "string" || !/^(slides|docs|canvas|refs|references)\//.test(version)) return;
-      if (input.kind === "theme" && (version === "slides/v1" || version === "docs/v1")) return;
+      if (pos.length !== 2) throw new KumuError("Pass one file at a time to lint");
+      if (!/\.html$/i.test(pos[1]!)) {
+        // 設定や composer を読む前に対象を絞る。未対応の版や旧台帳には直し方を伝える。
+        const input = readJson(pos[1]!, nodeFs()), version = input?.apiVersion;
+        if (typeof version !== "string" || !/^(slides|docs|canvas|refs|references)\//.test(version)) return;
+        if (input.kind === "theme" && (version === "slides/v1" || version === "docs/v1")) return;
+      }
     }
     const code = await main(argv);
     if (code !== undefined) process.exitCode = code;

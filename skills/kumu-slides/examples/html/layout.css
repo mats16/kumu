@@ -8,7 +8,9 @@ h2 { font-size: 32px; margin-bottom: 22px; }
 .row { top: 505px; }
 .row p { margin-bottom: 12px; }
 section[data-slide].dark { color: var(--ON_INVERSE); background: var(--inverse); }
-.dark .card { background: var(--inverse-block); }
+.result { top: 190px; width: 920px; }
+.result h2 { font-size: 96px; color: var(--inverse-accent); }
+.result p { font-size: 32px; }
 .dark a { color: var(--inverse-accent); }
 #details .card { padding: 48px 60px; }
 #details h2 { font-size: 48px; }

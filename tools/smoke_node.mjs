@@ -19,7 +19,7 @@ try {
   mkdirSync(dest, { recursive: true });
   const [packed] = JSON.parse(run("npm", ["pack", join(root, "dist/npm"), "--json", "--pack-destination", dest]));
   const files = packed.files.map((f) => f.path);
-  for (const want of ["cli.js", "index.js", "compile-deck.js", "compile-canvas.js", "viewer.js", "viewer.css", "types/elements/src/options.d.ts", "types/canvas-core/src/compile-canvas.d.ts", "sources/elkjs/elk-worker.js", "types/cli/src/index.d.ts", "types/slides-core/src/compile-deck.d.ts", "types/viewer/src/viewer.d.ts", "README.md", "README.ja.md", "LICENSE", "THIRD_PARTY_LICENSES.md", "skills/kumu-slides/SKILL.md", "skills/kumu-docs/SKILL.md", "skills/kumu-slides-composers/SKILL.md", "skills/kumu-canvas/SKILL.md", "skills/kumu-core/SKILL.md", "skills/kumu-core/references/shared-images.md"]) assert.ok(files.includes(want), `${want} が tarball にない`);
+  for (const want of ["cli.js", "index.js", "compile-deck.js", "compile-canvas.js", "viewer.js", "viewer.css", "types/elements/src/options.d.ts", "types/canvas-core/src/compile-canvas.d.ts", "sources/elkjs/elk-worker.js", "types/cli/src/index.d.ts", "types/slides-core/src/compile-deck.d.ts", "types/viewer/src/viewer.d.ts", "README.md", "README.ja.md", "LICENSE", "THIRD_PARTY_LICENSES.md", "skills/kumu-slides/SKILL.md", "skills/kumu-slides/references/html-slides.md", "skills/kumu-docs/SKILL.md", "skills/kumu-slides-composers/SKILL.md", "skills/kumu-canvas/SKILL.md", "skills/kumu-core/SKILL.md", "skills/kumu-core/references/shared-images.md"]) assert.ok(files.includes(want), `${want} が tarball にない`);
   assert.ok(!files.some((f) => /ipadic/i.test(f)), "辞書を tarball に含めない");
   for (const ext of [/^lindera_wasm_bg-.*\.wasm$/, /^index_bg-.*\.wasm$/, /^webp_enc_simd-.*\.wasm$/, /^webp_dec-.*\.wasm$/, /^blank-.*\.pptx$/, /^skills-.*\.bundle$/]) assert.ok(files.some((f) => ext.test(f)), `${ext} が tarball にない`);
   console.log(`${packed.filename}: ${files.length} ファイル、${(packed.size / 1e6).toFixed(1)} MB（展開 ${(packed.unpackedSize / 1e6).toFixed(1)} MB）`);
@@ -131,6 +131,9 @@ import type { BuiltinElementJson } from "${entry}";
   const searchEnv = { ...process.env, KUMU_HOME: join(d, "search-home"), KUMU_ROOT_DIR: join(d, "library") };
   mkdirSync(searchEnv.KUMU_ROOT_DIR);
   writeFileSync(join(searchEnv.KUMU_ROOT_DIR, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "原稿検索" }));
+  const htmlArgs = ["node_modules/@mats16/kumu/cli.js", "requests", join(root, "fixtures/html/deck.json"), "--copyright", "© Example"];
+  const htmlRun = path => run(process.execPath, htmlArgs, {env:{...process.env,KUMU_CHROME:path},stdio:"pipe"});
+  assert.ok(JSON.parse(htmlRun(join(d,"missing-chrome"))).some(r=>r.createTable));
   const search = (...args) => JSON.parse(run("node", ["node_modules/@mats16/kumu/cli.js", ...args], { env: searchEnv }));
   assert.equal(search("search", "原稿検").matches[0].snippet, "原稿検索");
   assert.equal(search("index", "--status").files, 1);

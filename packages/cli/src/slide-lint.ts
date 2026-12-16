@@ -1,7 +1,7 @@
 import { assertPageRange } from "@kumu/slides-google/presentation/page-selection";
 import { fontsCacheDir } from "@kumu/core/home";
 import { KumuError } from "@kumu/core/errors";
-import { loadDeckWithFonts } from "@kumu/slides-google/prepare-deck";
+import { isHtml, htmlManifest, loadDeckWithFonts } from "@kumu/slides-google/prepare-deck";
 import { readJson } from "@kumu/core/fs";
 import { nodeFs } from "@kumu/core/fs-node";
 import { GoogleClient, SLIDES } from "@kumu/google";
@@ -9,7 +9,7 @@ import { fileId } from "@kumu/core/remote";
 import { lintDeck } from "@kumu/slides-google/lint-deck";
 import { lintLedgerFile, type Diagnostic, type SuppressedDiagnostic } from "@kumu/slides-google/lint";
 import { isRefsFile } from "@kumu/core/references";
-import { isBlank, themePages } from "@kumu/slides-core/theme";
+import { isBlank, themeFrom, themePages } from "@kumu/slides-core/theme";
 import { one } from "./args.ts";
 import { today, out } from "./runtime.ts";
 import { need } from "./commands.ts";
@@ -34,7 +34,7 @@ export function lintLines(ds: Diagnostic[], suppressed: SuppressedDiagnostic[] =
 
 export async function lintSlides(a: SlideArgs, client: GoogleClient): Promise<void> {
   need(a, 2);
-  const input = readJson(a.pos[1]!, nodeFs());
+  const input = isHtml(a.pos[1]) ? undefined : readJson(a.pos[1]!, nodeFs());
   if (isRefsFile(input)) {
     const deckOnly = ["--presentation", "--pages", "--external", "--no-suppress"].filter((k) => a.flags.has(k) || a.bools.has(k));
     if (deckOnly.length) throw new KumuError(`Deck-only lint options: ${deckOnly.join(", ")}. Remove them for a ledger or pass deck.json to check pages too.`);
@@ -45,7 +45,8 @@ export async function lintSlides(a: SlideArgs, client: GoogleClient): Promise<vo
   }
   const pid = one(a, "--presentation");
   const google = pid ? await client.request("GET", `${SLIDES}/${fileId(pid)}`) : undefined;
-  const target = google ? targetThemeOptions(a, google, a.pos[1]!) : undefined;
+  const html = isHtml(a.pos[1]) || htmlManifest(input);
+  const target = google && !html ? await targetThemeOptions(a, google, a.pos[1]!) : undefined;
   const opts = target?.options ?? slideLoadOptions(a);
   // Blank が壊れたデッキも点検できるよう、読み取り用の要求には仮のレイアウトを使う。
   if (target && opts.themeFromDeck && !opts.themeFromDeck.layouts?.some(isBlank))
@@ -53,7 +54,7 @@ export async function lintSlides(a: SlideArgs, client: GoogleClient): Promise<vo
   const { loaded: l, metrics } = await loadDeckWithFonts(a.pos[1]!, { ...opts, logWarnings: false }, fontsCacheDir());
   const { diagnostics: ds, suppressed: sp } = await lintDeck(l, {
     copyright: l.deck.copyright, metrics, today: today(), external: a.bools.has("--external"),
-    noSuppress: a.bools.has("--no-suppress"), google, targetTheme: target?.localTheme ?? undefined,
+    noSuppress: a.bools.has("--no-suppress"), google, targetTheme: google && html ? [l.theme, themeFrom(l.pages)] : target?.localTheme ?? undefined,
   });
   const sel = pages(a), n = google?.slides?.length ?? l.deck.slides.length;
   assertPageRange(sel, n);

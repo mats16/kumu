@@ -8,6 +8,7 @@ import { DomGlyphs, loadWebFonts } from "./webfonts.ts";
 export type { RendererOptions, ResolveIcon, ResolveImage } from "./svg.ts";
 
 export type RenderedPage = {
+  html?: import("./viewer-input.ts").HtmlPage;
   svg: string;
   notes: string;
   /** 描けなかったもの（知らない図形、解けなかった画像）。例外ではなくデータで返す */

@@ -1,0 +1,18 @@
+{
+  "name": "@kumu/slides-html",
+  "version": "0.3.2",
+  "private": true,
+  "description": "Static HTML and CSS slide layout",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@kumu/elements": "workspace:*",
+    "@kumu/core": "workspace:*",
+    "@kumu/slides-core": "workspace:*",
+    "@kumu/render": "workspace:*",
+    "parse5": "8.0.0",
+    "linkedom": "0.18.15"
+  }
+}

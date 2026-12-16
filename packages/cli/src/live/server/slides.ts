@@ -71,7 +71,7 @@ type UndoEntry = ReturnType<typeof applyVariantPatch> & { id: string };
 
 const text = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 
-export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; lintFlags?: string[]; fontsDir?: string; today?: string; feedback: boolean; client?: GoogleClient }) {
+export function slidesLive(options: { html?: () => PreparedDeck | undefined; deckFile: string; loadOpts: LoadOptions; lintFlags?: string[]; fontsDir?: string; today?: string; feedback: boolean; client?: GoogleClient }) {
   const deckFile = resolve(options.deckFile);
   let selection: Selection | null = null, active: ProposalRecord | null = null, buildError = "";
   // 選択・案の作成・選択の解除の順番。遅く終わった古い案が、新しい選択を上書きしない
@@ -309,8 +309,10 @@ export function slidesLive(options: { deckFile: string; loadOpts: LoadOptions; l
   };
   const api = new Hono()
     .route("/publish", publishApi(deckFile, options, () => {
-      const p = prepared();
-      return { revision: slideRevision(p).revision, input: p, error: ctx?.buildError };
+      const html = options.html?.();
+      const p = html ?? prepared();
+      const current = html ? { ...p, meta: { ...p.meta, fs: snapshotFs(options.loadOpts.fs) } } : p;
+      return { revision: slideRevision(current).revision, input: p, error: ctx?.buildError };
     }, () => ctx!.rebuild()))
     .get("/inspect", (c) => {
       const q = c.req.query(), p = prepared();

@@ -3,6 +3,7 @@ import type { SceneDeck, SceneDiagnostic, SceneSuppressedDiagnostic } from "@kum
 
 /** 見せるデッキのデータ。`kumu html` の index.html が埋め込む JSON と、`kumu live` が送るものと同じ形 */
 export type ViewerInput = {
+  htmlPages?: HtmlPage[];
   deck: SceneDeck;
   /** 画像の参照 → data: URL か https: URL（`kumu html` と同じ）。ない画像は描かずに警告にする */
   images?: Record<string, string>;
@@ -20,3 +21,14 @@ export type CanvasInput = {
   /** 組んだ図と画像の版（`kumu live` が指示に添えて、表示中の図を確かめる） */
   revision?: string;
 };
+
+/** 原稿の構造を保ち、表示に必要な属性と解決済みの CSS だけを渡す。 */
+export type HtmlPart = {
+  tag: string;
+  style: Record<string, string>;
+  children: (HtmlPart | string)[];
+  href?: string;
+  src?: string;
+  alt?: string;
+};
+export type HtmlPage = { root: HtmlPart; lang: string };

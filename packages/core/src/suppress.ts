@@ -111,7 +111,7 @@ function matchesScope(d: MatchableDiagnostic, entry: SuppressionEntry): boolean 
     if (entry.pages === undefined || entry.pages.has(page)) return true;
     const owner = entry.ownerOrigin, origin = d.origin;
     return page === 0 && !!owner && !!origin && owner.file === origin.file
-      && (origin.pointer === owner.pointer || origin.pointer.startsWith(`${owner.pointer}/`));
+      && origin.pointer !== undefined && owner.pointer !== undefined && (origin.pointer === owner.pointer || origin.pointer.startsWith(`${owner.pointer}/`));
   }
   if (entry.pages) return entry.pages.has(page);
   return entry.page !== undefined && entry.page === page;

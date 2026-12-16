@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<style>
+  section > * { position: absolute; left: 64px; width: 1152px; min-height: 48px }
+  h1 { top: 64px; font-size: 44px; min-height: 64px }
+  article { top: 152.8px; width: 560px; min-height: 155.2px; background: var(--panel); border-radius: var(--corner-radius); padding: 24px }
+  #planned { left: 656px }
+  h2 { font-size: 28px; margin-bottom: 16px }
+  .row { top: 348px; width: 480px }
+  .link { left: 736px; text-align: right }
+  .bar { top: 356.8px; height: 10px; min-height: 0; background: linear-gradient(90deg, #14487b, #93d4ce) }
+  table { top: 152.8px; width: 900px }
+  th,td { height: 68px; text-align: left }
+  th { background: var(--panel) }
+  svg { top: 366.8px; width: 200px; height: 80px }
+</style>
+<section data-slide id="overview">
+  <h1>観測データの集計方法</h1>
+
+    <article id="current">
+      <h2>月次集計</h2>
+      <p>各拠点の観測結果を月末にまとめて確認します。<strong>異常値</strong>があれば翌月に再測定します。</p>
+    </article>
+    <article id="planned">
+      <h2>日次集計</h2>
+      <p>日ごとの変化を確認し、異常値を<br>翌日に再測定します。</p>
+    </article>
+  <p class="row">測定頻度と確認時期</p>
+  <p class="row link"><a href="#details">詳細を見る</a></p>
+  <aside data-notes>再測定までの日数を説明する。</aside>
+</section>
+<section data-slide id="details">
+  <h1>再測定までの期間</h1>
+  <table>
+    <tr><th>集計方法</th><th>再測定</th></tr>
+    <tr><td>月次</td><td>翌月</td></tr>
+    <tr><td>日次</td><td>翌日</td></tr>
+  </table>
+  <div class="bar"></div>
+  <svg width="200" height="80"><circle cx="36" cy="40" r="16" fill="var(--ACCENT)"/><rect x="80" y="24" width="110" height="32" fill="var(--PANEL)"/></svg>
+</section>
+</html>

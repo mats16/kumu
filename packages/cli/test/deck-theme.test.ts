@@ -196,3 +196,11 @@ for (const source of ["path", "directory"] as const) test(`live は ${source} �
     await events.close();
   } finally { child.kill(); await child.exited; }
 }, 25_000);
+
+test("HTML のオンライン比較は Google のテーマを読まずに原稿を検証する", async () => {
+  const source = join(dir, "compare.html"), manifest = join(dir, "compare.json");
+  writeFileSync(source, '<section data-slide id="p"><p style="display:grid">Test</p></section>');
+  write(manifest, { ...deck(), pages: ["compare.html"] });
+  for (const file of [source, manifest])
+    await expect(cli(["compare", file, "--presentation", "pid", "--out", join(dir, "compare")])).rejects.toThrow(/display/);
+});

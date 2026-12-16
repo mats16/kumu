@@ -1,3 +1,4 @@
+import { htmlRenderer } from "../html-slide.ts";
 import { createSlideStage } from "./slide-stage.ts";
 import { listenPageLinks, pageFromHash, replacePageHash } from "../page-links.ts";
 import { createRef } from "preact";
@@ -37,7 +38,7 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
   let cur = input.deck, page = 0, diagnostics = input.diagnostics ?? [], suppressed = input.suppressed ?? [], drawn = input;
   // renderer のキャッシュのキーは画像の中身を含まないので、画像が替われば作り直す（同じ参照のまま中身だけ替わると古い SVG が返る）
   const own = (i: ViewerInput): Renderer => createRenderer({ resolveImage: (u) => i.images?.[u] ?? null, ...(i.webFonts === undefined ? {} : { webFonts: i.webFonts }) });
-  let renderer = o.renderer ?? own(input);
+  let renderer = htmlRenderer(input) ?? o.renderer ?? own(input);
   let fonts: Promise<Record<string, string>>, fontLanguage: string;
 
   const abort = new AbortController(), { signal } = abort;
@@ -150,7 +151,7 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
   function paint() {
     count = renderer.pageCount(cur);
     const { svg, result: r } = slides.paint(page, count, settled);
-    const vb = svg.viewBox.baseVal;
+    const vb = svg instanceof SVGSVGElement ? svg.viewBox.baseVal : undefined;
     ratio = vb && vb.width && vb.height ? vb.width / vb.height : 16 / 9;
     W = vb?.width || 960;
     H = vb?.height || 540;
@@ -203,7 +204,7 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
       if (generation !== version || page !== at || !frame.isConnected) return; // 読み終える前にデッキ・ページが替わったか、閉じた
       settled = true;
       const { svg, fonts: used, rendered } = paint();
-      const { bad, diagnostics: measured } = measurePageText(svg, used, reasons, at + 1);
+      const { bad, diagnostics: measured } = svg instanceof SVGSVGElement ? measurePageText(svg, used, reasons, at + 1) : {bad:Object.keys(reasons),diagnostics:[]};
       mark = bad.length ? tr(`Missing fonts: ${bad.join(", ")}`, `書体がない: ${bad.join("、")}`) : "";
       const found = [...rendered, ...measured];
       list(found);
@@ -246,7 +247,8 @@ export function mountViewer(root: HTMLElement, input: ViewerInput, o: ViewerOpti
     update(next) { // ライブの更新で変わったデッキを描き直す（増えた字の書体も取る）
       if (destroyed) return;
       assertSceneFormat(next.deck); settled = false;
-      if (!o.renderer && (next.webFonts !== drawn.webFonts || !sameImages(next.images, drawn.images))) renderer = own(next);
+      if (next.htmlPages || drawn.htmlPages) renderer = htmlRenderer(next) ?? o.renderer ?? own(next);
+      else if (!o.renderer && (next.webFonts !== drawn.webFonts || !sameImages(next.images, drawn.images))) renderer = own(next);
       drawn = next; cur = next.deck; diagnostics = next.diagnostics ?? []; suppressed = next.suppressed ?? [];
       show(page, true);
     },

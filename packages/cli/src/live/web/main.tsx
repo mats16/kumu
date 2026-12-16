@@ -30,7 +30,7 @@ function Live({ onHome }: { onHome(e: MouseEvent): void }) {
   return (
     <LiveApi.Provider key={session.previewId} value={api}>
       {session.kind === "canvas" ? <CanvasApp onEdit={edit} home={home} input={session.input} feedback={session.mode === "feedback"} error={session.error} state={session.state} />
-        : session.kind === "slides" ? <SlidesApp home={home} canPublish={!!session.metadata} error={session.error} revision={session.revision} input={session.input} title={title} feedback={session.mode === "feedback"} state={session.state} />
+        : session.kind === "slides" ? <SlidesApp key={session.mode} previewOnly={session.mode === "preview"} home={home} canPublish={!!session.metadata || /\.html$/i.test(session.file)} error={session.error} revision={session.revision} input={session.input} title={title} feedback={session.mode === "feedback"} state={session.mode === "preview" ? null : session.state} />
           : <DocsApp home={home} input={session.input} title={title} revision={session.revision} error={session.error} />}
       {editing === session.previewId && session.metadata && <Metadata session={session} close={() => setEditing("")} />}
       {/* チャットを開くと詳細の表示先が変わるので、読み上げ先は固定する。 */}

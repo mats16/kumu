@@ -1,0 +1,184 @@
+import { expect, test } from "bun:test";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { japaneseHome, liveEvents, startLive, openChrome, CHROME } from "./live-server.ts";
+
+test("Live はサーバーで HTML を解析し、保存すると変更したページを読み直す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-html-live-"));
+  const file = join(dir, "slides.html");
+  const css = join(dir, "theme.css");
+  writeFileSync(css, ":root{--accent:#112233}");
+  const save = (text: string) =>
+    writeFileSync(
+      file,
+      `<title>運行状況</title><link rel="stylesheet" href="theme.css"><section data-slide id="one"><p style="color:var(--accent)">${text}</p><p><a href="#two">Next</a></p></section><section data-slide id="two"><p>Two</p></section>`,
+    );
+  save("One");
+  try {
+    const live = await startLive(["live", file, "--no-open", "--copyright", "© Example"], { home: japaneseHome(dir) });
+    try {
+      const events = await liveEvents(live.url);
+      try {
+        const first = await events.next("session");
+        expect(first.error).toBe("");
+        expect(first.input.deck.pages[0].nodes[0].paragraphs[0].runs[0].text).toBe("One");
+        const plan = await fetch(live.origin + "/api/slides/publish/plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Origin: live.origin, "X-Kumu-Preview": first.previewId },
+          body: JSON.stringify({ revision: first.revision }),
+        });
+        expect(await plan.json()).toMatchObject({ kind: "new", name: expect.stringMatching(/_運行状況$/) });
+        const publish = await fetch(live.origin + "/api/slides/publish", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Origin: live.origin, "X-Kumu-Preview": first.previewId },
+          body: JSON.stringify({ revision: first.revision, action: "new", name: "" }),
+        });
+        expect(publish.status).toBe(400);
+        expect(first.mode).toBe("preview");
+        expect(first.input.pageSources).toBeUndefined();
+        if (existsSync(CHROME)) {
+          const chrome = await openChrome(join(dir, "profile"));
+          try {
+            await chrome.open(live.url);
+            await chrome.until(
+              '!!document.querySelector(".live-stage-frame .kumu-html-page")?.shadowRoot?.textContent.includes("One")',
+              "HTML を直接表示できない",
+            );
+            expect(await chrome.evaluate('!!document.querySelector(".live-stage-frame svg")')).toBeFalse();
+            await chrome.until('!!document.querySelector(".live-rail")', "スライドが開かない");
+            await chrome.until('!!document.querySelector(".live-stage-frame.live-nopick")', "HTML の要素選択が有効");
+            expect(await chrome.evaluate('!!document.querySelector(".live-chat-toggle")')).toBeFalse();
+            await chrome.evaluate('document.querySelector(".live-stage-frame .kumu-html-page").shadowRoot.querySelector("a").click()');
+            await chrome.until(
+              'document.querySelector(".live-stage-frame .kumu-html-page").shadowRoot.textContent.includes("Two")',
+              "リンク先に進まない",
+            );
+            await chrome.click('[aria-label="ページの点検"]');
+            await chrome.until('!!document.querySelector(".live-side")', "点検欄が開かない");
+            expect(await chrome.evaluate('!!document.querySelector(".live-side .live-hint")')).toBeFalse();
+          } finally {
+            await chrome.close();
+          }
+        }
+        save("New");
+        const next = await events.next("session", s => s.revision !== first.revision);
+        expect(next.error).toBe("");
+        expect(next.input.deck.pages[0].nodes[0].paragraphs[0].runs[0].text).toBe("New");
+        expect(next.input.deck.pages[1]).toEqual(first.input.deck.pages[1]);
+        writeFileSync(css, ":root{--accent:#990000}");
+        const styled = await events.next("session", s => s.revision !== next.revision);
+        expect(styled.input.deck.pages[0].nodes[0].paragraphs[0].runs[0].color.hex).toBe("990000");
+      } finally {
+        await events.close();
+      }
+    } finally {
+      await live.stop();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 30000);
+
+test("HTML の初回失敗時と形式変更時に編集 API を閉じ、JSON に戻すと再開する", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-html-mode-"));
+  const file = join(dir, "deck.json"),
+    source = join(dir, "slides.html");
+  const manifest = JSON.stringify({ apiVersion: "slides/v1", kind: "deck", pages: ["slides.html"] });
+  const json = JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "JSON" });
+  writeFileSync(file, manifest);
+  writeFileSync(source, "<script>bad</script>");
+  try {
+    for (const path of [source, file]) {
+      const live = await startLive(["live", path, "--no-open", "--copyright", "© Example"], { home: japaneseHome(dir) });
+      try {
+        const events = await liveEvents(live.url);
+        try {
+          const first = await events.next("session");
+          expect(first.error).toBeTruthy();
+          const api = live.origin + "/api" + new URL(live.url).pathname;
+          const chat = () =>
+            fetch(api + "/chat", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Origin: live.origin, "X-Kumu-Preview": first.previewId },
+              body: JSON.stringify({ prompt: "", repair: true }),
+            });
+          expect(first.mode).toBe("preview");
+          expect((await chat()).status).toBe(404);
+          if (path === source) continue;
+          writeFileSync(file, json);
+          await events.next("session", s => !s.error && s.mode === "claude");
+          expect((await fetch(api + "/selection")).status).toBe(200);
+          writeFileSync(file, manifest);
+          await events.next("session", s => s.error && s.mode === "preview");
+          expect((await chat()).status).toBe(404);
+          expect((await fetch(api + "/selection")).status).toBe(404);
+        } finally {
+          await events.close();
+        }
+      } finally {
+        await live.stop();
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 30000);
+
+test("Chrome の指定は HTML のセッションに影響しない", async () => {
+  const { liveClient, sessions } = await import("../src/live/sessions.ts");
+  const cwd = mkdtempSync(join(tmpdir(), "kumu-chrome-")),
+    live = sessions(1);
+  const a = liveClient({ cwd, env: { KUMU_CHROME: "./chrome-a" } });
+  const b = liveClient({ cwd, env: { KUMU_CHROME: "./chrome-b" } });
+  const args = ["live", "slides.html", "--feedback", "--copyright", "© Example"];
+  try {
+    writeFileSync(join(cwd, "slides.html"), '<section id="a" data-slide><p>Text</p></section>');
+    expect(a.env.KUMU_CHROME).toBeUndefined();
+    const first = await live.open(a, args);
+    const second = await live.open(b, args);
+    expect(second.sessionId).toBe(first.sessionId);
+    expect((await live.open(a, args)).reused).toBeTrue();
+  } finally {
+    live.disconnect(a);
+    live.disconnect(b);
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}, 15000);
+
+test.skipIf(!existsSync(CHROME))(
+  "単体ビューアーは原稿を隔離表示し、ページリンクとノートとフッターを保つ",
+  async () => {
+    const { htmlSlides } = await import("@kumu/slides-google/html-deck");
+    const dir = mkdtempSync(join(tmpdir(), "kumu-standalone-"));
+    const chrome = await openChrome(join(dir, "profile"));
+    try {
+      const viewer = join(dir, "index.html");
+      writeFileSync(viewer, await htmlSlides("fixtures/html/example.html", { copyright: "© Example", logWarnings: false }));
+      await chrome.open(new URL("file://" + viewer).href);
+      const shadow = 'document.querySelector(".kumu-html-page")?.shadowRoot';
+      await chrome.until(shadow + '?.querySelector("article")?.getBoundingClientRect().width > 0', "HTML の本文が見えない");
+      expect(await chrome.evaluate('!!document.querySelector(".kumu-viewer-pages svg.kumu-viewer-page")')).toBeFalse();
+      expect(await chrome.evaluate(shadow + '?.querySelector("footer")?.textContent')).toBe("© Example");
+      const ratio = await chrome.evaluate<number>(
+        shadow +
+          '?.querySelector("article").getBoundingClientRect().width/document.querySelector(".kumu-html-page").getBoundingClientRect().width',
+      );
+      expect(ratio).toBeCloseTo(560 / 1280, 3);
+      const shift = await chrome.evaluate<number>(`parseFloat(getComputedStyle(${shadow}.querySelector("h1 span")).top)`);
+      expect(shift).toBeCloseTo(-2.85, 1);
+      expect(await chrome.evaluate('JSON.parse(document.querySelector("#kumu-data").textContent).deck.pages[0].notes')).toContain("再測定");
+      await chrome.evaluate(shadow + '?.querySelector("a").click()');
+      await chrome.until(shadow + '?.querySelector("table")?.textContent.includes("翌日")', "リンク先に進まない");
+      expect(await chrome.evaluate(`getComputedStyle(${shadow}.querySelector("img")).objectFit`)).toBe("contain");
+      const widths = await chrome.evaluate<number[]>(`Array.from(${shadow}.querySelectorAll("th"), c => c.getBoundingClientRect().width)`);
+      expect(widths).toHaveLength(2);
+      expect(widths[0]!).toBeCloseTo(widths[1]!, 1);
+      expect(await chrome.evaluate(shadow + '?.querySelectorAll("footer")[1]?.textContent')).toBe("2");
+    } finally {
+      await chrome.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+  30000,
+);

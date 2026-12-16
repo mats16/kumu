@@ -1,0 +1,193 @@
+import { imageSize } from "@kumu/core/image";
+import { relative, isAbsolute, sep } from "node:path";
+import { parse, serializeOuter, type DefaultTreeAdapterMap } from "parse5";
+import { remoteType } from "@kumu/core/remote";
+import { checkThemeSelection } from "@kumu/elements/spec/schema";
+import { KumuError } from "@kumu/core/errors";
+import type { HtmlOrigin } from "@kumu/core/origin";
+import { inputFile, type VirtualFS } from "@kumu/core/fs";
+
+type Element = DefaultTreeAdapterMap["element"];
+const attr = (el: Element, name: string) => el.attrs.find(a => a.name === name)?.value;
+const plain = (el: Element): string =>
+  el.childNodes.map(n => ("value" in n ? n.value : "tagName" in n ? (n.tagName === "br" ? "\n" : plain(n)) : "")).join("");
+const elements = (el: DefaultTreeAdapterMap["parentNode"]) => el.childNodes.filter((n): n is Element => "tagName" in n);
+const allowed = new Set(
+  "section article header footer main aside div p span h1 h2 h3 h4 h5 h6 strong em i b u s a br small code pre figure figcaption img ul ol li table thead tbody tfoot tr td th".split(
+    " ",
+  ),
+);
+
+const svgTags = new Set("svg g rect circle line ellipse path polygon polyline text tspan defs linearGradient radialGradient stop".split(" "));
+
+function utf8(file: string, fs: VirtualFS) {
+  const bytes = inputFile(file, () => fs.readBytes(file));
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new KumuError(`${file}: Save HTML and CSS as UTF-8 before opening or publishing them.`);
+  }
+}
+
+function parseSlideHtml(file: string, fs: VirtualFS) {
+  const raw = utf8(file, fs);
+  // BOM を空白に置き換え、原稿上の位置を保ったまま本文扱いを防ぐ。
+  const doc = parse(raw.replace(/^\uFEFF/, " "), { sourceCodeLocationInfo: true });
+  const html = elements(doc)[0]!;
+  const head = elements(html).find(e => e.tagName === "head")!;
+  if (!elements(html).some(e => e.tagName === "body")) throw new KumuError(`${file}: Use a document body with slide sections.`);
+  const data: Record<string, unknown> = { kind: "deck", name: fs.basename(file) };
+  const seen = new Set<string>();
+  for (const container of elements(html))
+    for (const el of elements(container)) {
+      if (el.tagName === "title" && container === head) data.name = plain(el).trim() || data.name;
+      if (el.tagName !== "meta") continue;
+      const name = attr(el, "name")?.toLowerCase();
+      if (!name || (!name.startsWith("kumu-") && name !== "description")) continue;
+      const loc = el.sourceCodeLocation!;
+      const origin: HtmlOrigin = { file, line: loc.startLine, range: [loc.startOffset, loc.endOffset] };
+      const fail = (msg: string) => new KumuError(`${file}:${origin.line}: ${msg}`, origin);
+      if (container !== head || seen.has(name)) throw fail(`Use one <meta name="${name}"> in the document head.`);
+      seen.add(name);
+      const value = attr(el, "content")?.trim();
+      if (value === undefined || (!value && name !== "description")) throw fail(`Set content on <meta name="${name}">.`);
+      if (name === "description") data.description = value;
+      else if (name === "kumu-theme") data.theme_name = value;
+      else if (name === "kumu-theme-file") data.theme_file = value;
+      else if (name === "kumu-google-file-id") {
+        data.remote = { google: { fileId: value } };
+        if (!remoteType.check(data.remote)) throw fail("Set kumu-google-file-id to the Google Slides file ID only.");
+      } else throw fail(`Unknown meta name "${name}". Use kumu-theme, kumu-theme-file or kumu-google-file-id.`);
+    }
+  checkThemeSelection(data, file);
+  // 原稿全体の再シリアライズを避け、暗黙の head なら本文より前に差し込む。
+  const at =
+    head.sourceCodeLocation?.endTag?.startOffset ??
+    head.sourceCodeLocation?.startTag?.endOffset ??
+    elements(head)[0]?.sourceCodeLocation?.startOffset ??
+    html.sourceCodeLocation?.startTag?.endOffset ??
+    doc.childNodes.find(n => n.nodeName === "#documentType")?.sourceCodeLocation?.endOffset ??
+    (raw.startsWith("\uFEFF") ? 1 : 0);
+  return { html, data, insertion: { raw, at } };
+}
+
+export function readHtmlHeader(file: string, fs: VirtualFS) {
+  const { data, insertion } = parseSlideHtml(file, fs);
+  return { data, insertion };
+}
+
+export function readHtml(file: string, fs: VirtualFS) {
+  const { html, data } = parseSlideHtml(file, fs);
+  const pages = [],
+    ids = new Set<string>(),
+    inputs = new Set([file]);
+  const styles: string[] = [];
+  const links = new Map<string, HtmlOrigin>();
+  const localPath = (value: string) => {
+    const path = fs.resolve(fs.dirname(file), value);
+    const local = inputFile(path, () => {
+      // files のディレクトリはホスト上に存在するとは限らない。
+      const target = fs.realpath(path);
+      const dir = fs.dirname(file);
+      return relative(fs.identity(path).target === `files:${path}` ? dir : fs.realpath(dir), target);
+    });
+    if (isAbsolute(local) || local === ".." || local.startsWith(".." + sep))
+      throw new KumuError(`${file}: Keep assets inside the HTML directory.`);
+    inputs.add(path);
+    return path;
+  };
+  const checkCss = (css: string) => {
+    if (/@import|@font-face|url\s*\(|image-set\s*\(/i.test(css))
+      throw new KumuError(`${file}: Use local img elements and theme fonts instead of CSS resource URLs.`);
+  };
+  const attrs = [html, elements(html).find(e => e.tagName === "body")!].map(el =>
+    Object.fromEntries(
+      el.attrs.map(({ name, value }) => {
+        if (!["id", "class", "style", "lang"].includes(name))
+          throw new KumuError(`${file}: Unsupported ${name} on <${el.tagName}>. Use id, class, style or lang.`);
+        if (name === "style") checkCss(value);
+        return [name, value];
+      }),
+    ),
+  );
+  for (const container of elements(html)) {
+    for (const child of container.childNodes) {
+      if ("value" in child && child.value.trim()) throw new KumuError(`${file}: Put all visible text inside a slide.`);
+      if (!("tagName" in child)) continue;
+      if (child.tagName === "style" || child.tagName === "link") {
+        let css: string;
+        if (child.tagName === "link") {
+          const href = attr(child, "href");
+          if (
+            attr(child, "rel")?.toLowerCase() !== "stylesheet" ||
+            !href ||
+            !/\.css$/i.test(href) ||
+            /^(?:[a-z][a-z0-9+.-]*:|[/\\])|[?#]/i.test(href) ||
+            attr(child, "disabled") !== undefined
+          )
+            throw new KumuError(`${file}: Use <link rel="stylesheet" href="theme.css"> with a relative local CSS file.`);
+          css = utf8(localPath(href), fs).replace(/^\uFEFF/, "");
+        } else css = plain(child);
+        if (attr(child, "media")) throw new KumuError(`${file}: Remove the media attribute and use unconditional CSS rules.`);
+        checkCss(css);
+        styles.push(css);
+        continue;
+      }
+      if (child.tagName === "title" || (child.tagName === "meta" && attr(child, "http-equiv") === undefined)) continue;
+      const id = attr(child, "id");
+      if (
+        child.tagName !== "section" ||
+        attr(child, "data-slide") === undefined ||
+        !id ||
+        !/^[\w.-]+$/.test(id) ||
+        Object.hasOwn(Object.prototype, id)
+      )
+        throw new KumuError(`${file}: Expected <section data-slide id="page-name"> with a unique ID.`);
+      const origins: HtmlOrigin[] = [],
+        named = new Map<string, number>();
+      const notes = elements(child).filter(n => n.tagName === "aside" && attr(n, "data-notes") !== undefined);
+      let title: string | null = null;
+      child.childNodes = child.childNodes.filter(n => !notes.includes(n as Element));
+      function visit(el: Element) {
+        const loc = el.sourceCodeLocation;
+        const origin: HtmlOrigin = { file, line: loc?.startLine ?? 1, range: [loc?.startOffset ?? 0, loc?.endOffset ?? 0] };
+        const error = (msg: string) => new KumuError(`${file}:${origin.line}: ${msg}`, origin);
+        const tags = el.namespaceURI === "http://www.w3.org/2000/svg" ? svgTags : allowed;
+        if (!tags.has(el.tagName) || (el !== child && attr(el, "data-slide") !== undefined))
+          throw error(`Unsupported <${el.tagName}>. Use static slide content.`);
+        if (el.tagName === "h1" || el.tagName === "h2") title ??= plain(el);
+        const key = attr(el, "id");
+        if (key !== undefined) {
+          if (!key || ids.has(key)) throw error(`Use a unique nonempty ID. Received "${key}".`);
+          ids.add(key);
+          named.set(key, origins.length);
+        }
+        for (const a of el.attrs) {
+          if (/^on|^data-kumu-index$|^srcset$|^is$/i.test(a.name)) throw error(`Remove unsupported attribute ${a.name}.`);
+          if (a.name === "style") checkCss(a.value);
+          if (a.name === "href" && a.value.startsWith("#")) links.set(a.value.slice(1), origin);
+          if (a.name === "href" && (el.tagName !== "a" || !/^(https?:\/\/|mailto:|#)[^\s]+$/i.test(a.value)))
+            throw error("Use an HTTPS, HTTP, mailto or #slide link.");
+        }
+        if (el.tagName === "img") {
+          const src = el.attrs.find(a => a.name === "src");
+          if (!src || !/\.(png|jpe?g)$/i.test(src.value) || /^(?:[a-z]+:|\/)/i.test(src.value))
+            throw error("Use a relative local PNG or JPEG path.");
+          const path = localPath(src.value);
+          const data = inputFile(path, () => fs.readBytes(path));
+          const format = /png$/i.test(path) ? "png" : "jpeg";
+          if (!imageSize(data, { allow: [format] })) throw error("Invalid " + format + " image: " + src.value);
+          src.value = "data:image/" + format + ";base64," + Buffer.from(data).toString("base64");
+        }
+        el.attrs.push({ name: "data-kumu-index", value: String(origins.push(origin) - 1) });
+        for (const item of elements(el)) visit(item);
+      }
+      visit(child);
+      pages.push({ id, title, named, origins, markup: serializeOuter(child), notes: notes.map(plain).join("\n").trim() });
+    }
+  }
+  if (!pages.length) throw new KumuError(`${file}: Add a <section data-slide id="page-name">.`);
+  for (const [name, origin] of links)
+    if (!pages.some(p => p.id === name)) throw new KumuError(`${file}:${origin.line}: Link target "#${name}" must name a slide.`, origin);
+  return { data, pages, inputs: [...inputs], css: styles.join("\n"), attrs };
+}

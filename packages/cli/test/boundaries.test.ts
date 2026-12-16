@@ -16,10 +16,11 @@ const ALLOWED: Record<string, readonly string[]> = {
   "slides-core": ["@kumu/core", "@kumu/elements"],
   render: ["@kumu/core", "@kumu/ui"],
   viewer: ["@kumu/core", "@kumu/render", "@kumu/ui"],
-  "slides-google": ["@kumu/core", "@kumu/google", "@kumu/elements", "@kumu/slides-core", "@kumu/render"],
+  "slides-html": ["@kumu/core", "@kumu/elements", "@kumu/slides-core", "@kumu/render"],
+  "slides-google": ["@kumu/slides-html", "@kumu/core", "@kumu/google", "@kumu/elements", "@kumu/slides-core", "@kumu/render"],
   "docs-core": ["@kumu/core"],
   "docs-google": ["@kumu/core", "@kumu/google", "@kumu/docs-core"],
-  cli: ["@kumu/viewer", "@kumu/ui", "@kumu/canvas-core", "@kumu/core", "@kumu/google", "@kumu/elements", "@kumu/slides-core", "@kumu/render", "@kumu/slides-google", "@kumu/docs-core", "@kumu/docs-google"],
+  cli: ["@kumu/viewer", "@kumu/ui", "@kumu/canvas-core", "@kumu/core", "@kumu/google", "@kumu/elements", "@kumu/slides-core", "@kumu/render", "@kumu/slides-google", "@kumu/slides-html", "@kumu/docs-core", "@kumu/docs-google"],
 };
 
 const browserSource = (pkg: string, file: string): boolean =>

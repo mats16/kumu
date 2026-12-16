@@ -116,6 +116,7 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
     requests <deck.json>
       Print Google Slides batchUpdate requests.
     render <deck.json> [--size large|medium|small] [--pages 3,5] (--out <dir> [--changed] | --base64)
+      HTML slides accept a static .html file with local CSS. Layout runs without a browser.
       Write images and return absolute paths in {rendered, unchanged, removed}. Use --changed to render only
       changed pages and remove obsolete kumu images tracked in <dir>/.kumu-render.json.
       For MCP or SDK image responses, --base64 returns [{page, mimeType, data}] without writing files.
@@ -149,6 +150,7 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
 
     new <Drive-folder> <YYYYMMDD_name> <deck.json>
       Create a presentation from the deck and its theme. Save its ID in remote.google.fileId. Stop if remote.google exists.
+      new, plan and apply also take a standalone .html deck. new adds a kumu-google-file-id meta tag.
     plan <deck.json> [--pages 3,5]
       Preview changes without writing to Google. Include the presentation title and URL and any selected files and titles.
     apply <deck.json> [--pages 3,5] [--force]

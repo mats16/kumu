@@ -6,7 +6,7 @@ import type { DeckReferenceMeta, ReferenceScope } from "@kumu/core/references";
 import type { Metrics } from "@kumu/core/font";
 import type { SourceOrigin } from "@kumu/core/origin";
 import type { LayoutDefs } from "@kumu/elements/layouts";
-import type { TextSource } from "@kumu/slides-core/layout/element-builder";
+import type { ElementBuilder, TextSource } from "@kumu/slides-core/layout/element-builder";
 import type { Dict } from "@kumu/elements/theme";
 
 export type Diagnostic = {
@@ -51,7 +51,7 @@ export type LintOptions = {
    * google の層をかけ、同じハッシュのページで画面で直した文字を見つける。pageNames は BuiltDeck.pageNames（ファイル名 → ページ ID）で、渡した場合は保存済みのファイル名キーも照合する。省略時は一意のハッシュだけで照合する */
   local?: { deck: Dict; hashes: Record<string, string>; pageNames?: Record<string, string> };
   /** 組むときの警告（BuiltDeck.warningSources）。where は部品の場所 */
-  warnings?: { page: number; message: string; where: string | null; origin?: SourceOrigin }[];
+  warnings?: ElementBuilder["warningSources"];
   /** 手元のページの ID → 版面の名前（BuiltDeck.pageLayouts）。Google のデッキは local で対応づけた手元のページで引く。なければ page の版面 */
   pageLayouts?: Record<string, string>;
   /** 組んだときの版面とフッター（BuiltDeck.layoutDefs）。なければデッキのテーマの目印の値、それもなければ組み込みの値 */

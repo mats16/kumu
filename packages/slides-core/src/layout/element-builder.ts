@@ -1,3 +1,4 @@
+import type { HtmlRule } from "../lint-rules.ts";
 import { FONT, TEXT, WHITE } from "@kumu/core/brand";
 import { KumuError } from "@kumu/core/errors";
 import { type SourceOrigin } from "@kumu/core/origin";
@@ -45,7 +46,7 @@ export class ElementBuilder {
   anchor: string | null = null;
 
   warnings: string[] = [];
-  warningSources: { page: number; message: string; where: string | null; origin?: SourceOrigin }[] = [];
+  warningSources: { rule?: HtmlRule; page: number; message: string; where: string | null; origin?: SourceOrigin }[] = [];
   private logWarnings: boolean;
   private seq = new Map<string, number>();
   private tableIds = new Set<string>();
@@ -87,8 +88,8 @@ export class ElementBuilder {
     return d;
   }
 
-  warn(msg: string, where: string | null = this.at, page = this.layers.size, origin: SourceOrigin | undefined = this.currentOrigin): void {
-    this.warningSources.push({ page, message: msg, where, ...(origin ? { origin } : {}) });
+  warn(msg: string, where: string | null = this.at, page = this.layers.size, origin: SourceOrigin | undefined = this.currentOrigin, rule?: HtmlRule): void {
+    this.warningSources.push({ ...(rule ? { rule } : {}), page, message: msg, where, ...(origin ? { origin } : {}) });
     const full = `[p${page}] ${msg}`;
     this.warnings.push(full);
     if (this.logWarnings) console.error("Warning:", full);
@@ -516,8 +517,8 @@ export class ElementBuilder {
 
   diagnostics(): SceneDiagnostic[] {
     return this.warningSources.map((w) => ({
-      rule: "build/warning",
-      layer: "json",
+      rule: w.rule ?? "build/warning",
+      layer: w.rule ? "layout" : "json",
       severity: "warn",
       page: w.page,
       message: w.message,

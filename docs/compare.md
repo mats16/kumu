@@ -4,6 +4,8 @@
 
 [google/reference.ts](../packages/slides-google/src/google/reference.ts) fetches images and structure. [compare/reference.ts](../packages/slides-google/src/compare/reference.ts) reads saved data into the same `Reference`. In [compare/](../packages/slides-google/src/compare/), `compare.ts` coordinates rendering and reporting, `structure.ts` compares positions and sizes, `pixels.ts` handles pixels and `text-lines.ts` measures lines.
 
+For HTML sources, `--browser` measures Chrome rendering the intermediate SVG. The standalone viewer renders DOM instead. The [HTML calibration](rendering.md#direct-html-viewer-calibration-2026-12-16) and [tuning skill](../.agents/skills/tune-svg-google/SKILL.md) cover separate comparisons of DOM, encoded WebP and Google images.
+
 ## Reproduce a comparison
 
 ```sh

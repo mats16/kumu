@@ -51,8 +51,8 @@ function PublishDialog({ revision, stale, close }: { revision: string; stale: bo
       {result ? <>
         <div role="status">{plan?.kind === "new" ? tr("Presentation created.", "スライドを作成しました。") : tr("Presentation updated.", "スライドを更新しました。")}</div>
         <a href={result.url} target="_blank" rel="noopener noreferrer">{tr("Open in Google Slides", "Google スライドで開く")} ↗</a>
-        {!result.linked && <div role="alert">{tr("Could not save the new file ID. Check remote.google.fileId before publishing again. The new ID is ",
-          "保存先を記録できませんでした。次の公開前に原稿の remote.google.fileId を確認してください。作成したファイルの ID は ")}<code>{result.fileId}</code></div>}
+        {!result.linked && <div role="alert">{tr("Could not save the new file ID. Check the destination in the source before publishing again. The new ID is ",
+          "保存先を記録できませんでした。次の公開前に原稿の保存先を確認してください。作成したファイルの ID は ")}<code>{result.fileId}</code></div>}
       </> : <>
         {!plan && !error && <Spinner>{tr("Checking destination…", "保存先を確認中…")}</Spinner>}
         {plan?.kind === "new" && <>

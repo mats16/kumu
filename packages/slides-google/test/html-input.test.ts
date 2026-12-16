@@ -1,0 +1,674 @@
+import { expect, test } from "bun:test";
+import { deckContext, themeFrom } from "@kumu/slides-core/theme";
+import { memoryFs } from "@kumu/core/fs";
+import { fontsCacheDir } from "@kumu/core/home";
+import { Faces, layoutParagraphs, shapeTextFrame, type TextParagraph } from "@kumu/core/scene";
+import { GoogleClient } from "@kumu/google";
+import { readHtml } from "@kumu/slides-html/source";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { renderScenePageToSvg } from "@kumu/render/page-svg";
+import { sceneFonts } from "@kumu/render/html";
+import { renderChanged, imagePixels } from "@kumu/render/raster";
+import { imageSize } from "@kumu/core/image";
+import { lintDeck } from "../src/lint-deck.ts";
+import { type HtmlHost, prepareInput, encodePreparedDeck, encodeWithFonts, prepareDeck } from "../src/prepare-deck.ts";
+import { buildPlan } from "../src/google/plan.ts";
+import { indexPageRequests } from "../src/presentation/page-identity.ts";
+import { resolve } from "node:path";
+
+const page = (body: string) => `<section data-slide id="page">${body}</section>`;
+const options = { copyright: "© Example", logWarnings: false };
+const html = (body: string) => prepareInput("/deck.html", { ...options, fs: memoryFs({ "/deck.html": page(body) }) });
+
+test("計算した折り返しを強制改行と区別し、結合文字は分断しない", () => {
+  const style = { fontSize: 18, fontFamily: "Noto Sans JP", color: { hex: "303F47" } };
+  const p: TextParagraph = {
+    runs: [
+      { ...style, text: "😀a" },
+      { ...style, text: "bc\vd" },
+    ],
+    align: "START",
+    lineSpacing: 100,
+  };
+  const lines = (measuredWraps: number[]) => layoutParagraphs(new Faces([]), [{ ...p, measuredWraps }], 1).lines;
+  expect(lines([])).toHaveLength(2);
+  expect(lines([2]).map(l => [l.at, l.soft])).toEqual([
+    [0, false],
+    [3, true],
+    [6, false],
+  ]);
+  expect(lines([3]).map(l => l.pieces.map(r => r.text).join(""))).toEqual(["😀ab", "c", "d"]);
+  expect(() => lines([2, 2])).toThrow();
+  expect(() => layoutParagraphs(new Faces([]), [{ ...p, runs: [{ ...style, text: "a\u0301b" }], measuredWraps: [1] }], 10)).toThrow(
+    /grapheme/,
+  );
+});
+
+test("HTML の元の範囲とノートを保ち、組版の前に不正入力を拒む", async () => {
+  const read = (body: string) => readHtml("/deck.html", memoryFs({ "/deck.html": page(body) }));
+  const paragraph = '<p id="title">😀 &amp; A</p>';
+  const source = paragraph + "<aside data-notes>Notes</aside>";
+  const first = read(source).pages[0]!;
+  expect(page(source).slice(...first.origins[1]!.range)).toBe(paragraph);
+  expect(first.notes).toBe("Notes");
+  expect(first.markup).not.toContain("Notes");
+  for (const body of [
+    paragraph + paragraph,
+    '<p><a href="#missing">Unknown</a></p>',
+    '<img src="https://example.com/a.png">',
+    "<script>alert(1)</script>",
+    '<p onclick="alert()">X</p>',
+    '<a href="javascript:alert()">X</a>',
+  ])
+    expect(() => read(body)).toThrow();
+  await expect(prepareInput("fixtures/html/deck.json", { composer: "sharp" })).rejects.toThrow(/composer/);
+});
+
+test("独立した組版でハッシュとリンクが揃い、差分計画は変更なし", async () => {
+  const source = resolve("fixtures/html/deck.json");
+  const load = async () => (await encodeWithFonts(await prepareInput(source, options), fontsCacheDir())).loaded;
+  const a = await load(),
+    b = await load();
+  const hashes = (l: typeof a) => Object.values(indexPageRequests(l.deck, l.requests).hashes);
+  expect(hashes(a)).toEqual(hashes(b));
+  expect(a.deck.images).toHaveLength(2);
+  expect(a.requests.some(r => r.createTable)).toBeTrue();
+  expect(a.requests.some(r => r.updateTextStyle?.style.link?.pageObjectId === a.deck.slides[1])).toBeTrue();
+  expect(a.requests.some(r => r.insertText?.text.startsWith("各拠点") && r.insertText.text.includes("\v"))).toBeTrue();
+  const client = new GoogleClient();
+  const first = await buildPlan("test", a.deck, { client, p: a.pages });
+  const second = await buildPlan("test", b.deck, {
+    client,
+    p: { ...b.pages, slides: Object.values(first.ids).map(objectId => ({ objectId })) },
+  });
+  expect(second.rebuilt).toEqual([]);
+  expect(second.old).toEqual([]);
+}, 30000);
+
+test("JSON のテキスト枠を HTML にして組み直しても座標・書式が一致する", async () => {
+  const json = prepareDeck({ type: "page", title: "Example", body: [{ type: "text", text: "Round trip" }] }, options);
+  const title = json.scene.pages[0]!.nodes.find(n => n.kind === "text" && n.paragraphs[0]?.runs[0]?.text === "Round trip");
+  if (!title || title.kind !== "text") throw Error("本文がない");
+  const r = shapeTextFrame(title.shapeType, title.rect),
+    run = title.paragraphs[0]!.runs[0]!;
+  const out = await html(
+    `<p style="position:absolute;left:${r.x / 0.75}px;top:${r.y / 0.75}px;width:${r.w / 0.75}px;height:${r.h / 0.75}px;font-size:${run.fontSize / 0.75}px;font-weight:${run.bold ? 700 : 400}">${run.text}</p>`,
+  );
+  const actual = out.scene.pages[0]!.nodes[0]!;
+  if (actual.kind !== "text") throw Error("テキストがない");
+  for (const key of ["x", "y", "w", "h"] as const) expect(Math.abs(actual.rect[key] - title.rect[key])).toBeLessThan(0.05);
+  expect(actual.paragraphs[0]!.runs[0]).toMatchObject({ text: run.text, fontSize: run.fontSize, bold: !!run.bold });
+  expect(actual.paragraphs[0]!.measuredWraps).toEqual([]);
+}, 15000);
+
+test("クリップを拒み、明示した要素 ID は前への挿入で変えない", async () => {
+  await expect(html('<p style="width:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Clipped value</p>')).rejects.toThrow(
+    /overflow/,
+  );
+  const p = '<p id="kept">A &amp; <a href="https://example.com">link</a></p>';
+  const a = await html(p),
+    b = await html("<p>Added</p>" + p);
+  expect(a.scene.pages[0]!.nodes[0]!.id).toBe(b.scene.pages[0]!.nodes[1]!.id);
+}, 30000);
+
+test("再変換で画像の倍率を区別し、ノートと名前は並べ替えても同じページに残す", async () => {
+  const host: HtmlHost = {};
+  const a =
+    '<section data-slide id="a"><div style="width:80px;height:40px;background:linear-gradient(red,blue)"></div><aside data-notes>Alpha</aside></section>';
+  const b = '<section data-slide id="b"><p>Second</p></section>';
+  const load = async (source: string, scale: number) => {
+    const deck = await prepareInput("/deck.html", { ...options, files: { "/deck.html": source } }, undefined, host, scale);
+    return (await encodeWithFonts(deck, fontsCacheDir())).loaded.deck;
+  };
+  {
+    const first = await load(a + b, 1),
+      second = await load(b + a, 2);
+    expect(first.notes[first.pageNames.a!]).toBe("Alpha");
+    expect(second.notes[second.slides[1]!]).toBe("Alpha");
+    const width = (file: string) => imageSize(readFileSync(file), { allow: ["png"] })!.w;
+    expect(width(first.images[0]!)).toBe(80);
+    expect(width(second.images[0]!)).toBe(160);
+    const third = await load(b + a.replace("Alpha", "Edited"), 2);
+    expect(third.images).toEqual(second.images);
+    expect(third.notes[third.slides[1]!]).toBe("Edited");
+  }
+}, 20000);
+
+test("ダークページの文字・フッターの重なりと低いコントラストに出典が付く", async () => {
+  const source = page(
+    '<p style="position:absolute;left:64px;top:660px;width:420px;color:#222222">Overlapping</p><p style="position:absolute;left:70px;top:660px;width:360px">Text</p>',
+  ).replace("data-slide", 'data-slide style="background:var(--INVERSE)"');
+  const input = await prepareInput("/deck.html", { ...options, files: { "/deck.html": source } });
+  expect(input.scene.pages[0]!.dark).toBeTrue();
+  const { loaded, metrics } = await encodeWithFonts(input, fontsCacheDir());
+  const { diagnostics } = await lintDeck(loaded, { copyright: options.copyright, metrics });
+  expect(diagnostics.some(d => d.message.includes("theme footer") && d.origin?.file === "/deck.html")).toBeTrue();
+  expect(diagnostics.some(d => d.message.includes("Text areas overlap"))).toBeTrue();
+  expect(diagnostics.some(d => d.rule === "layout/contrast")).toBeTrue();
+}, 15000);
+
+test("絶対配置のカード内で日本語の自動折り返しと縦フローを共有する", async () => {
+  const d = await html(
+    '<article style="position:absolute;left:48px;top:48px;width:310px;min-height:80px;background:var(--panel);padding:12px"><p style="margin-bottom:6px">各拠点の観測結果を月末にまとめて確認します。異常値があれば翌月に再測定します。</p><p style="margin-top:8px">次の段落</p></article>',
+  );
+  const [card, first, next] = d.scene.pages[0]!.nodes;
+  if (card?.kind !== "shape" || first?.kind !== "text" || next?.kind !== "text") throw Error("段落がない");
+  expect(first.paragraphs[0]!.measuredWraps!.length).toBeGreaterThan(0);
+  expect(next.rect.y - first.rect.y).toBeCloseTo(first.rect.h - 14.4 + 6, 1);
+  expect(shapeTextFrame(first.shapeType, first.rect).x).toBeCloseTo(45, 1);
+  expect(JSON.stringify(d.htmlPages)).toContain("\\n");
+});
+test("前のページの文字数を変えても後のページは再描画しない", async () => {
+  const host: HtmlHost = {},
+    out = mkdtempSync(resolve(tmpdir(), "kumu-range-"));
+  async function render(text: string) {
+    const source = page(`<p>${text}</p>`) + '<section data-slide id="other"><p>Open <a href="#page">link</a> here</p></section>';
+    const { scene } = await prepareInput("/deck.html", { ...options, files: { "/deck.html": source } }, undefined, host);
+    const node = scene.pages[1]!.nodes[0]!;
+    if (node.kind !== "text") throw Error("本文がない");
+    expect(node.paragraphs[0]!.runs.map(run => run.text)).toEqual(["Open ", "link", " here"]);
+    return renderChanged(scene, { out, version: "test", fonts: await sceneFonts(fontsCacheDir(), scene) });
+  }
+  try {
+    expect((await render("First")).rendered).toHaveLength(2);
+    const next = await render("Edited first page");
+    expect(next.rendered).toHaveLength(1);
+    expect(next.unchanged).toEqual([resolve(out, "p-02.webp")]);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+}, 15000);
+
+test("HTML の head から題とテーマと保存先を読み、曖昧な指定は拒む", () => {
+  const read = (head: string) => readHtml("/deck.html", memoryFs({ "/deck.html": head + page("<p>A</p>") })).data;
+  const id = '<meta name="kumu-google-file-id" content="known-1">';
+  expect(
+    read('<title>A &amp; B</title><meta name="description" content="Test"><meta name="kumu-theme" content="white">' + id),
+  ).toMatchObject({
+    name: "A & B",
+    description: "Test",
+    theme_name: "white",
+    remote: { google: { fileId: "known-1" } },
+  });
+  expect(() => read(id + id)).toThrow(/Use one/);
+  expect(() => read(id.replace("known-1", "https://example.com"))).toThrow(/ID only/);
+  expect(() => read(id.replace("file-id", "files"))).toThrow(/Unknown meta/);
+  expect(() => read('<meta name="kumu-theme" content="white"><meta name="kumu-theme-file" content="a.json">')).toThrow(/only one/);
+});
+
+test("文字枠の空白は重なりに含めず、固定色を集約し、組版で孤立した行だけを報告する", async () => {
+  const source =
+    '<title>概要</title><meta name="kumu-theme" content="white">' +
+    page(`<h1>運行状況</h1>
+    <p style="position:absolute;left:60px;top:200px;width:600px;color:#113355">月曜</p>
+    <p style="position:absolute;left:60px;top:200px;width:600px;text-align:right;color:#225544">金曜</p>
+    <p style="position:absolute;left:80px;top:330px;width:126px">一二三四五六</p>
+    <p style="position:absolute;left:480px;top:330px;width:126px">一二三四五<br>六</p>`);
+  const deck = await prepareInput("/deck.html", { ...options, files: { "/deck.html": source } });
+  expect(deck.theme).toBe("white");
+  expect(deck.meta.name).toBe("概要");
+  const { loaded, metrics } = await encodeWithFonts(deck, fontsCacheDir());
+  const { diagnostics: ds } = await lintDeck(loaded, { copyright: options.copyright, metrics });
+  expect(ds.filter(d => d.rule === "html/text-overlap")).toHaveLength(0);
+  const colors = ds.filter(d => d.rule === "html/fixed-color");
+  expect(colors).toHaveLength(1);
+  expect(colors[0]!.message).toContain("#113355");
+  expect(colors[0]!.message).toContain("#225544");
+  const orphan = ds.filter(d => d.rule === "layout/orphan-line");
+  expect(orphan).toHaveLength(1);
+  expect(orphan[0]!.origin?.line).toBe(4);
+  expect(orphan[0]!.file).toBe("/deck.html");
+}, 15000);
+
+test("語間の空白は保ち、文字装飾とメールリンクは出力に残す", async () => {
+  const p = await html(
+    '<p style="width:72px;font-size:24px">日本語 <span>次</span></p>' +
+      '<p><em>A</em><u><span>B</span></u><s>C</s><a href="mailto:test@example.org">Mail</a></p>',
+  );
+  const { loaded } = await encodeWithFonts(p, fontsCacheDir());
+  expect(
+    loaded.requests.some(r => r.insertText?.text.replace(/\v/g, "").trim() === "日本語 次" && r.insertText.text.includes("\v")),
+  ).toBeTrue();
+  for (const field of ["italic", "underline", "strikethrough"])
+    expect(loaded.requests.some(r => r.updateTextStyle?.fields === field && r.updateTextStyle.style[field])).toBeTrue();
+  expect(renderScenePageToSvg(p.scene, 0)).toContain('href="mailto:test@example.org"');
+}, 15000);
+
+test("未対応の装飾・スライド外枠・Flex・Grid は明示的に拒む", async () => {
+  await expect(html("<div data-raster><p>Hidden</p></div>")).rejects.toThrow(/data-raster/);
+  for (const display of ["flex", "grid"])
+    await expect(html('<div style="display:' + display + '"></div>')).rejects.toThrow(/Unsupported display/);
+  await expect(
+    prepareInput("/a.html", { files: { "/a.html": "<style>section{border:12px solid var(--accent)}</style>" + page("<p>Test</p>") } }),
+  ).rejects.toThrow(/full-size child/);
+});
+test("非表示の文字と位置を再現できない直接の文字を拒む", async () => {
+  for (const source of [
+    '<table><tr><td style="visibility:hidden">Hidden</td></tr></table>',
+    '<table><tr style="opacity:0"><td>Hidden</td></tr></table>',
+    '<p><span style="opacity:0">Hidden</span></p>',
+    '<p style="color:transparent">Hidden</p>',
+    '<p><span style="filter:opacity(0)">Hidden</span></p>',
+    '<table><tr><td style="clip-path:inset(100%)">Hidden</td></tr></table>',
+    "<p><span data-raster>Text</span></p>",
+    "<table><tr><td data-raster>Text</td></tr></table>",
+    '<p style="display:flex;align-items:center;height:160px">Center</p>',
+    '<div style="display:grid;place-items:center">Center</div>',
+  ])
+    await expect(html(source)).rejects.toThrow(/opaque|Unsupported CSS|data-raster|Unsupported display/);
+  for (const css of ["body{opacity:0}", "section{background:rgba(0,0,0,.5)}"])
+    await expect(
+      prepareInput("/deck.html", { ...options, files: { "/deck.html": "<style>" + css + "</style>" + page("<p>Hidden</p>") } }),
+    ).rejects.toThrow(/opaque|opacity/);
+  const p = await html('<p><strong>A</strong> <a href="https://example.com">B</a> </p>');
+  const node = p.scene.pages[0]!.nodes[0]!;
+  if (node.kind !== "text") throw Error("本文がない");
+  expect(node.paragraphs[0]!.runs.map(r => [r.text, !!r.link, !!r.bold])).toEqual([
+    ["A", false, true],
+    [" ", false, false],
+    ["B", true, false],
+  ]);
+}, 60000);
+
+test("線幅が相対値の SVG は resvg に渡し、等価なピクセル指定と同じ太さになる", async () => {
+  const p = await html(
+    ["5%", "10px"]
+      .map(width => `<svg width="200" height="200"><line x2="200" y1="100" y2="100" stroke="red" stroke-width="${width}"/></svg>`)
+      .join(""),
+  );
+  const images = p.scene.pages[0]!.nodes.flatMap(n => (n.kind === "image" ? [n.ref] : []));
+  expect(images).toHaveLength(2);
+  const [a, b] = await Promise.all(images.map(path => imagePixels(readFileSync(path))));
+  expect(a!.rgba.some(v => v)).toBeTrue();
+  expect(a!.rgba.every((v, i) => v === b!.rgba[i])).toBeTrue();
+});
+test("単独の円に一要素のグループを作らない", async () => {
+  const p = await html('<div style="width:48px;height:48px;background:red;border-radius:24px"></div>');
+  const { loaded } = await encodeWithFonts(p, fontsCacheDir());
+  expect(loaded.requests.some(r => r.groupObjects?.childrenObjectIds.length < 2)).toBeFalse();
+});
+test("背景の撮影では文字だけを消し currentColor は残す", async () => {
+  const p = await html(
+    ["currentColor", "red"]
+      .map(c => `<p style="width:200px;height:60px;color:red;background:linear-gradient(${c},white)">${c === "red" ? "" : "Label"}</p>`)
+      .join(""),
+  );
+  const refs = p.scene.pages[0]!.nodes.flatMap(n => (n.kind === "image" ? [n.ref] : []));
+  expect(refs).toHaveLength(2);
+  const [a, b] = await Promise.all(refs.map(ref => imagePixels(readFileSync(ref))));
+  expect(a!.rgba.length).toBe(b!.rgba.length);
+  expect(a!.rgba.every((v, i) => Math.abs(v - b!.rgba[i]!) <= 1)).toBeTrue();
+}, 15000);
+
+test("公開先を書き戻す前に UTF-8 でないノートを拒否する", () => {
+  const bytes = Buffer.concat([
+    Buffer.from('<section data-slide id="a"><p>A</p><aside data-notes>'),
+    Buffer.from([0x93, 0xfa]),
+    Buffer.from("</aside></section>"),
+  ]);
+  expect(() => readHtml("/deck.html", memoryFs({ "/deck.html": bytes }))).toThrow(/UTF-8/);
+});
+
+test("画面外の文字を枠内に戻す字下げとインライン位置指定を拒否する", async () => {
+  await expect(html('<p><span style="margin-left:-9999px">Hidden</span></p>')).rejects.toThrow(/Position the paragraph/);
+  await expect(html('<h1 style="text-indent:-9999px">Hidden</h1>')).rejects.toThrow(/text-indent/);
+  await expect(html('<p><span style="position:relative;left:-9999px">Hidden</span></p>')).rejects.toThrow(/Position the paragraph/);
+}, 15000);
+
+test("スタイルシートは原稿配下だけを読み、相対パスと記述順を保つ", () => {
+  const read = (href: string, css = "p { color: red }") =>
+    readHtml(
+      "/dir/a.html",
+      memoryFs({
+        "/dir/a.html": `<style>/*first*/</style><link rel="stylesheet" href="${href}"><style>/*last*/</style>` + page("<p>A</p>"),
+        "/dir/t.css": css,
+        "/other.css": css,
+      }),
+    );
+  expect(read("./t.css").css).toBe("/*first*/\np { color: red }\n/*last*/");
+  for (const href of ["../other.css", "/other.css", "https://example.com/t.css", "data:text/css,body{}", "a.js"])
+    expect(() => read(href)).toThrow();
+  expect(() => read("t.css", '@import "bad.css";')).toThrow();
+  expect(() => read("t.css", 'p{background:url("https://example.com")}')).toThrow();
+});
+
+test("CSS の変数と同値の固定色を区別し、マスター・字幅・角丸・箇条書きに反映する", async () => {
+  const css = ":root{--custom:#123456;--accent:var(--custom);--background:#ffffff;--corner-radius:calc(8px + 4px);--accent-2:#56789a}";
+  const doc =
+    '<link rel="stylesheet" href="theme.css"><style>:root{--background:#f0f0f0}</style>' +
+    page(
+      '<p style="color:var(--accent)">Role <span style="color:#123456">Fixed</span> <code>ABC</code></p>' +
+        '<ul style="padding-left:40px"><li style="width:120px;font-size:24px">一二三四五</li></ul>',
+    );
+  const p = await prepareInput("/deck.html", { ...options, fs: memoryFs({ "/deck.html": doc, "/theme.css": css }) });
+  expect(p.meta.readFiles).toContain("/theme.css");
+  expect(p.themeCtx.palette).toMatchObject({ HYPERLINK: "123456", LIGHT1: "F0F0F0", ACCENT2: "56789A" });
+  expect(p.themeCtx.radius).toBe(0.125);
+  const [text, list] = p.scene.pages[0]!.nodes;
+  if (text?.kind !== "text" || list?.kind !== "text") throw Error("本文がない");
+  const runs = text.paragraphs[0]!.runs;
+  expect(runs[0]!.color).toEqual({ role: "HYPERLINK", hex: "123456" });
+  expect(runs[1]!.color).toEqual({ hex: "123456" });
+  expect(runs.at(-1)!.fontFamily).toBe(p.themeCtx.mono);
+  expect(list.paragraphs[0]!.measuredWraps).toEqual([4]);
+  expect(shapeTextFrame(list.shapeType, list.rect).w - list.paragraphs[0]!.indentStart!).toBeCloseTo(90, 1);
+  const { loaded } = await encodeWithFonts(p, fontsCacheDir());
+  expect(loaded.requests.some(r => r.updateTextStyle?.style.fontFamily === p.themeCtx.mono)).toBeTrue();
+  expect(loaded.requests.some(r => r.updateTextStyle?.style.foregroundColor?.opaqueColor.rgbColor)).toBeTrue();
+  expect(
+    loaded.requests.find(r => r.updateParagraphStyle?.style.indentStart)?.updateParagraphStyle.style.indentStart.magnitude,
+  ).toBeCloseTo(23.4, 1);
+}, 15000);
+
+test("HTML と body の属性をマスターと計測に使い、マニフェストは共通のキーで検証する", async () => {
+  const load = (body: string, extra = {}) =>
+    prepareInput("/deck.json", {
+      ...options,
+      fs: memoryFs({
+        "/deck.json": JSON.stringify({
+          $schema: "./schema.json",
+          apiVersion: "slides/v1",
+          kind: "deck",
+          name: "Sample",
+          pages: ["a.html"],
+          ...extra,
+        }),
+        "/a.html":
+          '<html class="brand"><style>.brand{--accent:#234567}.dark section{background:var(--accent)}</style>' + body + page("<p>Test</p>"),
+      }),
+    });
+  await expect(load("<body hidden>")).rejects.toThrow(/hidden/);
+  await expect(load('<body style="opacity:0">')).rejects.toThrow(/opacity/);
+  await expect(load("<body>", { type: "page" })).rejects.toThrow(/Unknown key.*type/);
+  const deck = await load('<body class="dark">');
+  expect(deck.themeCtx.palette.HYPERLINK).toBe("234567");
+  expect(deck.scene.pages[0]!.background).toMatchObject({ hex: "234567", role: "HYPERLINK" });
+  expect(themeFrom(deck.pages)).not.toHaveProperty("mono");
+  expect(themeFrom(deck.pages)).not.toHaveProperty("cornerRadius");
+}, 20000);
+
+test("CSS の別名、単独ページのセレクター、SVG の破線と角丸、行末の br を保つ", async () => {
+  const source =
+    "<style>:root{--accent:var(--PANEL)}body>section:only-child{background:var(--accent)}line{stroke-dasharray:4 3}rect{rx:5px}</style>" +
+    page(
+      '<p>One<br>Two<br></p><svg width="100" height="40"><line y1="10" x2="100" y2="10" stroke="red"/></svg>' +
+        '<svg width="100" height="40"><rect width="80" height="30"/></svg>',
+    );
+  const fs = memoryFs({ "/a.html": source });
+  const a = await prepareInput("/a.html", { ...options, fs });
+  const b = await prepareInput("/a.html", { ...options, fs, themeDirs: ["/empty"] });
+  expect(a.pages).toEqual(b.pages);
+  expect(themeFrom(a.pages).description).toBe(themeFrom(deckContext()[2]).description);
+  expect(a.themeCtx.palette.HYPERLINK).toBe(a.themeCtx.palette.LIGHT2);
+  const slide = a.scene.pages[0]!;
+  expect(slide.background).toMatchObject({ role: "HYPERLINK" });
+  expect(slide.nodes.filter(n => n.kind === "image")).toHaveLength(2);
+  expect(slide.nodes.flatMap(n => (n.kind === "text" ? n.paragraphs[0]?.runs.map(r => r.text) : [])).join("")).toContain("One\vTwo");
+}, 15000);
+
+test("表の行グループも検証し、行の背景と表の指定高を共有する", async () => {
+  for (const attr of ["hidden", 'style="display:none"']) {
+    await expect(html(`<table><tbody ${attr}><tr><td>Hidden</td></tr></tbody></table>`)).rejects.toThrow(/hidden|display/);
+  }
+  for (const style of ["padding:12px", "border:1px solid red"]) {
+    await expect(html(`<table><tr><td style="${style}">A</td></tr></table>`)).rejects.toThrow(/Unsupported/);
+  }
+  for (const size of ["height", "min-height"]) {
+    const d = await html(`<table style="${size}:160px"><tbody style="background:blue"><tr style="background:var(--inverse);color:white"><td>A</td></tr><tr><td>B</td></tr></tbody></table>`);
+    const table = d.scene.pages[0]!.nodes[0]!;
+    if (table.kind !== "table") throw Error("表がない");
+    expect(table.rowHeights).toEqual([60, 60]);
+    expect(table.rect.h).toBe(120);
+    expect(table.cells[0]!.fill?.hex).toBe(d.themeCtx.palette.DARK1);
+    expect(table.cells[1]!.fill?.hex).toBe("0000FF");
+    expect(JSON.stringify(d.htmlPages)).toContain('"height":"80px"');
+  }
+});
+
+test("親で解決した変数、空白と固定行高を継承し、枠線の色の役割を保つ", async () => {
+  const d = await html('<article style="--x:blue;--y:var(--x);--frame:2px solid var(--accent);white-space:pre-wrap;line-height:30px"><p style="--x:red;color:var(--y);border:var(--frame)">A   B\nC</p><pre style="white-space:normal">A   B</pre><p><span style="font-size:40px">Text</span></p></article>');
+  const [box, p, pre, last] = d.scene.pages[0]!.nodes;
+  if (box?.kind !== "shape" || p?.kind !== "text" || pre?.kind !== "text" || last?.kind !== "text") throw Error("段落がない");
+  expect(box.stroke?.color.role).toBe("HYPERLINK");
+  expect(p.paragraphs[0]!.runs[0]).toMatchObject({ text: "A   B\vC", color: { hex: "0000FF" } });
+  expect(pre.paragraphs[0]!.runs[0]!.text).toBe("A B");
+  expect(last.rect.h - 14.4).toBeCloseTo(22.5, 1);
+});
+
+test("JSON の本文書体を範囲ごとに指定し直してページハッシュを変えない", () => {
+  const json = prepareDeck({ type: "page", title: "Demo", body: [{ type: "text", text: "Hello" }] }, { ...options, theme: { font: "M PLUS 2" } });
+  const { loaded } = encodePreparedDeck(json);
+  const fonts = loaded.requests.filter(r => r.updateTextStyle?.style.fontFamily);
+  expect(fonts.some(r => r.updateTextStyle.style.fontFamily === "M PLUS 2")).toBeTrue();
+  expect(fonts.every(r => r.updateTextStyle.textRange.type === "ALL")).toBeTrue();
+  expect(Object.values(indexPageRequests(loaded.deck, loaded.requests).hashes)).toEqual(["58fac52bebb6827d"]);
+});
+
+test("インラインの空白モードが変わっても保留した空白を次の文字の前に置く", async () => {
+  const inline = '<b>A</b> <span style="white-space:pre-wrap">B</span>C';
+  const d = await html(`<p>${inline}</p><table><tr><td>${inline}</td></tr></table><p><span style="font-size:14px">small<br>small<br>small</span></p>`);
+  const [p, table] = d.scene.pages[0]!.nodes;
+  if (p?.kind !== "text" || table?.kind !== "table") throw Error("本文または表がない");
+  for (const paragraphs of [p.paragraphs, table.cells[0]!.paragraphs]) expect(paragraphs[0]!.runs.map(r => r.text).join("")).toBe("A BC");
+  expect(d.htmlPages![0]!.root.children.at(2)).toMatchObject({ style: { "font-size": "14px" } });
+});
+
+test("行高と箇条書きは段落単位で扱い、SVG 専用タグを本文に出さない", async () => {
+  await expect(html("<ul><li><p>One</p></li></ul>")).rejects.toThrow(/inline formatting/);
+  await expect(html("<text>Example</text>")).rejects.toThrow(/Unsupported <text>/);
+  for (const style of ["line-height:60px", "font:24px/2 var(--font-body)"])
+    await expect(html(`<p><span style="${style}">X<br>Y</span></p>`)).rejects.toThrow(/line-height/);
+  const d = await html('<p style="white-space:pre-wrap">A   </p>');
+  const p = d.scene.pages[0]!.nodes[0]!;
+  if (p.kind !== "text") throw Error("本文がない");
+  expect(p.paragraphs[0]!.runs[0]!.text).toBe("A   ");
+});
+
+test("独立した SVG でも親から継承した currentColor で塗りと線を描く", async () => {
+  const d = await html('<article style="color:red"><svg width="40" height="40"><circle cx="20" cy="20" r="14" fill="currentColor" stroke="currentColor"/></svg></article>');
+  const img = d.scene.pages[0]!.nodes[0]!;
+  if (img.kind !== "image") throw Error("画像がない");
+  const pixels = await imagePixels(readFileSync(img.ref));
+  const mid = 4 * (pixels.width * 20 + 20);
+  expect([...pixels.rgba.slice(mid, mid + 4)]).toEqual([255, 0, 0, 255]);
+});
+
+test("空セル、改行だけの段落、保持する空白も指定された行高を使う", async () => {
+  const d = await html('<table style="line-height:30px"><tr><td>x</td><td></td></tr></table><p style="line-height:32px"><br></p><ul><li style="color:red">Red</li></ul>');
+  expect(d.htmlPages![0]!.root.children[1]).toMatchObject({ style: { height: "32px" } });
+  expect(d.htmlPages![0]!.root.children[2]).toMatchObject({ children: [{ style: { color: "#FF0000" } }] });
+  expect(encodePreparedDeck(d).loaded.requests.some(r => r.insertText?.text === "")).toBeFalse();
+  for (const space of ["   ", "<span>   </span>"]) {
+    const blank = await html(`<p style="white-space:pre-wrap">${space}</p><p>B</p>`);
+    const next = blank.htmlPages![0]!.root.children[1];
+    if (!next || typeof next === "string") throw Error("次の段落がない");
+    expect(parseFloat(next.style.top!)).toBeCloseTo(28.8);
+  }
+});
+
+test("英文の自動改行では通常空白を幅に含めず、原文と次の書式位置を保つ", async () => {
+  const sentence = "The quick brown fox jumps over the lazy dog. This is an example of ordinary text.";
+  const d = await html('<p style="width:60px">Hello <b>all</b></p><table style="width:79.2px"><tr><td>Hello all</td></tr></table>' +
+    `<p style="width:400px">${sentence}</p><p style="width:72px;white-space:pre-wrap">Hello all</p>`);
+  const { loaded, metrics } = await encodeWithFonts(d, fontsCacheDir());
+  const [p, table] = encodePreparedDeck(d, metrics).resolved.pages[0]!.nodes;
+  if (p?.kind !== "text" || table?.kind !== "table") throw Error("本文または表がない");
+  for (const lines of [p.lines, table.cells[0]!.lines]) {
+    expect(lines.map(l => l.pieces.map(r => r.text).join(""))).toEqual(["Hello", "all"]);
+    expect(lines[1]!.soft).toBeTrue();
+    expect(lines[1]!.at).toBe(6);
+  }
+  const text = (l: typeof loaded) => l.requests.flatMap(r => r.insertText?.text ?? []);
+  expect(text(encodePreparedDeck(d).loaded).slice(0, 3)).toEqual(["Hello all", "Hello all", sentence]);
+  const output = text(loaded);
+  expect(output.slice(0, 2)).toEqual(["Hello\vall", "Hello\vall"]);
+  expect(output[2].replaceAll("\v", " ")).toBe(sentence);
+  expect(output[3]).toBe("Hello \vall");
+  expect(loaded.requests.some(r => r.updateTextStyle?.style.bold && r.updateTextStyle.textRange.startIndex === 6 && r.updateTextStyle.textRange.endIndex === 9)).toBeTrue();
+  const first = d.htmlPages![0]!.root.children[0]!;
+  if (typeof first === "string") throw Error("本文がない");
+  expect(first.children.flatMap(c => typeof c === "string" ? c : c.children).join("")).toBe("Hello\nall");
+});
+
+test("改行しない空白と全角空白の段落は span の有無によらず高さを保つ", async () => {
+  for (const space of ["&nbsp;", "　", "<span>&nbsp;</span>", "<span>　</span>", " \n\t "]) {
+    const d = await html(`<p>Before</p><p>${space}</p><p>After</p>`);
+    const next = d.htmlPages![0]!.root.children[2]!;
+    if (typeof next === "string") throw Error("段落がない");
+    expect(parseFloat(next.style.top!)).toBeCloseTo(space.includes("\t") ? 28.8 : 57.6);
+  }
+});
+
+test("同じ行に収まる語は書式や改行しない空白の位置で分けない", async () => {
+  const d = await html('<p style="width:110px">Cost 100&nbsp;USD</p><p style="width:100px">Our de<strong>sign</strong></p>');
+  const { loaded } = await encodeWithFonts(d, fontsCacheDir());
+  expect(loaded.requests.flatMap(r => r.insertText?.text ?? []).slice(0, 2)).toEqual(["Cost\v100\u00a0USD", "Our\vdesign"]);
+  const blank = await html('<p><span>  </span></p><p><b><i> </i></b></p><p><span style="white-space:pre-wrap">  </span></p>');
+  const heights = blank.htmlPages![0]!.root.children.slice(0, 3).map(c => typeof c === "string" ? -1 : parseFloat(c.style.height!));
+  expect(heights.slice(0, 2)).toEqual([0, 0]);
+  expect(heights[2]).toBeCloseTo(28.8);
+});
+
+test("細い角丸の塗り付き枠でも各部品の幅と高さを正に保つ", async () => {
+  const d = await html([[300, 10], [10, 300], [12, 12]].map(([w, h]) =>
+    `<div style="width:${w}px;height:${h}px;border:4px solid red;border-radius:5px;background:blue"></div>`).join(""));
+  const shapes = encodePreparedDeck(d).loaded.requests.flatMap(r => r.createShape?.elementProperties.size ?? []);
+  expect(shapes.length).toBeGreaterThan(3);
+  for (const { width, height } of shapes) expect(Math.min(width.magnitude, height.magnitude)).toBeGreaterThan(0);
+});
+
+test("行末に収まらない全角空白は次の行に送り、欧文の語中では折り返さない", async () => {
+  const d = await html('<p style="width:106px">東京都内　営業所</p><p style="width:92px">Our café</p><p style="width:92px">We don’t</p>');
+  const { loaded } = await encodeWithFonts(d, fontsCacheDir());
+  expect(loaded.requests.flatMap(r => r.insertText?.text ?? []).slice(0, 3)).toEqual(["東京都内\v　営業所", "Our\vcafé", "We\vdon’t"]);
+});
+
+test("空セルと狭い行間でも表の自動行高が組版の最小高を満たす", async () => {
+  for (const leading of ["", "line-height:1"]) {
+    const d = await html(`<table style="width:300px;min-height:40px;font-size:16px;${leading}"><tr><td></td><td>10</td></tr></table>`);
+    const table = d.scene.pages[0]!.nodes[0]!;
+    if (table.kind !== "table") throw Error("表がない");
+    expect(table.rowHeights[0]).toBeCloseTo(31.2);
+  }
+});
+
+test("HTML の初回組版で指定したテーマとフォント保存先を使う", async () => {
+  const theme = { colors: { ACCENT: "123456" } };
+  const input = { ...options, files: { "/a.html": page("<p>Test</p>"), "/theme.json": JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...theme }) } };
+  for (const selection of [{ theme }, { themeFile: "theme.json" }]) {
+    const deck = await prepareInput("/a.html", { ...input, ...selection });
+    expect(deck.themeCtx.palette.HYPERLINK).toBe("123456");
+  }
+  expect((await prepareInput("/a.html", { ...input, themeName: "blue" })).theme).toBe("blue");
+  await expect(prepareInput("/a.html", { ...input, theme, themeName: "blue" })).rejects.toThrow(/Choose only one/);
+  await expect(prepareInput("/a.html", { ...input, fontsDir: import.meta.path })).rejects.toThrow(/EEXIST|ENOTDIR/);
+});
+
+test("空行の高さは別の行の大きい文字に影響されない", async () => {
+  const d = await html('<p style="height:132px">Small<br><br><span style="font-size:60px">Big</span></p>');
+  const { metrics } = await encodeWithFonts(d, fontsCacheDir());
+  const p = encodePreparedDeck(d, metrics).resolved.pages[0]!.nodes[0];
+  if (p?.kind !== "text") throw Error("本文がない");
+  expect(p.lines.map(l => l.big)).toEqual([18, 18, 45]);
+});
+
+test("改行禁止文字を含む語とキリル文字の語を途中で分けない", async () => {
+  const words = ["25\u202fUSD", "co\u2011op", "Москва"];
+  const d = await html(words.map(w => `<p style="width:100px">My ${w}</p>`).join(""));
+  const { loaded } = await encodeWithFonts(d, fontsCacheDir());
+  expect(loaded.requests.flatMap(r => r.insertText?.text ?? []).slice(0, 3)).toEqual(words.map(w => "My\v" + w));
+});
+
+test("末尾の空行を閉じる改行の書式を残し、書き出しに余分な行を増やさない", async () => {
+  for (const [css, tail] of [["", "<br><br>"], ["white-space:pre-wrap", "\n\n"]] as const) {
+    const d = await html(`<p style="height:102px;${css}"><span style="font-size:60px">Big</span>${tail}</p>`);
+    const { loaded, metrics } = await encodeWithFonts(d, fontsCacheDir());
+    const p = encodePreparedDeck(d, metrics).resolved.pages[0]!.nodes[0];
+    if (p?.kind !== "text") throw Error("本文がない");
+    expect(p.lines.map(l => l.big)).toEqual([45, 18]);
+    expect(p.lines.reduce((h, l) => h + l.height, 0) / 0.75).toBeCloseTo(100.8);
+    expect(loaded.requests.flatMap(r => r.insertText?.text ?? [])[0]).toBe("Big\v");
+    const view = d.htmlPages![0]!.root.children[0];
+    if (!view || typeof view === "string") throw Error("段落がない");
+    expect(view.children.flatMap(c => typeof c === "string" ? c : c.children).join("")).toBe("Big\n\n");
+  }
+});
+
+test("末尾空行の書式だけを変えても本文と表の Google リクエストとハッシュに反映する", async () => {
+  for (const cell of [false, true]) {
+    const hashes = [];
+    for (const size of [24, 60]) {
+      const body = `<span style="font-size:60px">Big<br></span><br style="font-size:${size}px">`;
+      const d = await html(cell ? `<table style="height:200px;width:300px"><tr><td>${body}</td></tr></table>` : `<p style="height:200px">${body}</p>`);
+      const { loaded } = await encodeWithFonts(d, fontsCacheDir());
+      const styles = loaded.requests.flatMap(r => r.updateTextStyle ?? []);
+      expect(styles[0]).toMatchObject({ textRange: { type: "ALL" }, style: { fontSize: { magnitude: size * 0.75 } } });
+      if (size === 24) expect(styles[1]).toMatchObject({
+        textRange: { type: "FIXED_RANGE", startIndex: 0, endIndex: 4 }, style: { fontSize: { magnitude: 45 } },
+      });
+      hashes.push(Object.values(indexPageRequests(loaded.deck, loaded.requests).hashes));
+    }
+    expect(hashes[0]).not.toEqual(hashes[1]);
+  }
+});
+
+test("ビューアーは html より body の言語を優先する", async () => {
+  for (const [tags, lang] of [['<body lang="ja">', "ja"], ['<html lang="ja"><body lang="en">', "en"], ['<html lang="ja">', "ja"]] as const) {
+    const d = await prepareInput("/deck.html", { ...options, files: { "/deck.html": tags + page("<p>日本語</p>") } });
+    expect(d.htmlPages![0]!.lang).toBe(lang);
+  }
+});
+
+test("ホストにない仮想ディレクトリからも相対 CSS と画像を読み、親への参照を拒む", async () => {
+  const file = "/virtual/dir/a.html";
+  const files = {
+    [file]: '<link rel="stylesheet" href="a.css">' + page('<img src="a.png" style="width:24px;height:24px">'),
+    "/virtual/dir/a.css": ":root{--accent:#123456}",
+    "/virtual/dir/a.png": Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64"),
+  };
+  const d = await prepareInput(file, { ...options, files });
+  expect(d.themeCtx.palette.HYPERLINK).toBe("123456");
+  expect(d.scene.pages[0]!.nodes[0]!.kind).toBe("image");
+  await expect(prepareInput(file, { ...options, files: {
+    ...files, [file]: files[file]!.replace("a.css", "../a.css"), "/virtual/a.css": "",
+  } })).rejects.toThrow(/inside the HTML directory/);
+});
+
+test("保持するタブだけを拒否し、自動改行は前行の文字サイズで描く", async () => {
+  for (const body of ['<pre>a\tbcd</pre>', '<p><span style="white-space:pre-wrap">a\tb</span></p>'])
+    await expect(html(body)).rejects.toThrow(/tabs with spaces/);
+  const d = await html('<p style="width:140px">Hello\t<span style="font-size:60px">Big</span></p>');
+  const p = d.htmlPages![0]!.root.children[0];
+  if (!p || typeof p === "string") throw Error("段落がない");
+  expect(p.children).toMatchObject([{ children: ["Hello\n"] }, { children: ["Big"] }]);
+});
+
+test("消える空白が次の書式や独立した書式でも改行は直前の文字に属する", async () => {
+  for (const tail of ['<span style="font-size:60px"> Big</span>', '<b> </b><span style="font-size:60px">Big</span>']) {
+    const d = await html(`<p style="width:110px">Hello${tail}</p>`);
+    const p = d.htmlPages![0]!.root.children[0];
+    if (!p || typeof p === "string") throw Error("段落がない");
+    expect(p.children[0]).toMatchObject({ children: ["Hello\n"] });
+    expect(p.children.at(-1)).toMatchObject({ children: ["Big"] });
+    const { loaded } = await encodeWithFonts(d, fontsCacheDir());
+    const big = loaded.requests.find(r => r.updateTextStyle?.style.fontSize?.magnitude === 45);
+    expect(big?.updateTextStyle.textRange).toMatchObject({ startIndex: 6, endIndex: 9 });
+    expect(loaded.requests.find(r => r.insertText)?.insertText.text).toBe("Hello\vBig");
+  }
+});
+
+test("固定行高の倍率は折り返しで消えた空白のサイズに左右されない", async () => {
+  const d = await html('<p style="width:62px;line-height:30px;font-size:32px"><span style="font-size:24px">Hello</span> <span style="font-size:24px">all</span></p>');
+  const { metrics } = await encodeWithFonts(d, fontsCacheDir());
+  const p = encodePreparedDeck(d, metrics).resolved.pages[0]!.nodes[0];
+  if (p?.kind !== "text") throw Error("本文がない");
+  expect(p.lines).toHaveLength(2);
+  for (const line of p.lines) expect(line.height).toBeCloseTo(22.5);
+  await expect(html('<p style="line-height:30px">One<br><span style="font-size:32px">Two</span></p>')).rejects.toThrow(/separate paragraphs/);
+});
+
+test("条件つき CSS のエラーは未対応の規則を勧めない", () => {
+  expect(() => readHtml("/a.html", memoryFs({ "/a.html": '<style media="screen">p{color:red}</style>' + page("<p>Test</p>") })))
+    .toThrow(/unconditional CSS/);
+});

@@ -1,3 +1,5 @@
+import { listenPageLinks } from "@kumu/viewer/page-links";
+import { HtmlSlide } from "@kumu/viewer/html-slide";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { SvgView, nodesAt, tr } from "@kumu/ui";
@@ -8,13 +10,19 @@ import { createPicker, targetName, unionRect, type Target } from "./hit.ts";
 import { slideZoom } from "./zoom.ts";
 
 /** 中央のページ。要素の上にホバーの枠を出し、クリックで選ぶ（案を見ている間は選ばせない。選んだ所がソースにない） */
-export function SlideStage({ input, page, svg, notes, pickable, chat, target, onPick, banner }: {
-  input: ViewerInput; page: number; svg: string; notes: string; pickable: boolean; chat: boolean; target: Target | null; onPick: (t: Target, label: string) => void; banner: ComponentChildren;
+export function SlideStage({ input, go, page, svg, notes, pickable, chat, target, onPick, banner }: {
+  input: ViewerInput; go: (page:number)=>void; page: number; svg: string; notes: string; pickable: boolean; chat: boolean; target: Target | null; onPick: (t: Target, label: string) => void; banner: ComponentChildren;
 }) {
   const deck = input.deck, area = useRef<HTMLDivElement>(null), frame = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), tag = useRef<HTMLDivElement>(null);
   const hide = () => { if (box.current) box.current.hidden = true; };
   const { slidesApi: api } = useApi();
   useLayoutEffect(() => slideZoom(area.current!, frame.current!, hide), []);
+  useLayoutEffect(() => {
+    if (!input.htmlPages) return;
+    const controller = new AbortController();
+    listenPageLinks(frame.current!, false, go, controller.signal);
+    return () => controller.abort();
+  }, [input, go]);
   // 要素の一覧はデッキが替わるたびに聞き直す（直した原稿で場所が変わる）
   const elementsOf = useMemo(() => new Map<string, Set<string>>(), [input]), asked = useMemo(() => new Set<string>(), [input]);
   const picker = useRef<ReturnType<typeof createPicker> | null>(null);
@@ -53,7 +61,7 @@ export function SlideStage({ input, page, svg, notes, pickable, chat, target, on
             const text = chat && svgNode && !h.root ? nodesAt(svgNode, h.pointer, h.file).find((n) => n.textContent?.trim())?.textContent : "";
             onPick(h, codePoints(text?.trim() ?? "").slice(0, 48).join(""));
           }}>
-          {svg && <SvgView svg={svg} highlight={target} key={page} />}
+          {input.htmlPages?.[page] ? <HtmlSlide page={input.htmlPages[page]!} /> : svg && <SvgView svg={svg} highlight={target} key={page} />}
           <div ref={box} class="live-hover" hidden><div ref={tag} class="live-hover-tag" /></div>
         </div>
       </div>

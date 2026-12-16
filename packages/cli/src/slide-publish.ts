@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 import { KumuError } from "@kumu/core/errors";
-import { inputFile, overlayFs, readJson, type VirtualFS } from "@kumu/core/fs";
+import { inputFile, overlayFs, type VirtualFS } from "@kumu/core/fs";
 import { nodeFs } from "@kumu/core/fs-node";
 import { fontsCacheDir } from "@kumu/core/home";
 import { SLIDES, type GoogleClient } from "@kumu/google";
@@ -12,22 +12,22 @@ import { build } from "@kumu/slides-google/google/build";
 import { createDeck } from "@kumu/slides-google/google/create";
 import { checkIcons } from "@kumu/slides-google/google/icons";
 import { previewBuild, PLAN_FIELDS, DECK_FIELDS } from "@kumu/slides-google/google/plan";
-import { encodeWithFonts, loadDeckWithFonts, type PreparedDeck } from "@kumu/slides-google/prepare-deck";
+import { prepareInput, isHtml, htmlManifest, encodeWithFonts, loadDeckWithFonts, type PreparedDeck } from "@kumu/slides-google/prepare-deck";
 import type { BuiltDeck, Theme } from "@kumu/slides-google/presentation/deck";
 import { assertPageRange, pickPages, type PagePick } from "@kumu/slides-google/presentation/page-selection";
 import { oldTarget, refuseNew, remoteOf, requireRemoteFileId, writeRemoteFileId } from "./remote.ts";
 import { need } from "./commands.ts";
-import { pages, slideLoadOptions, targetThemeOptions, type SlideArgs } from "./slide-options.ts";
+import { pages, slideHeader, slideLoadOptions, targetThemeOptions, type SlideArgs } from "./slide-options.ts";
 import { relativePageFile } from "./slide-pages.ts";
 
 /** 書き出し先、テーマ、ページの並びには同じ版の deck.json を使う。 */
-function readDeckManifest(file: string, cmd: string, snapshot?: VirtualFS) {
+async function readDeckManifest(file: string, cmd: string, snapshot?: VirtualFS) {
   const disk = nodeFs();
-  const fs = snapshot ?? overlayFs(disk, { [file]: inputFile(file, () => disk.readText(file)) });
-  const data = readJson(file, fs);
+  const fs = snapshot ?? overlayFs(disk, { [file]: inputFile(file, () => isHtml(file) ? disk.readBytes(file) : disk.readText(file)) });
+  const {data, insertion} = await slideHeader(file, fs);
   if (data?.kind !== "deck") throw new KumuError(`${cmd} requires deck.json (kind: deck) to store the destination ID in remote. List page files under pages in deck.json and pass that manifest. Received: ${file}`);
   if (data.description !== undefined && typeof data.description !== "string") throw new KumuError(`${file}.description: Expected a string`, { file, pointer: "/description" });
-  return { fs, data };
+  return { fs, data, insertion };
 }
 
 type PublishOptions = {
@@ -73,16 +73,16 @@ async function withDeck<T>(deck: BuiltDeck, o: PublishOptions, run: (deck: Built
 
 export async function createSlides(file: string, folder: string, name: string, o: PublishOptions) {
   const { client, iconsCacheFile } = o;
-  if (!/\.json$/i.test(file)) throw new KumuError(`new requires a .json input file: ${file}`);
+  if (!/\.json$/i.test(file) && !isHtml(file)) throw new KumuError(`new requires a .json input file or a .html slide deck: ${file}`);
   if (!/^\d{8}_/.test(name)) throw new KumuError("Start the Drive file name with YYYYMMDD_: " + name);
-  const { fs, data } = readDeckManifest(file, "new", o.preview?.input.meta.fs);
+  const { fs, data, insertion } = await readDeckManifest(file, "new", o.preview?.input.meta.fs);
   refuseNew(file, data, `kumu apply ${file}`);
   const { loaded } = o.preview ? await encodeWithFonts(o.preview.input, fontsCacheDir())
     : await loadDeckWithFonts(file, { ...slideLoadOptions(o.args), fs }, fontsCacheDir());
   const checkedIcons = await checkIcons(Object.values(loaded.deck.icons).flatMap((names) => [...names]), undefined, client, iconsCacheFile);
   const made = await withDeck(loaded.deck, o, deck => createDeck(folder, name, { ...loaded, deck }, { checkedIcons, client, iconsCacheFile }));
   const link = o.preview && { fs: o.preview.input.meta.fs, checkSource: o.preview.checkSource };
-  return { made, linked: writeRemoteFileId(file, made.presentationId, link) };
+  return { made, linked: writeRemoteFileId(file, made.presentationId, link, insertion) };
 }
 
 // 並べ替えで番号が変わるので、実際に組んだファイルと題を出す。
@@ -102,8 +102,8 @@ export async function publishSlides(cmd: "new" | "plan" | "apply", a: SlideArgs,
   }
   need(a, 2);
   const arg = a.pos[1]!, file = resolve(arg);
-  if (!/\.json$/i.test(arg)) throw oldTarget(arg, a.pos.find((x) => /\.json$/i.test(x)) ?? "deck.json", `kumu ${cmd}`);
-  if (a.pos.length > 2) throw new KumuError(`${cmd} accepts only deck.json as a positional argument (extra arguments: ${a.pos.slice(2).join(" ")}). Select pages with --pages 3,5 using numbers from kumu pages ${arg}`);
+  if (!/\.json$/i.test(arg) && !isHtml(arg)) throw oldTarget(arg, a.pos.find((x) => /\.json$/i.test(x)) ?? "deck.json", `kumu ${cmd}`);
+  if (a.pos.length > 2) throw new KumuError(`${cmd} accepts only the deck path as a positional argument (extra arguments: ${a.pos.slice(2).join(" ")}). Select pages with --pages 3,5 using numbers from kumu pages ${arg}`);
   const update = { ...options, requested: pages(a) };
   return cmd === "plan" ? (await planSlides(file, update)).plan : applySlides(file, { ...update, force: a.bools.has("--force") });
 }
@@ -111,27 +111,33 @@ export async function publishSlides(cmd: "new" | "plan" | "apply", a: SlideArgs,
 type UpdateOptions = PublishOptions & { requested?: number[] };
 
 // Live は確認した原稿とテーマをそのまま使う。CLI はテーマの指定がなければ保存先から引き継ぐ。
-async function updateDeck(file: string, o: UpdateOptions, current: ReturnType<typeof readDeckManifest>, remote: Record<string, any>) {
-  if (o.preview) {
-    const { input } = o.preview;
+async function updateDeck(file: string, o: UpdateOptions, current: Awaited<ReturnType<typeof readDeckManifest>>, remote: Record<string, any>) {
+  if (o.preview || isHtml(file) || htmlManifest(current.data)) {
+    const input = o.preview ? o.preview.input : await prepareInput(file, { ...slideLoadOptions(o.args), fs: current.fs });
     const { loaded } = await encodeWithFonts(input, fontsCacheDir());
     return { deck: loaded.deck, localTheme: [input.theme, themeFrom(input.pages)] as Theme };
   }
-  const { options, localTheme } = targetThemeOptions(o.args, remote, file, current.data);
+  const { options, localTheme } = await targetThemeOptions(o.args, remote, file, current.data);
   const { loaded } = await loadDeckWithFonts(file, { ...options, fs: current.fs }, fontsCacheDir());
   return { deck: loaded.deck, localTheme };
 }
 
 async function prepareUpdate(cmd: "plan" | "apply", file: string, o: UpdateOptions) {
   const { client, requested } = o;
-  const initial = readDeckManifest(file, cmd, o.preview?.input.meta.fs);
+  const initial = await readDeckManifest(file, cmd, o.preview?.input.meta.fs);
   const pid = requireRemoteFileId(file, initial.data, "deck", `kumu new <Drive-folder> <YYYYMMDD_name> ${file}`);
-  if (requested) assertPageRange(requested, readPageSources(file, initial.fs, "skip").pages.length);
+  if (requested) {
+    const fs = initial.fs;
+    const source = isHtml(file) ? file : htmlManifest(initial.data) ? fs.resolve(fs.dirname(file), initial.data.pages[0]) : undefined;
+    const pages = source ? (await import("@kumu/slides-html/source")).readHtml(source, fs).pages : readPageSources(file, fs, "skip").pages;
+    assertPageRange(requested, pages.length);
+  }
 
   const fields = cmd === "apply" ? PLAN_FIELDS : `revisionId,slides(objectId),${DECK_FIELDS}`;
   const remote = await client.request("GET", `${SLIDES}/${pid}?fields=title,${fields}`);
-  const current = o.preview ? initial : readDeckManifest(file, cmd);
+  const current = o.preview ? initial : await readDeckManifest(file, cmd);
   if (remoteOf(file, current.data)?.google?.fileId !== pid) {
+    if (isHtml(file)) throw new KumuError(`kumu-google-file-id in ${file} changed while waiting for Google. Verify the destination and retry kumu ${cmd} ${file}`);
     throw new KumuError(`remote.google.fileId in ${file} changed while waiting for Google. Verify the destination and retry kumu ${cmd} ${file}`, { file, pointer: "/remote/google/fileId" });
   }
   const { deck, localTheme } = await updateDeck(file, o, current, remote);

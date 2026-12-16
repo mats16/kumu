@@ -181,7 +181,7 @@ async function cmdVariants(a: SlideArgs): Promise<void> {
   });
 }
 
-/** スライドの編集画面（ページの一覧・要素の選択・案の比較・ソース反映・スライドショー）を開く。deck.json のフォルダの JSON と、code の src で読んだファイルが変わったら描き直す。 */
+/** HTML と JSON のどちらも、組み立て時に読んだ原稿や素材の変更を監視する。 */
 async function live(a: SlideArgs, start: PreviewStartOptions, argv: string[], client?: GoogleClient): Promise<void> {
   need(a, 2);
   const file = resolve(a.pos[1]!);
@@ -195,7 +195,7 @@ async function live(a: SlideArgs, start: PreviewStartOptions, argv: string[], cl
   await servePreview({
     ...start,
     kind: "slides",
-    previewOnly: () => !!host.htmlSource,
+    previewOnly: () => !!host.htmlSource && (feedback || !html),
     feedback,
     file,
     port: one(a, "--port"),
@@ -207,10 +207,10 @@ async function live(a: SlideArgs, start: PreviewStartOptions, argv: string[], cl
     build: async (read, fs) => {
       Object.assign(opts, liveBrand(explicit, start.env));
       const deck = await prepareInput(file, { ...opts, fs }, read, host);
-      html = deck.htmlPages ? deck : undefined;
       const source = slideRevision(deck);
       const { input, title } = await loadedViewerInput(deck, { ...opts, fontsDir: fontsCacheDir(), today: today(), webFonts: true });
-      return { title, revision: source.revision, input: { ...input, pageSources: feedback || html ? undefined : source.pageSources } };
+      html = deck.htmlPages ? deck : undefined;
+      return { title, revision: source.revision, input: { ...input, pageSources: feedback ? undefined : source.pageSources } };
     },
   });
 }

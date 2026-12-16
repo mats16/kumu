@@ -1,4 +1,5 @@
 // レイアウトや外部の composer は実行せず、書かれた本文とファイル間の参照を別々に保存する。
+import { htmlSummary } from "@kumu/slides-html/source";
 import { defaultFs } from "@kumu/core/fs";
 import { isRefsFile, validateReferences, type ReferenceScope } from "@kumu/core/references";
 import { Doc } from "@kumu/docs-core/doc";
@@ -11,6 +12,7 @@ import { inlineFields, jsonFields, type Field } from "./source-text.ts";
 type DeckLinks = { type: "deck"; pages: string[]; refs?: string };
 type PageLinks = { type: "page"; base?: string };
 export type Metadata = { title: string } & (
+  | { kind: "slides"; type: "html"; pageCount: number }
   | (DeckLinks & { kind: "slides" })
   | (PageLinks & { kind: "slides"; factIds: string[] })
   | { kind: "canvas"; type: "canvas"; nodeCount: number }
@@ -35,7 +37,7 @@ export function slideLinks(v: unknown): DeckLinks | PageLinks | undefined {
     return { type: "page", base: v.type === "spotlight" ? string(v.base) : undefined };
 }
 
-type JsonMetadata = Exclude<Metadata, { type: "ledger" | "markdown" }>;
+type JsonMetadata = Exclude<Metadata, { type: "ledger" | "markdown" | "html" }>;
 
 export function jsonMetadata(v: unknown): JsonMetadata | undefined {
   if (!isDict(v)) return;
@@ -49,6 +51,15 @@ export function jsonMetadata(v: unknown): JsonMetadata | undefined {
   } else if (v.apiVersion === "docs/v1" && v.kind === "document") {
     return { kind: "docs", type: "document", title, subtitle: string(v.subtitle), body: strings(v.body), refs: string(v.refs) || undefined };
   }
+}
+
+export function htmlSource(text: string): Extracted | undefined {
+  const doc = htmlSummary(text);
+  if (!doc) return;
+  return {
+    meta: { kind: "slides", type: "html", title: doc.title, pageCount: doc.pageCount },
+    entries: [{ fields: ledgerFields(doc.title) }, ...doc.fields().map((page, i) => ({ key: String(i + 1), fields: page.map(text => ({ text })) }))],
+  };
 }
 
 export function jsonSource(v: unknown, file: string): Extracted | undefined {

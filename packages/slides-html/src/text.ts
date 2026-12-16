@@ -2,12 +2,13 @@ import { layoutParagraphs, type Faces, type ResolvedColor, type TextRun, type Te
 import { lineBreaks, type TextMetrics } from "@kumu/core/text";
 import { codePoints } from "@kumu/core/py";
 import type { HtmlPart } from "@kumu/render/viewer-input";
+import { inlineTag } from "./source.ts";
 import { fail, px, type Styles } from "./css.ts";
 
 export type Ink = Omit<TextRun, "text">;
 export type Style = { vars: Styles; values: Styles; raw: Styles; ink: Ink; align: TextParagraph["align"]; lineHeight: string; whiteSpace: string };
 export const collapsible = /[ \r\n\t\f]+/g;
-export const inline = (e: Element) => /^(span|strong|b|i|em|a|u|s|small|code|br)$/.test(e.localName);
+export const inline = (e: Element) => inlineTag(e.localName);
 
 export function typography(e: Element, s: Styles, inherited: Ink, color: ResolvedColor, font: string, mono: string): Ink {
   const tag = e.localName;

@@ -12,7 +12,7 @@ test("Live はサーバーで HTML を解析し、保存すると変更したペ
   const save = (text: string) =>
     writeFileSync(
       file,
-      `<title>運行状況</title><link rel="stylesheet" href="theme.css"><section data-slide id="one"><p style="color:var(--accent)">${text}</p><p><a href="#two">Next</a></p></section><section data-slide id="two"><p>Two</p></section>`,
+      `<title>運行状況</title><link rel="stylesheet" href="theme.css"><section data-slide id="one"><article id="card"><p style="color:var(--accent)">${text}</p></article><p><a href="#two">Next</a></p></section><section data-slide id="two"><p>Two</p></section>`,
     );
   save("One");
   try {
@@ -35,8 +35,15 @@ test("Live はサーバーで HTML を解析し、保存すると変更したペ
           body: JSON.stringify({ revision: first.revision, action: "new", name: "" }),
         });
         expect(publish.status).toBe(400);
-        expect(first.mode).toBe("preview");
-        expect(first.input.pageSources).toBeUndefined();
+        expect(first.mode).toBe("claude");
+        expect(first.input.pageSources[0][first.file]).toBeTruthy();
+        expect((await fetch(live.origin + "/api/slides/selection")).status).toBe(404);
+        const chat = (htmlStart: number) => fetch(live.origin + "/api/slides/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Origin: live.origin, "X-Kumu-Preview": first.previewId },
+          body: JSON.stringify({ page: 1, revision: first.revision, htmlStart, prompt: "Edit" }),
+        });
+        expect((await chat(first.input.htmlPages[1].root.source.range[0])).status).toBe(400);
         if (existsSync(CHROME)) {
           const chrome = await openChrome(join(dir, "profile"));
           try {
@@ -47,8 +54,10 @@ test("Live はサーバーで HTML を解析し、保存すると変更したペ
             );
             expect(await chrome.evaluate('!!document.querySelector(".live-stage-frame svg")')).toBeFalse();
             await chrome.until('!!document.querySelector(".live-rail")', "スライドが開かない");
-            await chrome.until('!!document.querySelector(".live-stage-frame.live-nopick")', "HTML の要素選択が有効");
-            expect(await chrome.evaluate('!!document.querySelector(".live-chat-toggle")')).toBeFalse();
+            await chrome.evaluate('document.querySelector(".live-stage-frame .kumu-html-page").shadowRoot.querySelector("p").click()');
+            await chrome.until('document.querySelector(".live-chip:last-child")?.textContent.includes("p · L1")', "HTML 要素が選択されない");
+            await chrome.click(".live-chip:first-child");
+            await chrome.until('document.querySelector(".live-chip:only-child")?.textContent.includes("#card")', "親のカードを選択できない");
             await chrome.evaluate('document.querySelector(".live-stage-frame .kumu-html-page").shadowRoot.querySelector("a").click()');
             await chrome.until(
               'document.querySelector(".live-stage-frame .kumu-html-page").shadowRoot.textContent.includes("Two")',
@@ -56,7 +65,7 @@ test("Live はサーバーで HTML を解析し、保存すると変更したペ
             );
             await chrome.click('[aria-label="ページの点検"]');
             await chrome.until('!!document.querySelector(".live-side")', "点検欄が開かない");
-            expect(await chrome.evaluate('!!document.querySelector(".live-side .live-hint")')).toBeFalse();
+            expect(await chrome.evaluate('document.querySelector(".live-side .live-hint").textContent')).toContain("チャット");
           } finally {
             await chrome.close();
           }
@@ -64,6 +73,7 @@ test("Live はサーバーで HTML を解析し、保存すると変更したペ
         save("New");
         const next = await events.next("session", s => s.revision !== first.revision);
         expect(next.error).toBe("");
+        expect((await chat(first.input.htmlPages[0].root.children[0].source.range[0])).status).toBe(409);
         expect(next.input.deck.pages[0].nodes[0].paragraphs[0].runs[0].text).toBe("New");
         expect(next.input.deck.pages[1]).toEqual(first.input.deck.pages[1]);
         writeFileSync(css, ":root{--accent:#990000}");

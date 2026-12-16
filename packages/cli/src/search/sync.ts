@@ -8,7 +8,7 @@ import type { Index } from "./sqlite.ts";
 export function syncFiles(index: Index, target: Target, dictionary: string | null, tokenize: Tokenize, rebuild: boolean) {
   const errors: Issue[] = [], files = new Map<string, Metadata>();
   const counts = { added: 0, updated: 0, deleted: 0, unchanged: 0 };
-  const { json, markdown } = discover(target, errors);
+  const { sources, markdown } = discover(target, errors);
   const previous = index.previous();
   function sync(path: string) {
     const stamp = fileStamp(path, target.type, dictionary, errors);
@@ -46,7 +46,7 @@ export function syncFiles(index: Index, target: Target, dictionary: string | nul
     counts.deleted++;
   }
   // 文書の削除・差し替えを反映してから、残った参照が指す Markdown だけを更新する。
-  for (const path of json) sync(path);
+  for (const path of sources) sync(path);
   for (const path of previous.keys()) if (!markdown.has(path)) remove(path);
   if (markdown.size) for (const path of referencedBodies(index.bodyPaths(), markdown)) sync(path);
   for (const path of previous.keys()) remove(path);

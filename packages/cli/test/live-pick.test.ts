@@ -177,22 +177,56 @@ test("Windows でシェルを介さず、macOS でアプリを起動せずフォ
 
 const validCanvas = { apiVersion: "canvas/v1", kind: "canvas", name: "正常な図", layout: "mindmap", nodes: [{ id: "a", type: "card", title: "表示できた" }], edges: [] };
 
-test("ファイルシステムが同名と判定する表紙・原稿・本文の名前を使わない", () => {
-  const dir = folder({ "Canvas.json": canvas, "Deck.json": deck, "01-COVER.json": "既存", "Doc.json": doc, "BODY.md": "本文" });
+test("ファイルシステムが同名と判定する原稿・本文の名前を使わない", () => {
+  const dir = folder({ "Canvas.json": canvas, "Slides.html": "既存", "Doc.json": doc, "BODY.md": "本文" });
   for (const item of newInputs(dir)) {
     for (const name of [item.file, ...Object.values(item.create)]) expect(existsSync(join(dir, name))).toBe(false);
   }
 });
 
-test("表紙とデッキのどちらが先に作られても上書きせず、新しく書いた表紙だけを取り消す", () => {
-  const input = { kind: "slides", file: "deck.json", create: { cover: "01-cover.json" } } as const;
-  for (const existing of [input.file, input.create.cover]) {
-    const dir = folder({ [existing]: "既存" });
-    expect(() => createInput(dir, input, true)).toThrow("Could not create deck.json");
-    expect(readdirSync(dir)).toEqual([existing]);
-    expect(readFileSync(join(dir, existing), "utf8")).toBe("既存");
-  }
+test("新規スライドは単独の HTML で、既存ファイルを上書きせず本文から検索できる", () => {
+  const dir = folder({ "slides.html": "既存", "index.html": "<title>Viewer</title>" });
+  const input = newInputs(dir)[0]!;
+  expect(input.file).toBe("slides-2.html");
+  createInput(dir, input, true);
+  expect(() => createInput(dir, input, true)).toThrow("Could not create slides-2.html");
+  expect(liveInputs(dir)).toEqual([{ file: input.file, kind: "slides", title: "New presentation", pageCount: 1 }]);
+  writeFileSync(join(dir, input.file), '<title>予算計画</title><section data-slide id="one">見出し</section><section data-slide id="two">予算<aside data-notes>発表者専用</aside></section>');
+  expect(liveInputs(dir, "発表者専用")).toEqual([]);
+  writeFileSync(join(dir, "deck.json"), JSON.stringify({ ...deck, pages: [input.file] }));
+  expect(liveInputs(dir, "計画").map(item => item.page)).toEqual([undefined, undefined]);
+  expect(liveInputs(dir, "予算")).toMatchObject(["deck.json", input.file].map(file => ({ file, page: 2, pageCount: 2, snippet: "予算" })));
+  expect(liveInputs(dir).map(m => m.file)).toEqual(["deck.json", input.file]);
 });
+
+test("別階層の HTML は一覧でも全ページを数え、検索は装飾をまたぎセルと段落を区切る", () => {
+  const dir = folder({ "deck.json": { ...deck, pages: ["sub/slides.html"] } });
+  mkdirSync(join(dir, "sub"));
+  writeFileSync(join(dir, "sub/slides.html"), '<section data-slide id="one"><p>表紙</p></section><section data-slide id="two"><table><tr><td>東<strong>京</strong></td><td>本社</td></tr></table><p>支店</p><p>営業</p></section>');
+  expect(liveInputs(dir)).toMatchObject([{ file: "deck.json", pageCount: 2 }]);
+  expect(liveInputs(dir, "東京本社")).toEqual([]);
+  expect(liveInputs(dir, "支店営業")).toEqual([]);
+  expect(liveInputs(dir, "東京 本社")).toMatchObject([{ file: "deck.json", page: 2 }, { file: join("sub", "slides.html"), page: 2 }]);
+});
+
+test("composer を指定した選択画面は HTML だけを作成・表示の前に止める", async () => {
+  const dir = folder({ "a.html": '<section data-slide id="one">表紙</section>', "outer.json": { ...deck, pages: ["a.html"] }, "deck.json": deck });
+  for (const flags of [["--composer", "sharp"], []]) {
+    liveHome = japaneseHome(folder({}));
+    if (!flags.length) writeFileSync(join(liveHome, "config.json"), JSON.stringify({ composer: "sharp" }));
+    const { url, stop } = await startLive(dir, ...flags);
+    try {
+      const { candidates } = await pickPage(url);
+      expect(candidates.find(c => c.file === "deck.json")!.incompatible).toBeUndefined();
+      for (const file of ["slides.html", "a.html", "outer.json"]) {
+        const item = candidates.find(c => c.file === file)!;
+        expect(item.incompatible).toEqual([flags.length ? "--composer" : "config.json: composer"]);
+        expect((await pick(url, item.id)).status).toBe(400);
+      }
+      expect(existsSync(join(dir, "slides.html"))).toBeFalse();
+    } finally { await stop(); }
+  }
+}, 10000);
 
 test("新規原稿の起動に失敗した場合も、作成済みのファイルをそのまま開き直せる", async () => {
   const dir = folder({}), server = await listen();
@@ -203,13 +237,13 @@ test("新規原稿の起動に失敗した場合も、作成済みのファイ�
     });
     const id = (await pickPage(server.url)).candidates[0]!.id;
     const result = await (await pick(server.url, id)).json();
-    expect(result.error).toContain("deck.json を作成しました");
+    expect(result.error).toContain("slides.html を作成しました");
     const current = result.pick.candidates[0];
-    expect(current.file).toBe("deck.json");
+    expect(current.file).toBe("slides.html");
     expect(current.create).toBeUndefined();
     expect((await (await pick(server.url, id)).json()).pick.candidates[0].id).toBe(current.id);
-    expect(await (await pick(server.url, current.id)).json()).toEqual({ path: "/slides/deck.json" });
-    expect(readdirSync(dir).sort()).toEqual(["01-cover.json", "deck.json"]);
+    expect(await (await pick(server.url, current.id)).json()).toEqual({ path: "/slides/slides.html" });
+    expect(readdirSync(dir).sort()).toEqual(["slides.html"]);
   } finally { await server.close(); }
 });
 
@@ -390,7 +424,7 @@ test("候補が 1 つでも選択画面から新規作成でき、-- で始ま�
   const { url, stop } = await startLive(dir);
   try {
     const { candidates } = await pickPage(url);
-    expect(candidates.map((c) => c.file)).toEqual(["--draft.json", "deck.json", "canvas.json", "doc.json"]);
+    expect(candidates.map((c) => c.file)).toEqual(["--draft.json", "slides.html", "canvas.json", "doc.json"]);
     expect(await (await pick(url, candidates[0]!.id)).json()).toEqual({ path: "/canvas/--draft.json" });
     expect(JSON.stringify(await firstSession(url + "canvas/--draft.json"))).toContain("表示できた");
   } finally { await stop(); }
@@ -439,13 +473,13 @@ test("同じポートで Canvas・スライド・文書を作成し、それぞ�
   try {
     const page = await pickPage(url);
     expect(readdirSync(dir)).toEqual([]);
-    expect(page.candidates.map((c) => c.file)).toEqual(["deck.json", "canvas.json", "doc.json"]);
+    expect(page.candidates.map((c) => c.file)).toEqual(["slides.html", "canvas.json", "doc.json"]);
     for (const index of [1, 0, 2]) {
       const c = page.candidates[index]!;
       expect(await (await pick(url, c.id)).json()).toEqual({ path: "/" + c.kind + "/" + c.file });
       expect((await pick(url, c.id)).status).toBe(400);
     }
-    expect(liveInputs(dir).map((c) => c.kind)).toEqual(["canvas", "slides", "docs"]);
+    expect(liveInputs(dir).map((c) => c.kind)).toEqual(["canvas", "docs", "slides"]);
     expect(JSON.parse(readFileSync(join(dir, "doc.json"), "utf8"))).toEqual({ apiVersion: "docs/v1", kind: "document", name: "新しい文書", body: ["body.md"] });
     const { candidates } = await pickPage(url);
     const document = candidates.find((c) => c.kind === "docs")!;
@@ -473,23 +507,25 @@ test("同じポートで Canvas・スライド・文書を作成し、それぞ�
     const reopened = await firstSession(url + "canvas/canvas-2.json");
     expect(reopened.file).toEndWith("canvas-2.json");
     expect(reopened.input.revision).not.toBe(original.input.revision);
-    expect((await firstSession(url + "slides/deck.json")).kind).toBe("slides");
+    const slides = await firstSession(url + "slides/slides.html");
+    expect(slides.kind).toBe("slides");
+    expect(slides.input.diagnostics ?? []).toEqual([]);
   } finally { await stop(); }
 }, 30_000);
 
 test("文書だけのフォルダで既存名を避け、選択中に同名ファイルができても上書きしない", async () => {
-  const dir = folder({ "doc.json": doc, "deck.json": "{", "01-cover.json": "元の表紙" });
+  const dir = folder({ "doc.json": doc, "slides.html": "既存" });
   const { url, stop } = await startLive(dir, "--copyright", "例");
   try {
     const page = await pickPage(url);
-    expect(page.candidates.map((c) => c.file)).toEqual(["doc.json", "deck-2.json", "canvas.json", "doc-2.json"]);
+    expect(page.candidates.map((c) => c.file)).toEqual(["doc.json", "slides-2.html", "canvas.json", "doc-2.json"]);
     expect(page.candidates.map((c) => !c.incompatible)).toEqual([true, true, false, true]);
-    writeFileSync(join(dir, "deck-2.json"), "先に作った原稿");
+    writeFileSync(join(dir, "slides-2.html"), "先に作った原稿");
     const post = (i: number) => pick(url, page.candidates[i]!.id);
     expect((await post(2)).status).toBe(400);
     expect((await post(1)).status).toBe(400);
-    expect(readFileSync(join(dir, "deck-2.json"), "utf8")).toBe("先に作った原稿");
-    expect(readdirSync(dir).sort()).toEqual(["01-cover.json", "deck-2.json", "deck.json", "doc.json"]);
+    expect(readFileSync(join(dir, "slides-2.html"), "utf8")).toBe("先に作った原稿");
+    expect(readdirSync(dir).sort()).toEqual(["doc.json", "slides-2.html", "slides.html"]);
   } finally { await stop(); }
 });
 
@@ -512,7 +548,7 @@ test("起点配下で同名の原稿を区別し、選んだ階層にだけ作�
     expect((await search("", "別の図")).map((c) => c.file)).toEqual([join(sub, "canvas.json")]);
     expect((await search(sub, "CANVAS.JSON")).map((c) => c.file)).toEqual(["canvas.json"]);
     expect((await fetch(url + "search?dir=outside&q=x")).status).toBe(400);
-    expect(page.candidates.map((c) => c.file)).toEqual(["canvas.json", "deck.json", "canvas-2.json", "doc.json"]);
+    expect(page.candidates.map((c) => c.file)).toEqual(["canvas.json", "slides.html", "canvas-2.json", "doc.json"]);
     const open = (id: string) => fetch(url + "pick" + query, { method: "POST", body: new URLSearchParams({ id }) });
     expect((await pick(url, top.candidates[0]!.id)).ok).toBe(true);
     expect((await open(top.candidates[0]!.id)).status).toBe(400);
@@ -582,8 +618,8 @@ test("索引が壊れても一覧に戻り、既存の原稿を開いて新規�
     expect((await fetch(url + "search?q=canvas")).status).toBe(400);
     const { candidates } = await (await fetch(url + "search?q=%20")).json() as PickData["pick"];
     expect(await (await pick(url, candidates[0]!.id)).json()).toEqual({ path: "/canvas/canvas.json" });
-    expect(await (await pick(url, candidates[1]!.id)).json()).toEqual({ path: "/slides/deck.json" });
-    expect(existsSync(join(dir, "deck.json"))).toBe(true);
+    expect(await (await pick(url, candidates[1]!.id)).json()).toEqual({ path: "/slides/slides.html" });
+    expect(existsSync(join(dir, "slides.html"))).toBe(true);
     expect(readFileSync(index, "utf8")).toBe("invalid index");
   } finally { await stop(); }
 }, 30000);

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { fontsCacheDir } from "@kumu/core/home";
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { fontsCacheDir, writeFileAtomic } from "@kumu/core/home";
+import { existsSync, realpathSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { version } from "../package.json";
 import { loadComposer } from "./composer-input.ts";
@@ -16,9 +16,7 @@ import { evaluateVariants, parseCandidates } from "./variants/evaluate.ts";
 import { inspectTarget, resolveTargetSpec } from "./variants/target.ts";
 import { KumuError } from "@kumu/core/errors";
 import type { SceneDeck } from "@kumu/core/scene";
-import { loadDeck, loadDeckWithFonts, prepareDeck, presentationOf } from "@kumu/slides-google/prepare-deck";
-import { compileToSceneDetailed } from "@kumu/slides-core/layout/compile-scene";
-import { nodeFs } from "@kumu/core/fs-node";
+import { isHtml, htmlManifest, encodePreparedDeck, encodeWithFonts, loadDeckWithFonts, prepareDeck, prepareInput, presentationOf, type HtmlHost, type PreparedDeck } from "@kumu/slides-google/prepare-deck";
 import { resolveComposer } from "@kumu/elements/composer";
 import { GoogleClient, SLIDES } from "@kumu/google";
 import { fileId } from "@kumu/core/remote";
@@ -37,7 +35,7 @@ import type { Presentation } from "@kumu/slides-google/presentation/decode";
 import { one, askedHelp, liveLintFlags, parseArgs } from "./args.ts";
 import { today, out, runCli } from "./runtime.ts";
 import { USAGE, COMMANDS, helpOf, need } from "./commands.ts";
-import { slideArgs, pages, size, outDir, liveBrand, slideLoadOptions, targetThemeOptions, type SlideArgs } from "./slide-options.ts";
+import { slideArgs, pages, size, outDir, liveBrand, slideHeader, slideLoadOptions, targetThemeOptions, type SlideArgs } from "./slide-options.ts";
 import { dumpReferences, mergeReferences } from "./references.ts";
 import { listPages } from "./slide-pages.ts";
 import { lintSlides } from "./slide-lint.ts";
@@ -87,20 +85,22 @@ export async function main(argv = process.argv.slice(2), providedClient?: Google
       return out((await loadDeckWithFonts(a.pos[1]!, slideLoadOptions(a), fontsCacheDir())).loaded.requests);
     case "render": {
       need(a, 2);
-      const { scene } = compileToSceneDetailed(a.pos[1]!, { ...slideLoadOptions(a), fs: nodeFs() });
+      const { scene, htmlPages } = await prepareInput(a.pos[1]!, slideLoadOptions(a), undefined, undefined, size(a) === "large" ? 2 : 1);
       const selected = pages(a);
       const o = { size: size(a), pages: selected, fonts: await sceneFonts(scene, selected), resolveImage: await imageResolver(scene) };
       if (a.bools.has("--base64")) return out(await renderImages(scene, o));
-      return out(await renderChanged(scene, { ...o, out: outDir(a), version, all: !a.bools.has("--changed") }));
+      return out(await renderChanged(scene, { ...o, out: outDir(a), version: htmlPages ? version + "/html" : version, all: !a.bools.has("--changed") }));
     }
     case "html": {
       need(a, 2);
       const dir = outDir(a);
       const options = slideLoadOptions(a);
-      const html = await htmlLoaded(prepareDeck(a.pos[1]!, options), { ...options, fontsDir: fontsCacheDir(), today: today() });
-      mkdirSync(dir, { recursive: true });
+      const deck = await prepareInput(a.pos[1]!, options);
       const f = join(dir, "index.html");
-      writeFileSync(f, html);
+      if (deck.htmlPages && existsSync(f) && deck.meta.readFiles.some(path => realpathSync(path) === realpathSync(f)))
+        throw new KumuError("The viewer would overwrite an input file. Choose a separate --out directory.");
+      const html = await htmlLoaded(deck, { ...options, fontsDir: fontsCacheDir(), today: today() });
+      writeFileAtomic(f, html);
       return out(f);
     }
     case "variants":
@@ -120,8 +120,12 @@ export async function main(argv = process.argv.slice(2), providedClient?: Google
       need(a, 2);
       const dir = outDir(a), saved = one(a, "--google"), pid = one(a, "--presentation");
       if (!saved === !pid) throw new KumuError("For compare, specify exactly one of --presentation and --google");
-      const opts = saved ? slideLoadOptions(a) : targetThemeOptions(a, await client.request("GET", `${SLIDES}/${fileId(pid!)}?fields=${DECK_FIELDS}`), a.pos[1]!).options;
-      const l = await loadDeck(a.pos[1]!, opts);
+      const file = a.pos[1]!;
+      const header = saved || isHtml(file) ? undefined : (await slideHeader(file)).data;
+      const opts = !header || htmlManifest(header) ? slideLoadOptions(a)
+        : (await targetThemeOptions(a, await client.request("GET", `${SLIDES}/${fileId(pid!)}?fields=${DECK_FIELDS}`), file, header)).options;
+      const input = await prepareInput(file, opts);
+      const { loaded: l } = input.htmlPages ? await encodeWithFonts(input, fontsCacheDir()) : encodePreparedDeck(input);
       const p = presentationOf(l) as Presentation, scene = l.deck.scene!;
       const ref = saved ? readReference(saved, pages(a)) : await googleReference(fileId(pid!), { size: size(a), pages: pages(a), out: join(dir, "google", size(a)), client });
       const tol = one(a, "--tolerance");
@@ -143,6 +147,7 @@ async function cmdVariants(a: SlideArgs): Promise<void> {
   need(a, 2);
   const file = resolve(a.pos[1]!);
   const opts = slideLoadOptions(a);
+  if (isHtml(file)) throw new KumuError("Variants require JSON pages. Edit the HTML source and check the Live preview.");
   const applyFile = one(a, "--apply");
   if (applyFile !== undefined) {
     return out(applyManifestVariant(file, applyFile, one(a, "--variant")!, opts));
@@ -184,10 +189,13 @@ async function live(a: SlideArgs, start: PreviewStartOptions, argv: string[], cl
   const feedback = a.bools.has("--feedback");
   const explicit = parseArgs(argv);
   const lintFlags = liveLintFlags(explicit, COMMANDS.lint!);
-  const live = slidesLive({ deckFile: file, loadOpts: opts, lintFlags, fontsDir: fontsCacheDir(), today: today(), feedback, client });
+  const host: HtmlHost = {};
+  let html: PreparedDeck | undefined;
+  const live = slidesLive({ html: () => html, deckFile: file, loadOpts: opts, lintFlags, fontsDir: fontsCacheDir(), today: today(), feedback, client });
   await servePreview({
     ...start,
     kind: "slides",
+    previewOnly: () => !!host.htmlSource,
     feedback,
     file,
     port: one(a, "--port"),
@@ -198,10 +206,11 @@ async function live(a: SlideArgs, start: PreviewStartOptions, argv: string[], cl
     // 保存のたびに組み直すので書体は埋め込まず、画面が Google Fonts から読む（行は手元の書体のファイルで決める）
     build: async (read, fs) => {
       Object.assign(opts, liveBrand(explicit, start.env));
-      const deck = prepareDeck(file, { ...opts, fs }, read);
+      const deck = await prepareInput(file, { ...opts, fs }, read, host);
+      html = deck.htmlPages ? deck : undefined;
       const source = slideRevision(deck);
       const { input, title } = await loadedViewerInput(deck, { ...opts, fontsDir: fontsCacheDir(), today: today(), webFonts: true });
-      return { title, revision: source.revision, input: { ...input, pageSources: feedback ? undefined : source.pageSources } };
+      return { title, revision: source.revision, input: { ...input, pageSources: feedback || html ? undefined : source.pageSources } };
     },
   });
 }

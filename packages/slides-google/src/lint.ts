@@ -34,7 +34,7 @@ export async function lint(p: Dict, o: LintOptions = {}, matched = o.local ? loc
     const targets = o.local && sourcePage
       ? [...matched].filter(([, [, source]]) => source === sourcePage).map(([page]) => page) : [sourcePage];
     for (const page of targets.length ? targets : [0]) {
-      hit("build/warning", page, w.message);
+      hit(w.rule ?? "build/warning", page, w.message);
       if (w.origin) out.at(-1)!.origin = w.origin;
       if (w.where) out.at(-1)!.where = w.where;
       if (o.local && sourcePage) out.at(-1)!.sourcePage = sourcePage;

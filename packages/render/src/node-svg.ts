@@ -46,7 +46,7 @@ function originAttrs(node: SceneNode, pageFile?: string): string {
   const id = ` data-kumu-id="${esc(node.id)}"`;
   if (!node.origin) return id;
   const base = rootOrigin(node.origin);
-  const path = ` data-kumu-path="${esc(base.pointer)}"`;
+  const path = base.pointer === undefined ? ` data-kumu-range="${base.range.join(":")}"` : ` data-kumu-path="${esc(base.pointer)}"`;
   const file = base.file !== pageFile ? ` data-kumu-file="${esc(base.file ?? "")}"` : "";
   return id + path + file;
 }
@@ -75,7 +75,7 @@ function polyPath(ps: [number, number][]): string {
 
 function safeHref(link: TextLink | undefined, opts: NodeSvgOptions): string | null {
   if (!link) return null;
-  if ("url" in link) return /^https?:\/\//i.test(link.url) ? link.url : null;
+  if ("url" in link) return /^(?:https?:\/\/|mailto:)/i.test(link.url) ? link.url : null;
   return opts.pageHref?.(link) ?? null;
 }
 

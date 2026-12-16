@@ -57,8 +57,8 @@ function embeddedImages(refs: Iterable<string>, resolveImage?: ResolveImage): Re
 }
 
 /** viewer に渡す JSON（kumu html の #kumu-data と、kumu live が送るものと同じ形）。webFonts を省くと書体を埋め込む前提の false にする */
-export function viewerInput(deck: SceneDeck, o: { resolveImage?: ResolveImage; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[]; webFonts?: boolean } = {}): ViewerInput {
-  return { deck, images: embeddedImages(sceneImageRefs(deck), o.resolveImage), diagnostics: o.diagnostics ?? [], ...(o.suppressed?.length ? { suppressed: o.suppressed } : {}), webFonts: o.webFonts ?? false };
+export function viewerInput(deck: SceneDeck, o: { htmlPages?: ViewerInput["htmlPages"]; resolveImage?: ResolveImage; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[]; webFonts?: boolean } = {}): ViewerInput {
+  return { deck, ...(o.htmlPages ? {htmlPages:o.htmlPages} : {images: embeddedImages(sceneImageRefs(deck), o.resolveImage)}), diagnostics: o.diagnostics ?? [], ...(o.suppressed?.length ? { suppressed: o.suppressed } : {}), webFonts: o.webFonts ?? false };
 }
 
 /** Canvas の viewer に渡す JSON。画像の収集はスライドと共有する */
@@ -89,7 +89,7 @@ function htmlPage(input: ViewerInput | CanvasInput, css: string, title: string):
 }
 
 /** SceneDeck を 1 ファイルの index.html にする。webFonts は書体を埋め込まず、ビューアーが Google Fonts から読む（オフラインでは代わりの書体になる）。 */
-export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?: ResolveImage; title?: string; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[]; webFonts?: boolean }): string {
+export function toHtml(deck: SceneDeck, opts: { htmlPages?: ViewerInput["htmlPages"]; fonts: FontFile[]; resolveImage?: ResolveImage; title?: string; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[]; webFonts?: boolean }): string {
   const input = viewerInput(deck, opts);
   // 描く字（文字の run・フッター）と箇条書きの印だけを埋め込む（JSON の場所の文字は描かない）
   const used = new Set(["●", ...[...pageFontNeeds(deck).values()].flatMap((cs) => [...cs])]);

@@ -6,6 +6,7 @@
     ".": "./src/viewer.ts",
     "./viewer.css": "./src/viewer.css",
     "./document": "./src/document/DocumentView.tsx",
+    "./html-slide": "./src/html-slide.ts",
     "./page-links": "./src/page-links.ts",
     "./use-rendered-pages": "./src/use-rendered-pages.ts"
   },

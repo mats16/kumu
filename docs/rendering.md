@@ -2,7 +2,24 @@
 
 This document covers Google Slides and local slide rendering. Canvas wraps text and sizes boxes in [text.ts](../packages/canvas-core/src/text.ts) before placing them on a board. [canvas-svg.ts](../packages/render/src/canvas-svg.ts) defines the drawing order for live updates and image export.
 
-CLI images, browser previews and `index.html` share lines, baselines and fonts. `layoutParagraphs` and `resolveTextLayout` in `@kumu/core/scene` determine lines. `packages/render/src/page-svg.ts` draws them. Saved Google presentations follow the same path after `fromGooglePresentation` in `presentation/decode.ts` converts them to SceneDeck. Lint uses `toTextParagraphs` and `layoutParagraphs` too. Both paths default to `deckFont(p)`. Glyph widths come from files in the CLI and loaded web fonts in browsers.
+For JSON slides, CLI images, browser previews and `index.html` share lines, baselines and fonts. `layoutParagraphs` and `resolveTextLayout` in `@kumu/core/scene` determine lines. `packages/render/src/page-svg.ts` draws them. Saved Google presentations follow the same path after `fromGooglePresentation` in `presentation/decode.ts` converts them to SceneDeck. Lint uses `toTextParagraphs` and `layoutParagraphs` too. Both paths default to `deckFont(p)`. Glyph widths come from files in the CLI and loaded web fonts in browsers.
+
+## Direct HTML viewer calibration (2026-12-16)
+
+[HTML slides](html-slides.md) share measured breaks and placement with the exporter. The viewer lays out DOM text using CSS. A CSS line box centers extra leading around its font metrics. Google keeps a top-relative baseline. For a uniform Noto Sans JP paragraph, the browser baseline estimate in points is `(line.height + line.big * (ascent - descent)) / 2` with ascent and positive descent in em. Shift the inline runs by the difference from the shared line baseline plus the measured browser correction. Relative positioning preserves the allocated height, backgrounds, wrapping and subsequent flow. Mixed sizes, mixed fonts and table cells keep native positioning.
+
+The two pages of [example.html](../fixtures/html/example.html) were published together with the current HTML compiler. The Google large images were held constant throughout. Allowing fixed table layout restored equal columns and reduced the second page's DOM mismatch from 0.771% to 0.437%. With that fix in place, the following trials changed only the browser's vertical text position. Values are percentages of differing pixels at 1600 × 900.
+
+| Correction after baseline alignment | Cards | Table page |
+|---|---:|---:|
+| No alignment | 0.428 | 0.437 |
+| 0 em | 0.333 | 0.367 |
+| +0.01 em | 0.333 | 0.367 |
+| +0.02 em | 0.308 | 0.355 |
+| +0.03 em | 0.299 | 0.355 |
+| +0.04 em | 0.305 | 0.364 |
+
+The minimum sum was at +0.03 em. The medium regression check improved from 1.754% to 1.669% and 1.573% to 1.223%. WebP and Google requests stayed unchanged. The [comparison helper](../packages/cli/tools/compare_html.ts) requires matching dimensions. Use the [tuning skill](../.agents/skills/tune-svg-google/SKILL.md) to reproduce the measurement. These two pages do not establish accuracy for other fonts or browser engines.
 
 ## Architecture
 

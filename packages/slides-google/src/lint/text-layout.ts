@@ -102,7 +102,9 @@ export class TextLayout {
     const ps = readParagraphs(text);
     if (!ps.length || ps.some((x) => x[1].some(([c, st]) => c && size(st) === undefined))) return [];
     const paragraphs = toTextParagraphs(text, { defaultFont: this.defaultFont });
-    const { lines } = layoutParagraphs(this.faces, paragraphs, avail, cell);
+    // 呼び出し側で幅・本文・書式が原稿と一致したときだけ実測行を使う。
+    const measured = source?.length && source.every(p => p.measuredWraps !== undefined) ? source : undefined;
+    const { lines } = layoutParagraphs(this.faces, measured ?? paragraphs, avail, cell);
     const byPara = new Map<number, typeof lines>();
     for (const ln of lines) {
       const list = byPara.get(ln.paraIndex) ?? [];
@@ -117,7 +119,7 @@ export class TextLayout {
       const len = codePoints(ltxt).length;
       if (len < 1 || len > 2) continue;
       let automatic = last.soft;
-      if (!automatic && source?.[pi]) {
+      if (!measured && !automatic && source?.[pi]) {
         const current = paragraphs[pi]!.runs.map((r) => r.text).join("");
         const authored = source[pi]!.runs.map((r) => r.text).join("");
         // pieces.at は段落内の UTF-16 位置。挿入された改行を除く同じ文字位置で、手動改行の有無を照合する。

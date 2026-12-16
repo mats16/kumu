@@ -6,6 +6,8 @@ description: >-
 
 # Building slides from declarative JSON (kumu)
 
+For static HTML and CSS slides with absolute parts and vertical flow, see [HTML slides](references/html-slides.md). It covers single-file CSS themes, local stylesheet links, editability and conversion limits.
+
 Write each page as JSON, then render it locally with `kumu` to check it. kumu decides positions, sizes, line breaks and colors, so the JSON only says what to show and with which component.
 
 **Before reusing or fetching an external image, read [Shared images](../kumu-core/references/shared-images.md).** Search `~/.kumu/assets` (`$KUMU_HOME/assets` if set) first. Reuse a suitable file or save the new image there and reference it as `"src": "asset:acme/logo-color.png"`.

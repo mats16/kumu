@@ -1,6 +1,6 @@
 import { Hono, type Context } from "hono";
 import { KumuError } from "@kumu/core/errors";
-import { readJson } from "@kumu/core/fs";
+import { slideHeader } from "../../slide-options.ts";
 import { ApiError, DriveConflictError, GoogleClient, LOGIN, needBrand } from "@kumu/google";
 import { MissingIconError } from "@kumu/slides-google/google/icons";
 import type { PreparedDeck } from "@kumu/slides-google/prepare-deck";
@@ -45,7 +45,7 @@ async function withGoogle<T>(client: GoogleClient, run: () => Promise<T>) {
 
 export function publishApi(file: string, options: { client?: GoogleClient },
   source: () => { revision: string; input: PreparedDeck; error?: string }, rebuild: () => Promise<void>) {
-  function prepare(revision: unknown) {
+  async function prepare(revision: unknown) {
     const checkSource = () => {
       let current: ReturnType<typeof source>;
       try { current = source(); }
@@ -60,8 +60,8 @@ export function publishApi(file: string, options: { client?: GoogleClient },
       return current;
     };
     const { input } = checkSource();
-    const data = readJson(file, input.meta.fs);
-    if (data?.kind !== "deck") throw liveError("Open a deck to publish.", "公開するには deck.json を開いてください。");
+    const { data } = await slideHeader(file, input.meta.fs);
+    if (data?.kind !== "deck") throw liveError("Open a deck to publish.", "公開するにはスライドの原稿を開いてください。");
     const fileId = remoteOf(file, data)?.google?.fileId;
     // 長時間動かす live では、操作ごとに ADC からトークンを取り直す。
     return { fileId, name: data.name, client: options.client ?? new GoogleClient(), preview: { input, checkSource } };
@@ -71,7 +71,7 @@ export function publishApi(file: string, options: { client?: GoogleClient },
     .post("/plan", jsonBody, async c => {
       const body = c.req.valid("json");
       validate(c, body, ["revision"]);
-      const o = prepare(body.revision);
+      const o = await prepare(body.revision);
       if (!o.fileId) {
         const name = String(o.name || "Untitled");
         return c.json({ kind: "new" as const, name: /^\d{8}_/.test(name) ? name : today().replaceAll("-", "") + "_" + name });
@@ -87,7 +87,7 @@ export function publishApi(file: string, options: { client?: GoogleClient },
     .post("/", jsonBody, async c => {
       const body = c.req.valid("json");
       validate(c, body, body.action === "new" ? ["revision", "action", "name", "folder"] : ["revision", "action", "googleRevision"]);
-      const o = prepare(body.revision);
+      const o = await prepare(body.revision);
       if (body.action === "new" && !o.fileId) {
         const name = typeof body.name === "string" ? body.name.trim() : "";
         const value = typeof body.folder === "string" ? body.folder.trim() : "";

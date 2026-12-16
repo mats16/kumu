@@ -500,3 +500,48 @@ test.skipIf(!existsSync(CHROME))("公開ボタンで保存先と名前を確認�
     expect(await chrome.evaluate('!!document.querySelector(".live-publish [type=submit]")')).toBe(false);
   } finally { await chrome.close(); }
 }, 30000);
+
+test("HTML 単体の new が head に ID を足し、plan・apply が同じ ID を使う", async () => {
+  dir = mkdtempSync(join(tmpdir(), "kumu-html-publish-"));
+  const file = join(dir, "one.html");
+  const raw = '\uFEFF<!doctype html>\r\n<html><head><title>運行</title></head><body><section data-slide id="one"><p>運行状況</p></section></body></html>';
+  writeFileSync(file, raw);
+  const { client, uploads, writes } = google();
+  const command = (...args: string[]) => main([...args, file, "--copyright", "© Example"], client);
+  await command("new","folder","20261216_Test");
+  const saved = readFileSync(file,"utf8");
+  expect(saved).toBe(raw.replace("</head>", '<meta name="kumu-google-file-id" content="created">\r\n</head>'));
+  await expect(command("new","folder","20261216_Test")).rejects.toThrow("already has kumu-google-file-id");
+  expect(uploads).toHaveLength(1);
+  const before = writes.length;
+  await command("plan");
+  expect(writes).toHaveLength(before);
+  await command("apply");
+  expect(writes.length).toBeGreaterThan(before);
+  expect(readFileSync(file,"utf8")).toBe(saved);
+},30000);
+
+test("HTML を公開中に編集した場合は原稿を上書きしない", async () => {
+  dir = mkdtempSync(join(tmpdir(), "kumu-html-publish-"));
+  const file = join(dir, "one.html");
+  const raw = '<section data-slide id="one"><p>Original</p></section>';
+  writeFileSync(file, raw);
+  const { client, state } = google();
+  const changed = raw.replace("Original", "Edited");
+  state.onCreate = () => writeFileSync(file, changed);
+  await main(["new", "folder", "20261216_Test", file, "--copyright", "© Example"], client);
+  expect(readFileSync(file, "utf8")).toBe(changed);
+}, 15000);
+
+test("HTML の公開時は元のバイト列を検査し、文字化けしたノートを送信しない", async () => {
+  dir = mkdtempSync(join(tmpdir(), "kumu-invalid-notes-"));
+  const file = join(dir, "one.html");
+  const { client, uploads, writes } = google();
+  const raw = Buffer.concat([Buffer.from('<section data-slide id="one"><p>A</p><aside data-notes>'), Buffer.from([0x93, 0xfa]), Buffer.from("</aside></section>")]);
+  writeFileSync(file, raw);
+  for (const args of [["new", "folder", "20261216_Test"], ["plan"], ["apply"]])
+    await expect(main([...args, file, "--copyright", "© Example"], client)).rejects.toThrow(/UTF-8/);
+  expect(uploads).toHaveLength(0);
+  expect(writes).toHaveLength(0);
+  expect(readFileSync(file)).toEqual(raw);
+});

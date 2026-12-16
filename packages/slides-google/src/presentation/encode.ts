@@ -32,6 +32,10 @@ function paintColor(c: ResolvedColor): Dict {
   return c.role && (SLOTS as readonly string[]).includes(c.role) ? { themeColor: c.role } : { rgbColor: rgb(c.hex) };
 }
 
+function solidFill(c: ResolvedColor): Dict {
+  return { solidFill: { color: paintColor(c), ...(c.alpha !== undefined && c.alpha < 1 ? { alpha: c.alpha } : {}) } };
+}
+
 export type EncodeOptions = {
   /** Blank レイアウトの Google Object ID（省略時は "@LAYOUT"） */
   readonly layoutId?: string;
@@ -75,22 +79,29 @@ function flattenParagraphs(
   const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
   paragraphs.forEach((para, pi) => {
     const pStart = outOffset;
+    const spaces = para.collapsedWrapSpaces && new Set(para.collapsedWrapSpaces);
+    let point = 0;
     // 結合した絵文字・国旗・分解したアクセントの中では改行しない
     const paraText = para.runs.map((r) => r.text).join(""), paraRaw = rawOffset;
     const cuts = new Set([...graphemes.segment(paraText)].map((g) => paraRaw + g.index));
     for (const run of para.runs) {
       let rStart = outOffset;
-      for (let i = 0; i < run.text.length; i++) {
-        if (softSet.has(rawOffset) && cuts.has(rawOffset) && rawOffset > paraRaw && rawChars[rawChars.length - 1] !== "\v" && rawChars[rawChars.length - 1] !== "\n") {
+      for (const ch of run.text) {
+        // 折り返しで消える空白の書式を改行に移さない。
+        const collapse = ch === " " && spaces?.has(point) && softSet.has(rawOffset + 1);
+        if (collapse || (softSet.has(rawOffset) && cuts.has(rawOffset) && rawOffset > paraRaw && rawChars[rawChars.length - 1] !== "\v" && rawChars[rawChars.length - 1] !== "\n")) {
           rawChars.push("\v");
           outOffset++;
           // 行の切れ目の \v は前の字の書式にする（run の頭なら前の run に入れる）
           const prev = runRanges.at(-1);
-          if (i === 0 && prev && prev.end === rStart && prev.start >= pStart) prev.end++, rStart++;
+          if (outOffset === rStart + 1 && prev && prev.end === rStart && prev.start >= pStart) prev.end++, rStart++;
         }
-        rawChars.push(run.text[i]!);
-        rawOffset++;
-        outOffset++;
+        if (!collapse) {
+          rawChars.push(ch);
+          outOffset += ch.length;
+        }
+        rawOffset += ch.length;
+        point++;
       }
       runRanges.push({ start: rStart, end: outOffset, run });
     }
@@ -110,18 +121,25 @@ function flattenParagraphs(
 /** run ごとの書式の差（枠の基準の書式との差）を、隣り合って同じものはまとめて返す。 */
 function runStyles(
   runRanges: readonly { start: number; end: number; run: TextRun }[],
-  base: { fontSize: number; bold?: boolean; color: ResolvedColor },
+  base: { fontFamily: string; fontSize: number; mono?: boolean; bold?: boolean; color: ResolvedColor },
   resolveLink: (l: TextLink) => Dict,
+  deckFontFamily: string,
 ): { start: number; end: number; style: Dict; fields: string; link?: TextLink }[] {
   const out: { start: number; end: number; style: Dict; fields: string; link?: TextLink; key: string }[] = [];
   for (const { start, end, run: r } of [...runRanges].sort((a, b) => a.start - b.start)) {
     if (end <= start) continue;
     const style: Dict = {}, fields: string[] = [];
     if (r.bold !== undefined && r.bold !== !!base.bold) (style.bold = r.bold), fields.push("bold");
+    if (!base.mono && r.fontFamily !== base.fontFamily && !(base.fontFamily === FONT && r.fontFamily === deckFontFamily)) (style.fontFamily = r.fontFamily), fields.push("fontFamily");
     if (r.fontSize !== base.fontSize) (style.fontSize = ptDim(r.fontSize)), fields.push("fontSize");
+    for (const field of ["italic", "strikethrough", "underline"] as const) {
+      if (!r[field] || (field === "underline" && r.link)) continue;
+      style[field] = true;
+      fields.push(field);
+    }
     if (r.link) {
       style.link = resolveLink(r.link);
-      style.underline = true;
+      style.underline = r.underline ?? true;
       fields.push("link", "underline");
     }
     if (r.color.hex !== base.color.hex || r.color.role !== base.color.role || r.link) {
@@ -223,11 +241,11 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
     ): string => {
       const oid = nextId();
       const fillObj = fill
-        ? { solidFill: { color: paintColor(fill), ...(fill.alpha !== undefined && fill.alpha < 1 ? { alpha: fill.alpha } : {}) } }
+        ? solidFill(fill)
         : { propertyState: "NOT_RENDERED" };
       const outlineObj = stroke
         ? {
-            outlineFill: { solidFill: { color: paintColor(stroke.color), ...(stroke.color.alpha !== undefined && stroke.color.alpha < 1 ? { alpha: stroke.color.alpha } : {}) } },
+            outlineFill: solidFill(stroke.color),
             weight: ptDim(stroke.width),
             ...(stroke.dash && stroke.dash !== "SOLID" ? { dashStyle: stroke.dash } : {}),
           }
@@ -242,7 +260,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
     const addLineRaw = (x1: number, y1: number, x2: number, y2: number, color: ResolvedColor, width: number, dash?: string, endArrow = "NONE", category = "STRAIGHT", startConn?: Dict, endConn?: Dict): string => {
       const oid = nextId();
       const props: Dict = {
-        lineFill: { solidFill: { color: paintColor(color) } },
+        lineFill: solidFill(color),
         weight: ptDim(width),
         endArrow,
       };
@@ -254,6 +272,13 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
         { updateLineProperties: { objectId: oid, lineProperties: props, fields: Object.keys(props).join(",") } },
       );
       return oid;
+    };
+
+    const group = (id: string, kids: string[], badgeId?: string): string => {
+      const gid = kids.length < 2 ? kids[0] ?? nextId() : badgeId ?? nextId();
+      if (kids.length >= 2) groups.push({ groupObjects: { groupObjectId: gid, childrenObjectIds: kids } });
+      idMap.set(id, gid);
+      return gid;
     };
 
     const encodeShape = (node: ShapeNode): string => {
@@ -297,7 +322,8 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
           kids.push(addShape(P(cx - r * sx), P(cy - r * sy), P(2 * r), P(2 * r), undefined, st, "ARC", sx, sy));
         }
       };
-      if (node.fill && node.stroke && node.stroke.dash && node.stroke.dash !== "SOLID") {
+      // 塗りを枠の内側に重ねる余地がなければ、破線と同様に輪郭を別に描く。
+      if (node.fill && node.stroke && (Math.min(w, h) <= 2 * node.stroke.width || (node.stroke.dash && node.stroke.dash !== "SOLID"))) {
         solid(X, Y, W, H, r, node.fill);
         ring(node.stroke);
       } else if (node.fill) {
@@ -307,10 +333,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
       } else if (node.stroke) {
         ring(node.stroke);
       }
-      const gid = nextId();
-      groups.push({ groupObjects: { groupObjectId: gid, childrenObjectIds: kids } });
-      idMap.set(node.id, gid);
-      return gid;
+      return group(node.id, kids);
     };
 
     const encodeText = (node: TextNode<"resolved">): string => {
@@ -333,7 +356,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
         { updateTextStyle: { objectId: oid, textRange: { type: "ALL" }, style: { fontFamily: base.fontFamily === FONT ? deckFontFamily : base.fontFamily, fontSize: ptDim(base.fontSize), bold: !!base.bold, foregroundColor: { opaqueColor: paintColor(base.color) } }, fields: "fontFamily,fontSize,bold,foregroundColor" } },
         { updateParagraphStyle: { objectId: oid, textRange: { type: "ALL" }, style: { alignment: firstPara?.align ?? "START", lineSpacing: baseSpacing, spaceAbove: ptDim(0), spaceBelow: ptDim(0) }, fields: "alignment,lineSpacing,spaceAbove,spaceBelow" } },
       );
-      for (const { start, end, style, fields, link } of runStyles(runRanges, base, laterLink)) {
+      for (const { start, end, style, fields, link } of runStyles(runRanges, base, laterLink, scene.font ?? deckFontFamily)) {
         const req = { updateTextStyle: { objectId: oid, textRange: { type: "FIXED_RANGE", startIndex: start, endIndex: end }, style, fields } };
         if (link && !("url" in link)) pendingLinks.push(req), linkReqs.push(req);
         else reqs.push(req);
@@ -416,7 +439,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
         updateTableBorderProperties: { objectId: t, tableRange: at, borderPosition: pos, tableBorderProperties: { tableBorderFill: { solidFill: { color: paintColor(bColor), alpha } }, weight: ptDim(0.75) }, fields: "tableBorderFill,weight" },
       });
       const cellProps = (at: Dict, props: Dict, fields: string) => ({ updateTableCellProperties: { objectId: t, tableRange: at, tableCellProperties: props, fields } });
-      const fillReq = (at: Dict, color: ResolvedColor) => cellProps(at, { tableCellBackgroundFill: { solidFill: { color: paintColor(color) } } }, "tableCellBackgroundFill");
+      const fillReq = (at: Dict, color: ResolvedColor) => cellProps(at, { tableCellBackgroundFill: solidFill(color) }, "tableCellBackgroundFill");
       const mode = node.borderMode ?? "rows";
       const lines = mode === "rows" ? [border("ALL", 0), border("INNER_HORIZONTAL", 1), border("BOTTOM", 1)] : mode === "grid" ? [border("ALL", 1)] : [border("ALL", 0)];
       const totalW = node.colWidths.reduce((a, b) => a + b, 0);
@@ -460,7 +483,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
           { updateTextStyle: { objectId: t, cellLocation: loc, textRange: { type: "ALL" }, style: { fontFamily: base.fontFamily === FONT ? deckFontFamily : base.fontFamily, fontSize: ptDim(base.fontSize), bold: !!base.bold, foregroundColor: { opaqueColor: paintColor(base.color) } }, fields: "fontFamily,fontSize,bold,foregroundColor" } },
           { updateParagraphStyle: { objectId: t, cellLocation: loc, textRange: { type: "ALL" }, style: { lineSpacing: baseSpacing, spaceAbove: ptDim(0), spaceBelow: ptDim(0), alignment: firstPara?.align ?? "START" }, fields: "lineSpacing,spaceAbove,spaceBelow,alignment" } },
         );
-        for (const { start, end, style, fields, link } of runStyles(runRanges, base, laterLink)) {
+        for (const { start, end, style, fields, link } of runStyles(runRanges, base, laterLink, scene.font ?? deckFontFamily)) {
           const req = { updateTextStyle: { objectId: t, cellLocation: loc, textRange: { type: "FIXED_RANGE", startIndex: start, endIndex: end }, style, fields } };
           if (link && !("url" in link)) pendingLinks.push(req), linkReqs.push(req);
           else reqs.push(req);
@@ -493,15 +516,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
       if (node.kind === "table") return encodeTable(node);
       if (node.kind === "group") {
         const kids = node.children.map((c) => encodeNode(c));
-        if (kids.length < 2) {
-          const single = kids[0] ?? nextId();
-          idMap.set(node.id, single);
-          return single;
-        }
-        const gid = node.role === "badge" && node.badgeIndex !== undefined ? `${sid}_b${node.badgeIndex}` : nextId();
-        groups.push({ groupObjects: { groupObjectId: gid, childrenObjectIds: kids } });
-        idMap.set(node.id, gid);
-        return gid;
+        return group(node.id, kids, node.role === "badge" && node.badgeIndex !== undefined ? `${sid}_b${node.badgeIndex}` : undefined);
       }
       throw new KumuError(`Unsupported encoder node type: ${(node as { kind: string }).kind}`);
     };

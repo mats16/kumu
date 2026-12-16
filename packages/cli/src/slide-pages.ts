@@ -1,5 +1,7 @@
 import { realpathSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
+import { readJson } from "@kumu/core/fs";
+import { isHtml, htmlManifest } from "@kumu/slides-google/prepare-deck";
 import { nodeFs } from "@kumu/core/fs-node";
 import { readPageSources } from "@kumu/slides-core/spec/read-pages";
 import type { Dict } from "@kumu/elements/theme";
@@ -36,9 +38,31 @@ export function readDeckPages(file: string) {
   return { rows, referenceScopes };
 }
 
-export function listPages(a: Args): void {
+async function pageRows(file: string) {
+  const fs = nodeFs();
+  let path = resolve(file);
+  if (!isHtml(file)) {
+    try {
+      return readDeckPages(file).rows;
+    } catch (error) {
+      // JSON の読み込みエラーは行番号や参照元を含むので元の診断を残す。
+      let data;
+      try { data = readJson(file, fs); } catch { throw error; }
+      if (!htmlManifest(data)) throw error;
+      path = resolve(dirname(file), data.pages[0]);
+    }
+  }
+  const { readHtml } = await import("@kumu/slides-html/source");
+  const source = relativePageFile(file)(path);
+  return readHtml(path, fs).pages.map(({ title }, i) => ({
+    json: { page: i + 1, type: "page", file: source, title, kicker: null, num: null, lead: null, takeaway: null },
+    kickerBrief: null,
+  }));
+}
+
+export async function listPages(a: Args) {
   need(a, 2);
-  const { rows } = readDeckPages(a.pos[1]!);
+  const rows = await pageRows(a.pos[1]!);
   if (!a.bools.has("--brief")) return out(rows.map((r) => r.json));
   const w = (k: "type" | "file") => Math.max(...rows.map((r) => r.json[k].length));
   return out(rows.map(({ json: p, kickerBrief }) => [`p${p.page}`.padEnd(`p${rows.length}`.length), p.type.padEnd(w("type")), p.file.padEnd(w("file")), kickerBrief ?? p.num ?? "", p.title ?? ""].join("  ").replace(/\s*[\n\v]\s*/g, " ")).join("\n")); // 1 ページを 1 行に保つ

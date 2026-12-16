@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { loadComposer } from "./composer-input.ts";
 import { KumuError } from "@kumu/core/errors";
 import type { LoadOptions } from "@kumu/slides-core/layout/compile-scene";
-import { readJson } from "@kumu/core/fs";
+import { readJson, type VirtualFS } from "@kumu/core/fs";
 import { nodeFs } from "@kumu/core/fs-node";
 import type { Composer } from "@kumu/elements/composer";
 import { SIZES, type Size } from "@kumu/render/raster";
@@ -81,7 +81,14 @@ export function slideLoadOptions(a: SlideArgs): LoadOptions {
     ...(a.composer === undefined ? {} : { composer: a.composer }) };
 }
 
-export function targetThemeOptions(a: SlideArgs, p: Dict, file: string, data: Dict = readJson(resolve(file), nodeFs())) {
+export async function slideHeader(file: string, fs: VirtualFS = nodeFs()) {
+  if (!/\.html$/i.test(file)) return { data: readJson(file, fs), insertion: undefined };
+  const { readHtmlHeader } = await import("@kumu/slides-html/source");
+  return readHtmlHeader(file, fs);
+}
+
+export async function targetThemeOptions(a: SlideArgs, p: Dict, file: string, header?: Dict) {
+  const data = header ?? (await slideHeader(resolve(file))).data;
   const fs = nodeFs(), deckFile = resolve(file);
   const want = data?.kind === "deck" ? themeSelection(data) : {};
   const origin = { file: deckFile, pointer: "" };

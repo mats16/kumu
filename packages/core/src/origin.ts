@@ -7,7 +7,15 @@ export type ExpandedBy = {
   readonly origin: SourceOrigin;
 };
 
-export type SourceOrigin = {
+export type SourceOrigin = JsonOrigin | HtmlOrigin;
+export type HtmlOrigin = {
+  readonly file: string;
+  readonly line: number;
+  readonly range: readonly [number, number];
+  readonly pointer?: never;
+  readonly expandedBy?: never;
+};
+export type JsonOrigin = {
   readonly file?: string;
   readonly line?: number;
   readonly pointer: string; // RFC 6901 JSON Pointer（"" はルート）
@@ -19,11 +27,16 @@ export const escapePointerToken = (token: string): string => token.replace(/~/g,
 export const childPointer = (pointer: string, key: string | number): string =>
   `${pointer}/${escapePointerToken(String(key))}`;
 
-export const childOrigin = (parent: SourceOrigin, key: string | number): SourceOrigin => ({
-  ...(parent.file !== undefined ? { file: parent.file } : {}),
-  pointer: childPointer(parent.pointer, key),
-  ...(parent.expandedBy ? { expandedBy: parent.expandedBy } : {}),
-});
+export function childOrigin(parent: JsonOrigin, key: string | number): JsonOrigin;
+export function childOrigin(parent: SourceOrigin, key: string | number): SourceOrigin;
+export function childOrigin(parent: SourceOrigin, key: string | number): SourceOrigin {
+  if (parent.pointer === undefined) return parent;
+  return {
+    ...(parent.file !== undefined ? { file: parent.file } : {}),
+    pointer: childPointer(parent.pointer, key),
+    ...(parent.expandedBy ? { expandedBy: parent.expandedBy } : {}),
+  };
+}
 
 /** 展開チェーンの最上位（利用者が書いた元の位置）を返す。 */
 export function rootOrigin(origin: SourceOrigin): SourceOrigin {
@@ -81,7 +94,7 @@ export function markExpandedOrigins(value: unknown, expandedBy: ExpandedBy): voi
   if (!value || typeof value !== "object") return;
   if (!NODE_ORIGINS.has(value)) {
     const base = rootOrigin(expandedBy.origin);
-    NODE_ORIGINS.set(value, { ...(base.file !== undefined ? { file: base.file } : {}), pointer: base.pointer, expandedBy });
+    NODE_ORIGINS.set(value, base.pointer === undefined ? base : { ...(base.file !== undefined ? { file: base.file } : {}), pointer: base.pointer, expandedBy });
   }
   if (Array.isArray(value)) {
     for (const item of value) markExpandedOrigins(item, expandedBy);

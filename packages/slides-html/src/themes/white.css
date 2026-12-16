@@ -1,0 +1,21 @@
+:where(:root) {
+  --text: #31302E;
+  --rule: #DFDCD9;
+  --accent-soft: #FDEBEC;
+  --on-stage: #191918;
+  --decoration: #787470;
+  --inverse: #191918;
+  --background: #FFFFFF;
+  --inverse-accent: #F28B82;
+  --panel: #F6F5F4;
+  --inverse-block: #31302E;
+  --accent-2: #00A972;
+  --accent-text: #B5332E;
+  --stage-preview: #FFAB00;
+  --muted: #615D59;
+  --stage-oss: #2272B4;
+  --accent: #D44C47;
+  --corner-radius: 9.6px;
+  --font-body: "Noto Sans JP";
+  --font-mono: "Cascadia Mono";
+}

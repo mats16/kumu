@@ -9,8 +9,10 @@ function layer(): HTMLDivElement {
   return e;
 }
 
-function toSvg(text: string): SVGSVGElement {
-  const svg = parseSvg(text);
+import { htmlSlide } from "../html-slide.ts";
+type PageElement = SVGSVGElement | HTMLElement;
+function pageElement(r:RenderedPage): PageElement {
+  const svg = r.html ? htmlSlide(r.html) : parseSvg(r.svg);
   svg.classList.add("kumu-viewer-page");
   return svg;
 }
@@ -28,7 +30,7 @@ export function createSlideStage(
   },
 ) {
   const frame = pages.parentElement!;
-  let slide: SVGSVGElement | null = null, shownSvg = "", page = 0, count = 0;
+  let slide: PageElement | null = null, shownSvg: RenderedPage["html"] | string = "", page = 0, count = 0;
   // 左右に払うか、左右 30% を叩く・押すとページを送る。タッチで中央を叩くとパネルを出し入れする。縦長の画面ではページの上下の余白も叩けるよう、ページの外の stage で受ける。
   // パネルの上、メニューを閉じる叩き、レーザー・ペンの間、2 本目の指では送らない。マウスで引くのは字を選ぶ操作なので払いにしない（横の払いをブラウザーのスクロールに取られないよう、stage の touch-action は viewer.css で pan-y にする）
   let touch: { id: number; x: number; y: number; moved: boolean; direction: number; samples: { x: number; t: number }[]; panel: boolean } | null = null, drag = 0;
@@ -37,12 +39,12 @@ export function createSlideStage(
   // 払う間はページを指について動かす（動かないと、払いを受けているか分からない）。離したら元に戻し、ずれを返す
   const letGo = (): number => { const dx = drag; drag = 0; if (slide) slide.style.transform = ""; ink.style.transform = ""; touch = null; return dx; };
   // 払う間は隣のページを横に並べて見せる（送るときの動きと同じ並び。隣が見えないと、ページだけが浮いて動く）
-  let peek: { i: number; side: number; r: RenderedPage; svg: SVGSVGElement; layer: HTMLDivElement } | null = null;
+  let peek: { i: number; side: number; r: RenderedPage; svg: PageElement; layer: HTMLDivElement } | null = null;
   const dropPeek = (): void => { peek?.layer.remove(); peek = null; };
   const press = (e: PointerEvent): void => { pointers.add(e.pointerId); back(letGo()); };
   document.addEventListener("pointerdown", press, { capture: true, signal });
   stage.addEventListener("pointerdown", (e) => {
-    touch = pointers.size === 1 && e.button === 0 && controls.canTurn() && count > 0 && !interactive(e.target) ? { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, direction: 0, samples: [{ x: e.clientX, t: e.timeStamp }], panel: controls.panelVisible() } : null; // panel: 上の pointerup が隠す前に、出ていたか
+    touch = pointers.size === 1 && e.button === 0 && controls.canTurn() && count > 0 && !interactive(e.composedPath()[0] ?? e.target) ? { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, direction: 0, samples: [{ x: e.clientX, t: e.timeStamp }], panel: controls.panelVisible() } : null; // panel: 上の pointerup が隠す前に、出ていたか
     if (touch) stopTurn(); // 滑っている途中のページをつかんだら、動きを終えてから指につける
   });
   // 全体の平均では、途中で止めたり引き返した操作にも最初の勢いが残る。直近 100ms の同じ向きの動きだけで予測する
@@ -82,7 +84,7 @@ export function createSlideStage(
     const b = stage.getBoundingClientRect(), r = (e.clientX - b.left) / b.width, width = frame.getBoundingClientRect().width, moved = letGo();
     // Apple の予測停止位置と同じ考え方で、止めて離せば半幅、払えば直近の速度を加える。200ms はこのビューアーの調整値
     const projected = dx + v * 200;
-    if (!controls.canTurn() || interactive(e.target) || (e.pointerType === "mouse" && document.getSelection()?.isCollapsed === false)) return back(moved);
+    if (!controls.canTurn() || interactive(e.composedPath()[0] ?? e.target) || (e.pointerType === "mouse" && document.getSelection()?.isCollapsed === false)) return back(moved);
     if (e.pointerType !== "mouse" && width > 0 && Math.abs(dx) >= Math.max(40, width * 0.1) && projected * Math.sign(dx) >= width / 2 && Math.abs(dx) > Math.abs(dy)) turn(dx < 0 ? 1 : -1, moved);
     else if (tapped && (r < 0.3 || r > 0.7)) turn(r > 0.7 ? 1 : -1, moved);
     else { back(moved); if (tapped && e.pointerType !== "mouse") controls.setPanelVisible(!panel); }
@@ -135,11 +137,11 @@ export function createSlideStage(
     if (!slide) return;
     const r = controls.renderPage(i);
     if (!peek) {
-      peek = { i, side: i > page ? 100 : -100, r, svg: toSvg(r.svg), layer: layer() };
+      peek = { i, side: i > page ? 100 : -100, r, svg: pageElement(r), layer: layer() };
       peek.layer.append(peek.svg);
       slide.after(peek.layer);
-    } else if (peek.r.svg !== r.svg) {
-      const svg = toSvg(r.svg);
+    } else if ((peek.r.html ?? peek.r.svg) !== (r.html ?? r.svg)) {
+      const svg = pageElement(r);
       peek.svg.replaceWith(svg);
       peek.svg = svg;
     }
@@ -150,14 +152,14 @@ export function createSlideStage(
     page = index;
     count = total;
     const ready = peek?.i === page ? peek : null, r = ready?.r ?? controls.renderPage(page);
-    if (r.svg !== shownSvg) {
-      const svg = ready?.svg ?? toSvg(r.svg);
+    if ((r.html ?? r.svg) !== shownSvg) {
+      const svg = ready?.svg ?? pageElement(r);
       if (ready) { peek = null; ready.layer.remove(); svg.style.transform = svg.style.pointerEvents = ""; }
       if (touch) svg.style.transform = `translateX(${drag}px)`;
       slide?.remove();
       pages.prepend(svg);
       slide = svg;
-      shownSvg = r.svg;
+      shownSvg = r.html ?? r.svg;
     }
     if (slide) slide.style.visibility = settled ? "" : "hidden"; // 同じ SVG の更新でも、新しい書体がそろうまで見せない
     if (settled && peek) paintPeek(peek.i);

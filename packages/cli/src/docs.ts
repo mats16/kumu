@@ -142,6 +142,7 @@ function lint(a: Args, doc: any, md: Doc | null, font = FONT, mono = MONO_DEFAUL
 
 /** kumu が文書として組むファイルか（doc.json の頭の apiVersion が docs/v1）。 */
 export const isDoc = (path: string) => {
+  if (/\.html$/i.test(path)) return false;
   const value = JSON.parse(readFileSync(path, "utf8"));
   return value?.apiVersion === API_VERSION || !!value?.documentId || !!value?.body?.content;
 };

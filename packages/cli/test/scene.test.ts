@@ -150,7 +150,7 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
     expect(bul).toContain(`r="3.08"`); // 字の 0.44 倍の直径（14 pt）
   });
 
-  test("CLI の render と compare は選ばなかったページだけの書体を読まない", async () => {
+  test("CLI の render と compare は選ばなかったページだけの書体やアイコンを読まない", async () => {
     const dir = mkdtempSync(join(tmpdir(), "kumu-selection-")), print = console.log, realFetch = globalThis.fetch, originalHome = process.env.KUMU_HOME;
     try {
       process.env.KUMU_HOME = dir;
@@ -158,12 +158,22 @@ describe.skipIf(!fonts.length)("書体のファイルの字幅", () => {
       const flags = ["--copyright", B.copyright, "--assets", B.assetsDirs[0]!];
       const file = join(ROOT, "fixtures/parity/deck.json"), logs: string[] = [];
       console.log = (s: string) => { logs.push(s); };
-      globalThis.fetch = Object.assign(async () => { throw new Error("このテストではネットを使わない"); }, { preconnect: realFetch.preconnect });
+      const requests: string[] = [];
+      globalThis.fetch = Object.assign(async (url: RequestInfo | URL) => {
+        requests.push(String(url));
+        throw new Error("このテストではネットを使わない");
+      }, { preconnect: realFetch.preconnect });
+      const html = join(dir, "slides.html");
+      writeFileSync(html, '<section data-slide id="one"><img data-icon="tabler:cloud" style="position:absolute;top:0px;left:0px;width:48px;height:48px"></section><section data-slide id="two"><p>Two</p></section>');
+      await main(["render", html, "--pages", "2", "--base64", ...flags]);
+      expect(JSON.parse(logs.at(-1)!)[0].page).toBe(2);
+      expect(requests).toEqual([]);
       await main(["render", file, "--pages", "3", "--size", "small", "--out", join(dir, "render"), ...flags]);
       expect(readFileSync(join(dir, "render/p-03.webp")).length).toBeGreaterThan(0);
       await main(["compare", file, "--pages", "3", "--google", join(ROOT, "fixtures/compare/parity/medium"), "--out", join(dir, "compare"), ...flags]);
       expect(JSON.parse(logs.at(-1)!).map((r: { page: number }) => r.page)).toEqual([3]);
       await expect(main(["render", file, "--pages", "999,1000", "--out", join(dir, "render"), ...flags])).rejects.toThrow("Page number out of range: 999, 1000 (page count: 21)");
+      expect(requests).toEqual([]);
       const refs = join(dir, "refs");
       mkdirSync(refs);
       const png = readFileSync(join(ROOT, "fixtures/compare/parity/medium/p-03.png"));

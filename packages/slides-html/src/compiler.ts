@@ -49,7 +49,7 @@ class HtmlBuilder extends SceneBuilder {
       const origin = page.origins[typeof target === "string" ? page.named.get(target)! : target]!;
       this.nodeLocs.set(n.id, formatOrigin(origin));
       if (n.kind === "group") return { ...n, origin, children: n.children.map(attach) };
-      if (n.kind === "text" || n.kind === "table" || n.kind === "image") {
+      if (n.kind === "text" || n.kind === "table" || n.kind === "image" || n.kind === "icon") {
         const { x, y, w, h } = n.rect;
         const boxes: Rect[] = n.kind === "text" ? (m.textBounds[n.id] ?? []) : [[x / 0.75, y / 0.75, w / 0.75, h / 0.75]];
         if (boxes.some(box => foot.some(f => rectCross(f, box))))

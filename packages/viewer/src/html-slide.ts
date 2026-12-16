@@ -1,3 +1,4 @@
+import { isIconifyName, iconifySvg } from "@kumu/core/icons";
 import type { HtmlPage, HtmlPart, ViewerInput } from "@kumu/render/viewer-input";
 import type { Renderer } from "@kumu/render/renderer";
 import { pageFontNeeds } from "@kumu/render/page-fonts";
@@ -45,9 +46,14 @@ function build(p: HtmlPart): HTMLElement {
       e.setAttribute("rel", "noopener noreferrer");
     }
   }
-  if (p.tag === "img" && p.src && /^data:image\/(png|jpeg|svg\+xml);base64,[a-z0-9+/=]+$/i.test(p.src)) {
+  if (p.tag === "img") {
+    if (p.icon && isIconifyName(p.icon.name) && /^[0-9a-f]{6}$/i.test(p.icon.color)) {
+      e.setAttribute("referrerpolicy", "no-referrer");
+      e.setAttribute("src", iconifySvg(p.icon.name, p.icon.color));
+    } else if (p.src && /^data:image\/(png|jpeg|svg\+xml);base64,[a-z0-9+/=]+$/i.test(p.src)) {
+      e.setAttribute("src", p.src);
+    }
     e.style.objectFit = "contain";
-    e.setAttribute("src", p.src);
     e.setAttribute("alt", p.alt ?? "");
   }
   for (const c of p.children) e.append(typeof c === "string" ? c : build(c));

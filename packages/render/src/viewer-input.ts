@@ -30,6 +30,7 @@ export type HtmlPart = {
   children: (HtmlPart | string)[];
   href?: string;
   src?: string;
+  icon?: { name: string; color: string };
   alt?: string;
 };
 export type HtmlPage = { root: HtmlPart; lang: string };

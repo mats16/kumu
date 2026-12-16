@@ -57,7 +57,7 @@ bun packages/slides-google/tools/compare_pages.ts parity --pages 4 --out tmp/cmp
 bun packages/slides-google/tools/compare_pages.ts parity --text --out tmp/cmp
 ```
 
-- `compare_pages.ts` uses the same theme, template and asset setup as `compare.test.ts` for each sample and defaults to large. `kumu compare --google` lacks a theme override for the white and blue specimens.
+- `compare_pages.ts` uses the same theme, template and asset setup as `compare.test.ts` for each JSON sample and defaults to large. Use `kumu compare` for HTML sources.
 - Inspect the three panels from left to right. They show Google, local and a faded Google image with different pixels in red. Narrow to one page with `--pages` for details.
 - `--text` adds non-text difference, measured and unmeasured frames, line findings and dx/dy to each page summary. It lists `wrap`, `wrap?`, `width`, `range`, `moved`, `shrink?` and unmeasurable frames. Blue outlines identify affected frames in the image. See [line comparison](../../../docs/compare.md#line-comparison---text).
 - Start with the largest differences. Check `notes` in `expected.json` for known limitations such as missing page numbers and one-pixel glyph edge differences. Leave those aside.
@@ -110,7 +110,7 @@ Classify red areas using the same `cause` categories as `notes`.
 
 ## 4. Check SVG rendering paths
 
-- For JSON slides the CLI, `createRenderer` and `index.html` must render the same SVG from a scene. Check `packages/core/test/scene.test.ts` for line layout and `packages/cli/test/scene.test.ts` for parity. Changes to pinned Google lines indicate divergence.
+- For JSON specimens compare the SDK renderer and the exported viewer using the same scene. Check `packages/core/test/scene.test.ts` for line layout and `packages/cli/test/scene.test.ts` for parity. Changes to pinned Google lines indicate divergence.
 - For viewer dependencies including `@kumu/core/scene`, `node-svg.ts`, `renderer.ts`, `viewer.ts`, `webfonts.ts` and `html-entry.ts`, run `bun tools/gen_web.ts` to regenerate bundles. Scene code enters through node-svg and renderer. Verify with `bun test packages/cli/test/web-gen.test.ts`.
 - Use `compare --browser "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"` or `compare_pages.ts --browser`. `drift` measures Chrome width minus engine width in pt independently of edge smoothing. `pixels.browser` compares Chrome with resvg. `pixels.gslides` compares Google with resvg and remains the primary metric.
 - For browser-only differences hold engine and scene breaks, widths and positions fixed. Adjust `DomGlyphs` in `webfonts.ts`, CSS or `renderer.ts`. Changes to shared `node-svg.ts` must preserve or improve `pixels.gslides`.
@@ -122,9 +122,7 @@ Design changes and new specimens can invalidate Google requests (`fixtures/slide
 
 1. Regenerate `fixtures/slides/` with `KUMU_WRITE_FIXTURES=1 bun test` and run `bun test` again. Explain the change in the PR.
 2. Rebuild the specimen on Google and refresh images. See [integration checks](../../../docs/live-check.md) and [remaining work](../../../docs/compare.md#remaining-work). This writes to Drive. **Confirm authorization and the dedicated test folder with the user before writing.**
-   ```sh
-   kumu compare fixtures/parity/deck.json --presentation <deck-id> --size large --out cmp …  # Saves to cmp/google/large
-   ```
+   For an HTML source use the [CLI comparison](../../../docs/compare.md#reproduce-a-comparison). For a JSON specimen use the internal `googleReference` API with the matching test presentation ID. Verify the specimen and revision before replacing saved references.
    Fetch small, medium and large into `fixtures/compare/<sample>/<size>`. Keep `presentation.json` only in medium.
 
 ## 6. Record results

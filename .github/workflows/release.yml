@@ -61,9 +61,10 @@ jobs:
           bun-version: ${{ matrix.bun }}
       - name: Install the tarball in an empty directory and run Node, npx and bunx
         run: node tools/smoke_node.mjs dist/release
-      - name: JSON Schema
+      - name: Generate the Slides SDK JSON Schema
         if: matrix.artifact
-        run: bun packages/cli/src/slides.ts schema > dist/release/slides-v1.schema.json
+        run: |
+          bun -e 'import { specSchema } from "@kumu/slides-core/spec/schema"; console.log(JSON.stringify(specSchema(), null, 1))' > dist/release/slides-v1.schema.json
       # Actions の成果物もダウンロードできる。docs/licenses.md に再配布の根拠を記録した版だけを指定する。
       - &redistribution
         name: Check Claude Agent SDK redistribution before uploading

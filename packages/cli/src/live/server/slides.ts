@@ -19,7 +19,6 @@ import { svgToPng, type FontFile } from "@kumu/render/raster";
 import { annotateSvg, parseAnnotations, type Feedback } from "../../live-feedback.ts";
 import { applyVariantPatch, inspectTarget, patchedSourceOptions, resolveTargetSpec, type TargetInspection } from "../../variants/target.ts";
 import { ConflictError, sha256, snapshotFs, SourceInputs } from "../../source-file.ts";
-import { readDeckPages, relativePageFile } from "../../slide-pages.ts";
 import { evaluateVariants, parseCandidates, type EvaluatedSet, type VariantCandidate } from "../../variants/evaluate.ts";
 import { jsonBody, liveError } from "./app.ts";
 import { createFeedbackQueue } from "./feedback.ts";
@@ -81,7 +80,7 @@ type UndoEntry = ReturnType<typeof applyVariantPatch> & { id: string };
 
 const text = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 
-export function slidesLive(options: { html?: () => PreparedDeck | undefined; deckFile: string; loadOpts: LoadOptions; lintFlags?: string[]; fontsDir?: string; today?: string; feedback: boolean; client?: GoogleClient }) {
+export function slidesLive(options: { html: () => PreparedDeck | undefined; deckFile: string; loadOpts: LoadOptions; lintFlags?: string[]; fontsDir?: string; today?: string; feedback: boolean; client?: GoogleClient }) {
   const deckFile = resolve(options.deckFile);
   let selection: Selection | null = null, active: ProposalRecord | null = null, buildError = "";
   // 選択・案の作成・選択の解除の順番。遅く終わった古い案が、新しい選択を上書きしない
@@ -268,27 +267,13 @@ export function slidesLive(options: { html?: () => PreparedDeck | undefined; dec
     return { ok: true, file: applied.file, pointer: applied.pointer, undoId, newHash: applied.newHash };
   };
   function lintArgs(file: string) {
-    const html = options.html?.();
-    if (html) {
-      const edited = canonicalFile(file);
-      if (html.meta.readFiles.some(path => canonicalFile(path) === edited)) return [deckFile, ...options.lintFlags ?? []];
-      return;
+    const edited = canonicalFile(file);
+    if (edited === canonicalFile(deckFile) || options.html()?.meta.readFiles.some(path => canonicalFile(path) === edited)) {
+      return [deckFile, ...options.lintFlags ?? []];
     }
-    if (!/\.json$/i.test(file)) return;
-    // 同じターンでページの追加や並べ替えもできる。保存前の選択や再描画待ちの画面には頼らない。
-    try {
-      const relative = relativePageFile(deckFile), edited = relative(file);
-      const flags = options.lintFlags ?? [];
-      if (edited === relative(deckFile)) return [deckFile, ...flags];
-      const pages = readDeckPages(deckFile).rows
-        .filter(({ baseFile, json }) => baseFile === edited || json.file === edited)
-        .map(({ json }) => json.page);
-      if (pages.length) return [deckFile, "--pages", pages.join(","), ...flags];
-    } catch { /* デッキをたどれないときも、保存したファイル自体のエラーは返す。 */ }
-    return [file];
   }
   const currentDeck = (): PreparedDeck => {
-    const html = options.html?.();
+    const html = options.html();
     return html ? { ...html, meta: { ...html.meta, fs: snapshotFs(options.loadOpts.fs) } } : prepared();
   };
   const chat = (c: PreviewContext) => chatApi("kumu-slides", c, deckFile, (body) => {
@@ -337,10 +322,10 @@ export function slidesLive(options: { html?: () => PreparedDeck | undefined; dec
   const api = new Hono()
     .route("/publish", publishApi(deckFile, options, () => {
       const current = currentDeck();
-      return { revision: slideRevision(current).revision, input: options.html?.() ?? current, error: ctx?.buildError };
+      return { revision: slideRevision(current).revision, input: options.html() ?? current, error: ctx?.buildError };
     }, () => ctx!.rebuild()))
     .use(async (c, next) => {
-      if (options.html?.() && /^\/api\/slides\/(inspect|selection|proposals|apply|undo|feedback)(?:\/|$)/.test(c.req.path)) return c.notFound();
+      if (/^\/api\/slides\/(inspect|selection|proposals|apply|undo|feedback)(?:\/|$)/.test(c.req.path)) return c.notFound();
       await next();
     })
     .get("/inspect", (c) => {

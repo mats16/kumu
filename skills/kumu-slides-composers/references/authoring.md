@@ -1,6 +1,6 @@
 # Writing the JSON
 
-Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (JSON Schema). Each page type and component, with its keys, an example and a rendered image, is in [components.md](components.md). This file covers only how to choose and what is easy to get wrong.
+See [components](components.md) for the page types, keys, examples and rendered images accepted by the library.
 
 ## Contents
 
@@ -21,13 +21,11 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 
 | `kind` | Contents |
 |---|---|
-| `deck` | `name` (the deck's name), `description` (optional Google Drive file description), at most one of `theme` (inline), `theme_name` (name), `theme_file` (path), `pages` (paths of page files in order; another deck.json can go in too), `refs` (the ledger file, [below](#sources-and-facts-refs-factids-citation)), `remote` (the Google Slides deck that `plan` inspects and `apply` updates, `{"google": {"fileId": "<ID>"}}`; `kumu new` writes it, see [google-slides.md](google-slides.md)) |
+| `deck` | `name` (the deck's name), `description` (optional Google Drive file description), at most one of `theme` (inline), `theme_name` (name), `theme_file` (path), `pages` (paths of page files in order; another deck.json can go in too), `refs` (the ledger file, [below](#sources-and-facts-refs-factids-citation)) |
 | `page` | One page. `type` picks the page type (omit it for a body page) |
 | `element` | A file with a single element (one component written as JSON). Use it to try rendering one component |
 
 - Start every file with `"apiVersion": "slides/v1"` and `kind`. Colors are role names (`ACCENT`, `INVERSE`); any other color name stops with the list of role names. Unknown keys and types stop with the nearest name and the list of allowed ones.
-- For completion in an editor, save `kumu schema > slides-v1.schema.json` and add `"$schema": "./slides-v1.schema.json"` at the top of a file. kumu ignores `$schema` when it builds.
-- If the workspace builds with a composer (`--composer sharp` or `--composer <path>`, made with the `kumu-slides-composers` skill), pass the same `--composer` to every compiling command (`lint`, `requests`, `render`, `html`, `variants`, `live`, `new`, `plan`, `apply`, `compare`, and `schema`; not `pages`, `thumbnails` or `inspect`), and read any components it adds with `kumu schema --brief --composer <path>`. Elements of those components are written like any other `type`.
 - Keys are camelCase (`fontSize`, `borderColor`, `headerColumn`) and choice values are kebab-case (`round-rectangle`, `home-plate`).
 - Name page files so the order is clear (`01-cover.json`, `02-flow.json`). A link inside a page, `[詳細](#p05)`, points to the page in `p05.json`, so give linked pages that kind of name.
 
@@ -43,7 +41,7 @@ Print every key with `kumu schema --brief` (quick reference) or `kumu schema` (J
 
 Keys of a body page:
 
-- `kicker`: small words above the title: the chapter name in a deck with chapters, or a role the layout cannot show (「Appendix」「参考」). Kickers on most pages read as a template default (lint `structure/kicker-overuse`; see [visual-design.md](visual-design.md#kickers-takeaway-bands-and-labels)). Normally write a plain string and let the active composer decide placement and chapter numbering.
+- `kicker`: small words above the title: the chapter name in a deck with chapters, or a role the layout cannot show (「Appendix」「参考」). Kickers on most pages read as a template default (lint `structure/kicker-overuse`; see [visual-design.md](../../kumu-slides/references/visual-design.md)). Normally write a plain string and let the active composer decide placement and chapter numbering.
 - `title`: the finding, or the question or task on a reference page. Keep it to one line (lint warns at two lines).
 - `lead`: a supporting line, such as the period and population behind a rate. A qualification that changes the finding itself belongs in the finding (“projected”, 「見込み」).
 - `badges`: labels at the top right that describe the page itself, such as its release stage (`Beta`) or handling (`Confidential`): `[{"text": "Beta", "backgroundColor": "STAGE_PREVIEW"}]`. A confidentiality mark goes here on each page it applies to; the deck `name` does not add one to the footer. See [components.md](components.md#badges).
@@ -56,7 +54,7 @@ Per-page overrides and composer expansion targets (normally omitted on everyday 
 
 ## Choosing components
 
-The table gives ways to express a relationship once you know what the arrangement should make visible. [Inventing a composition](design-principles.md#inventing-a-composition) explores what a reader might infer from the same material arranged differently.
+The table gives ways to express a relationship once you know what the arrangement should make visible. [Inventing a composition](../../kumu-slides/references/design-principles.md) explores what a reader might infer from the same material arranged differently.
 
 | What to show | Component |
 |---|---|
@@ -70,8 +68,8 @@ The table gives ways to express a relationship once you know what the arrangemen
 | Code, commands | `code` (with `title` it becomes a terminal window) |
 | Flow that branches, merges or loops back (a → b → c with a return arrow, one box feeding two) | `flow`: write `nodes` and `edges`; no coordinates. A straight chain without branches is a `row` with `arrows: true` |
 | Architecture with nested boundaries and several paths | A [`frame` with boxes and arrows](components.md#complex-architecture-in-a-frame) lets location and direction carry different meanings. The same component can participate in several paths without moving or appearing twice. |
-| Membership and scope | A heading over a group, a `box` around elements in a `frame`, or a `row` with `itemRatios` to span related columns ([overlapping groups](reading-examples.md#repair-intake)) |
-| Connections | An `arrow` joins elements by `id` with `from` and `to`. A `label` names the relationship. `"arrowhead": false` leaves it undirected ([two views of a system](reading-examples.md#store-systems)) |
+| Membership and scope | A heading over a group, a `box` around elements in a `frame`, or a `row` with `itemRatios` to span related columns ([overlapping groups](../../kumu-slides/references/reading-examples.md)) |
+| Connections | An `arrow` joins elements by `id` with `from` and `to`. A `label` names the relationship. `"arrowhead": false` leaves it undirected ([two views of a system](../../kumu-slides/references/reading-examples.md)) |
 | Relative position | `row`, `stack` and `grid` adapt to content. A [`frame`](components.md#frame) preserves the positions that carry meaning, such as a label between two teams. The author controls the space for text and connections. |
 | An attached label on a card or image | The element’s `badge`: one filled label; automatic placement and contrast, fixed size |
 | Small tags (GA, Preview, etc.) with their own place in the body | `tag`: independent layout slot, adjustable text styling and size |
@@ -85,7 +83,7 @@ A spotlight page shows a page again with everything except the components in `fo
 
 What it does:
 
-- It makes a region stand out on a busy page. [Locating a part and understanding its role](reading-examples.md#perception-and-interpretation) are separate tasks.
+- It makes a region stand out on a busy page. [Locating a part and understanding its role](../../kumu-slides/references/reading-examples.md) are separate tasks.
 - It keeps the context. The rest of the page stays visible, darkened, so the audience sees where the part sits in the whole.
 - It points without a laser pointer, which people at the back of a large room, online viewers and recordings cannot see.
 - On a series of spotlights of one base page, the layout stays put and only the lit area moves, so the audience can follow an order and see where they are in it.
@@ -106,7 +104,7 @@ Examples of uses that pay off:
 2. **Stressing a point on an ordinary page.** Kept for the few points the deck must leave behind, so that it still stands out when it appears.
 3. **Marking sections on an agenda.** An agenda page whose items are components with an `id` (`card`s in a `row` or `stack`), shown whole at the start, then a spotlight on the next section's item before each section. It does the job of a `divider` (do not put both at the same transition) and also shows what is done and what comes next, which pays off once there are several sections. Name the items by what each section answers (「取り込みが遅い理由」, not 「分析」).
 
-For agenda transitions, lint infers chapter boundaries from layouts and backgrounds, so a deck over 12 pages can still receive `structure/no-divider`. When the spotlights already mark the chapter transitions, keep them and record the reason in `deck.json`'s `suppress` (see [lint.md](lint.md#reasoned-suppression-suppress)) or explain the retained advisory warning to the user.
+For agenda transitions, lint infers chapter boundaries from layouts and backgrounds, so a deck over 12 pages can still receive `structure/no-divider`. When the spotlights already mark the chapter transitions, keep them and record the reason in `deck.json`'s `suppress` (see [warning suppressions](#warning-suppressions)) or explain the retained advisory warning to the user.
 
 Writing a spotlight page:
 
@@ -118,8 +116,8 @@ Writing a spotlight page:
 
 - Nest `row` (horizontal), `stack` (vertical) and `grid` (`columns` columns). Spacing is `gap` (in); horizontal ratios are `itemRatios` on the `row`.
 - Usually do not write width or height; components size themselves from their content. Never write `h` on `row`, `stack`, `grid`, `gantt`, `list`, `flow`, `icon`, `num`, `arrow`.
-- The page is 16:9 (13.333 × 7.5 in). `layout/body-lines` warns when the estimated line count after wrapping exceeds 8 in a single shape containing body text. Two shapes with 6 lines each pass this check. Splitting a page gives text more room but can separate details the reader needs to [see together](design-principles.md#reading-a-dense-page).
-- Text sizes: components start at the 11pt body size. Which larger sizes read as steps (14, 20, 32, 48pt and up) and where `fontSize` can be written: [visual-design.md](visual-design.md#text-sizes).
+- The page is 16:9 (13.333 × 7.5 in). `layout/body-lines` warns when the estimated line count after wrapping exceeds 8 in a single shape containing body text. Two shapes with 6 lines each pass this check. Splitting a page gives text more room but can separate details the reader needs to [see together](../../kumu-slides/references/design-principles.md).
+- Text sizes: components start at the 11pt body size. Which larger sizes read as steps (14, 20, 32, 48pt and up) and where `fontSize` can be written: [visual-design.md](../../kumu-slides/references/visual-design.md).
 - A `frame` occupies one slot in the surrounding layout. Its `h` reserves space on the page. A `row` or `stack` placed inside it can still lay out its own children automatically. [From relationships to coordinates](components.md#from-relationships-to-coordinates) works through a customer example and a system with several boundaries.
 
 ## Markup
@@ -144,10 +142,10 @@ Page `title`, `kicker`, `lead`, `subtitle`, `takeaway`, `speaker`, number labels
 
 ## Colors and themes
 
-- Write colors by role: `TEXT`, `MUTED`, `ACCENT`, `ACCENT_TEXT`, `PANEL`, `CARD`, `INVERSE`, `RULE`, and so on (the full list is at the top of `schema --brief`). The theme decides the values.
+- Write colors by role: `TEXT`, `MUTED`, `ACCENT`, `ACCENT_TEXT`, `PANEL`, `CARD`, `INVERSE`, `RULE`, and so on. The theme decides the values.
 - Text color follows from the `backgroundColor` and the page background. `text`, `tag` and table cells with a ground cannot take `color`; emphasize part of the text with `<mark>…</mark>`, which picks the emphasis color for that ground.
 - Every key of a theme file (colors, fonts, page layouts, footer, cover and divider patterns): [themes.md](themes.md).
-- Pick a built-in theme with `theme` in `deck.json`:
+- Pick a built-in theme with `theme_name` in `deck.json`:
   - `navy` (default): dark navy cover and dividers, light body pages, red accent. Study sessions, technical explanations, proposals
   - `white`: white body pages, near-black cover and dividers. Decks unrelated to a company, or when you want a white look
   - `blue`: white pages, dark blue cover, orange highlights. Bright-looking proposals and explanations for customers
@@ -156,7 +154,7 @@ Page `title`, `kicker`, `lead`, `subtitle`, `takeaway`, `speaker`, number labels
 
 - `src` of `image`:
   - A path relative to the page JSON (`assets/arch.png`)
-  - A [shared image](../../kumu-core/references/shared-images.md) such as `asset:acme/logo-color.png`. The CLI searches `--assets`, then `KUMU_ASSETS`, then `$KUMU_HOME/assets` (default `~/.kumu/assets`)
+  - A [shared image](compile.md#compiler-options) such as `asset:acme/logo-color.png`. Pass the search directories explicitly in `assetsDirs`. Supply the image in `files` for browser compilation.
   - `https://…`: used as is (SVG is converted to PNG). The aspect ratio is unknown, so write `w` and `h`
 - Put what the image shows in `alt`.
 - `borderColor` adds an outline and supplies the default color of an attached `badge`. A badge without a parent border still renders with a lint warning.
@@ -188,7 +186,7 @@ Following these from the start cuts down on lint round trips. The rules target J
 | Missing `apiVersion` | Start every file with `"apiVersion": "slides/v1"` and `kind` |
 | Unknown key with a suggested spelling | Use the suggested key or one from the list. Each component allows different keys (`row` does not take `h`, etc.) |
 | Invalid color role such as `"NAVY"` | A name that is not a role, or a 6-digit value, was written. Use one of the listed role names |
-| Image file not found | `src` is relative to the page JSON's folder. For `asset:`, check the path inside the [shared image folders](../../kumu-core/references/shared-images.md#reference-the-same-file) |
+| Image file not found | `src` is relative to the page JSON's folder. For `asset:`, check the path inside the directories in `assetsDirs` |
 | Unknown image aspect ratio | Write `w` and `h` for URL images |
 | A dashed gray square appears in the image | Wrong icon name, or an image that cannot be read. Check the name on Iconify |
 | The title wraps to two lines | Shorten the statement; move details to `lead` or the body |
@@ -215,9 +213,19 @@ The ledger of sources and claims is its own file (`refs.json`, `apiVersion: "ref
 }
 ```
 
-- `refs` is one ledger file, relative to deck.json. Nested decks do not inherit it; name the same ledger in the inner deck.json. `live` watches the ledger.
+- `refs` is one ledger file, relative to deck.json. Nested decks do not inherit it; name the same ledger in the inner deck.json.
 - Only `page` (the default) and `blank` accept `factIds` and `citation`. A `spotlight` reads both from its `base` page. Omit both keys on `cover`, `divider` and the spotlight itself.
 - `factIds` links claims to their sources without drawing anything. Lint checks those facts (verification, source strength and freshness) and compares the page's numbers with their claims. For `ref/no-facts`, bind a suggested fact only if its subject and conditions match the page.
 - `citation` is the source line under the body, a markup string like any other text. What it says is the page's choice: it can name the section used, or leave out a source the ledger keeps only for checking. It is never drawn from the ledger.
-- `kumu lint deck.json --external` checks the deck as external-facing: a link to a source that is not `public` in the ledger is an error.
-- To check the claims of a deck against their sources, `kumu refs-dump deck.json [--pages 3,5]` prints the ledger next to each page's JSON. Rules and output: [lint.md](lint.md#reference-and-fact-checks) and [kumu-core](../../kumu-core/references/ledger.md).
+
+## Warning suppressions
+
+A structured deck or page can record a `suppress` array for lint warnings. Each entry needs a warning rule and a nonempty reason. Errors cannot be suppressed. For example, a deck using spotlights for chapter transitions can include the following field alongside its other properties:
+
+```json
+{
+  "suppress": [{"rule": "structure/no-divider", "reason": "Agenda spotlights mark each chapter transition."}]
+}
+```
+
+The browser compiler validates these entries but does not run the full lint suite.

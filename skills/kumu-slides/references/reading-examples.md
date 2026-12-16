@@ -6,8 +6,8 @@ The paired images show the same fictional facts in two forms. The inspection exe
 
 | Japanese | English |
 |---|---|
-| [Image A](../examples/gallery/previews/sites_ja.webp) | [Image A](../examples/gallery/previews/sites_en.webp) |
-| [Image B](../examples/gallery/previews/lookups_ja.webp) | [Image B](../examples/gallery/previews/lookups_en.webp) |
+| [Image A](../../kumu-slides-composers/examples/gallery/previews/sites_ja.webp) | [Image A](../../kumu-slides-composers/examples/gallery/previews/sites_en.webp) |
+| [Image B](../../kumu-slides-composers/examples/gallery/previews/lookups_ja.webp) | [Image B](../../kumu-slides-composers/examples/gallery/previews/lookups_en.webp) |
 
 <details>
 <summary>Questions after the first impression</summary>
@@ -17,7 +17,7 @@ Where does the West register check prices and stock? What does it share with Eas
 </details>
 
 <details>
-<summary>Answer, design choices and JSON</summary>
+<summary>Answer and design choices</summary>
 
 **Answer.** West uses its own price list. Both stores check the same stock ledger at head office. Neither view specifies lookup order or physical replication.
 
@@ -25,8 +25,8 @@ A groups the parts by site. A reader can inventory the two stores by matching th
 
 Imagine moving the ledger to another site while both stores keep using it. In A its enclosing site would change. In B its name could change while every connection stayed put. Imagine instead giving each store its own independent ledger. A change of name alone would leave a misleading junction in B.
 
-- A. [Japanese](../examples/gallery/sites_ja.json) and [English](../examples/gallery/sites_en.json) by site.
-- B. [Japanese](../examples/gallery/lookups_ja.json) and [English](../examples/gallery/lookups_en.json) by lookup.
+- A. Group by site.
+- B. Group by lookup.
 
 </details>
 
@@ -34,8 +34,8 @@ Imagine moving the ledger to another site while both stores keep using it. In A 
 
 | Japanese | English |
 |---|---|
-| [Image A](../examples/gallery/previews/teams_ja.webp) | [Image A](../examples/gallery/previews/teams_en.webp) |
-| [Image B](../examples/gallery/previews/scopes_ja.webp) | [Image B](../examples/gallery/previews/scopes_en.webp) |
+| [Image A](../../kumu-slides-composers/examples/gallery/previews/teams_ja.webp) | [Image A](../../kumu-slides-composers/examples/gallery/previews/teams_en.webp) |
+| [Image B](../../kumu-slides-composers/examples/gallery/previews/scopes_ja.webp) | [Image B](../../kumu-slides-composers/examples/gallery/previews/scopes_en.webp) |
 
 <details>
 <summary>Questions after the first impression</summary>
@@ -45,22 +45,22 @@ What request and constraint did each team report? For which team are both known?
 </details>
 
 <details>
-<summary>Answer, design choices and JSON</summary>
+<summary>Answer and design choices</summary>
 
 **Answer.** The counter and call center want to give a repair date at intake. The call center and repair shop cannot change their systems this quarter. Only the call center has both items confirmed. The counter's constraint and the repair shop's request are unknown. The interviews establish a wish and leave actual availability open.
 
-A keeps each interview together. Finding common ground takes comparing phrases across cards. In B, the call center belongs to both pairs, so it can sit in the middle. The request spans the first two teams above their names. The constraint spans the last two below. Each wide panel covers two columns and the gap between them, so its `itemRatios` weight is slightly more than twice its neighbor's. The words name each pair. The remaining spaces say 「未確認」 or “Unconfirmed.” An empty space might look like “none.” The arrangement says nothing about the order of work or why the request arose.
+A keeps each interview together. Finding common ground takes comparing phrases across cards. In B, the call center belongs to both pairs, so it can sit in the middle. The request spans the first two teams above their names. The constraint spans the last two below. Each wide panel covers two columns and the gap between them, so its width is slightly more than twice its neighbor's. The words name each pair. The remaining spaces say 「未確認」 or “Unconfirmed.” An empty space might look like “none.” The arrangement says nothing about the order of work or why the request arose.
 
 What if the counter also reported the constraint? The lower span could widen to include all three teams, its wording would change and the counter's open question would disappear. The upper span would stay put. This is a way to test what the shape means on a page with no established layout.
 
-- A. [Japanese](../examples/gallery/teams_ja.json) and [English](../examples/gallery/teams_en.json) by team.
-- B. [Japanese](../examples/gallery/scopes_ja.json) and [English](../examples/gallery/scopes_en.json) by the scope of each statement.
+- A. Group by team.
+- B. Group by the scope of each statement.
 
 </details>
 
 ## Inspection records
 
-[Japanese image](../examples/gallery/previews/inspection_ja.webp) · [English image](../examples/gallery/previews/inspection_en.webp)
+[Japanese image](../../kumu-slides-composers/examples/gallery/previews/inspection_ja.webp) · [English image](../../kumu-slides-composers/examples/gallery/previews/inspection_en.webp)
 
 <details>
 <summary>Questions after the first impression</summary>
@@ -70,7 +70,7 @@ Trace both routes. What identifies the records, and when does each transfer happ
 </details>
 
 <details>
-<summary>Answer, design choices and JSON</summary>
+<summary>Answer and design choices</summary>
 
 **Answer.** Quality issues a revised standard by model to the plant server. The device gets the standard at shift start. Results for individual serial numbers, including pass/fail and the version used, go from device to server at each inspection and from server to Quality at shift end. An offline device holds results until it reconnects and sends them to the server. The treatment of late results in that shift's analysis is unspecified.
 
@@ -78,7 +78,6 @@ The columns keep the participants in place. Looking down the middle column revea
 
 Two separate diagrams would give the small labels more space. They would also make someone match the participants across views to explain the server's two jobs. The [density discussion](design-principles.md#reading-a-dense-page) explores that trade-off.
 
-[Japanese JSON](../examples/gallery/inspection_ja.json) · [English JSON](../examples/gallery/inspection_en.json)
 
 </details>
 
@@ -86,8 +85,8 @@ Two separate diagrams would give the small labels more space. They would also ma
 
 | Japanese | English |
 |---|---|
-| [Image A](../examples/gallery/previews/levels_ja.webp) | [Image A](../examples/gallery/previews/levels_en.webp) |
-| [Image B](../examples/gallery/previews/gains_ja.webp) | [Image B](../examples/gallery/previews/gains_en.webp) |
+| [Image A](../../kumu-slides-composers/examples/gallery/previews/levels_ja.webp) | [Image A](../../kumu-slides-composers/examples/gallery/previews/levels_en.webp) |
+| [Image B](../../kumu-slides-composers/examples/gallery/previews/gains_ja.webp) | [Image B](../../kumu-slides-composers/examples/gallery/previews/gains_en.webp) |
 
 <details>
 <summary>Questions after the first impression</summary>
@@ -97,16 +96,16 @@ Which branch is expected to gain the most? Which has the highest May forecast? W
 </details>
 
 <details>
-<summary>Answer, design choices and JSON</summary>
+<summary>Answer and design choices</summary>
 
 **Answer.** North is highest at 92%. West has the largest projected gain, from 60% in April to 75% in May. The difference is 15 percentage points (「15 ポイント」), a 25% increase relative to April. May results are still unknown. The [Japanese translation of the UNECE statistical writing guide, p. 15](https://www.stat.go.jp/info/mdm/pdf/part1.pdf#page=18) explains this distinction and the Japanese wording.
 
-The paired bars share a baseline. North stands tallest, and the dashed outlines distinguish forecasts. Finding the biggest gain still takes four comparisons. The table puts both endpoints beside the computed difference, sorts by that difference and marks the first row with position, weight and tint. It gives up the visual scale of the rates. The English table gives “percentage points” a wider column than 「ポイント」 needs. With `bars`, raising `h` would leave the labels at 11pt.
+The paired bars share a baseline. North stands tallest, and the dashed outlines distinguish forecasts. Finding the biggest gain still takes four comparisons. The table puts both endpoints beside the computed difference, sorts by that difference and marks the first row with position, weight and tint. It gives up the visual scale of the rates. The English table gives “percentage points” a wider column than 「ポイント」 needs. Taller bars alone would leave the labels just as small.
 
 [Xiong et al.](https://www.research.ed.ac.uk/en/publications/visual-arrangements-of-bar-charts-influence-comparisons-in-viewer/) found that rearranging bars changed which comparisons viewers reported. In a [line-chart study by Kim, Setlur and Agrawala](https://dhkim16.github.io/chart-caption-takeaway/pdf/paper.pdf), a prominent feature could outweigh a caption about a subtler one. Both studies concern what people took away. Neither tested these booking slides.
 
-- A. Compare levels with bars ([Japanese](../examples/gallery/levels_ja.json), [English](../examples/gallery/levels_en.json)).
-- B. Compare gains in a table ([Japanese](../examples/gallery/gains_ja.json), [English](../examples/gallery/gains_en.json)).
+- A. Compare levels with bars.
+- B. Compare gains in a table.
 
 </details>
 
@@ -114,8 +113,8 @@ The paired bars share a baseline. North stands tallest, and the dashed outlines 
 
 | Japanese | English |
 |---|---|
-| [Image A](../examples/gallery/previews/channels_ja.webp) | [Image A](../examples/gallery/previews/channels_en.webp) |
-| [Image B](../examples/gallery/previews/deadline_ja.webp) | [Image B](../examples/gallery/previews/deadline_en.webp) |
+| [Image A](../../kumu-slides-composers/examples/gallery/previews/channels_ja.webp) | [Image A](../../kumu-slides-composers/examples/gallery/previews/channels_en.webp) |
+| [Image B](../../kumu-slides-composers/examples/gallery/previews/deadline_ja.webp) | [Image B](../../kumu-slides-composers/examples/gallery/previews/deadline_en.webp) |
 
 <details>
 <summary>Questions after the first impression</summary>
@@ -125,14 +124,14 @@ Exactly 24 hours before the start, how can an individual change a booking? How c
 </details>
 
 <details>
-<summary>Answer, design choices and JSON</summary>
+<summary>Answer and design choices</summary>
 
 **Answer.** At exactly 24 hours, individuals can make changes online and groups by phone. At 23 hours neither can make changes. The cards make each channel easy to find, but the shared deadline requires a separate look at the bottom band. The flow makes time the first choice. The late branch ends before the channel choice. That extra step costs space and adds little if readers already know they are eligible.
 
 The [Schroeder and Cenkci meta-analysis](https://eric.ed.gov/?id=EJ1186641) found an average learning benefit from integrating related text and diagrams. [佐藤ほか](https://www.jstage.jst.go.jp/article/jssdj/73/2/73_2_9/_article/-char/ja) compared three pairs of research slides, measuring gaze and memory. Attention to a detail, recall of that detail and applying a rule to a new case are different outcomes.
 
-- A. Find a contact method on a card ([Japanese](../examples/gallery/channels_ja.json), [English](../examples/gallery/channels_en.json)).
-- B. Check eligibility first in a flow diagram ([Japanese](../examples/gallery/deadline_ja.json), [English](../examples/gallery/deadline_en.json)).
+- A. Find a contact method on a card.
+- B. Check eligibility first in a flow diagram.
 
 </details>
 

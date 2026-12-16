@@ -8,7 +8,7 @@
     {"type": "text", "text": "枠線だけの箱（点線）", "borderColor": "RULE", "dash": true, "borderWidth": 1, "align": "center", "valign": "middle"},
     {"type": "stack", "items": [
       {"type": "text", "text": "全体を太字にした補足", "bold": true, "fontSize": 12, "color": "MUTED", "align": "right"},
-      {"type": "text", "text": "kumu lint deck.json", "mono": true}]}]},
+      {"type": "text", "text": "kumu lint slides.html", "mono": true}]}]},
   {"type": "row", "items": [
     {"type": "tag", "text": "GA", "w": "fit", "backgroundColor": "STAGE_GA"},
     {"type": "tag", "text": "Public Preview", "w": "fit", "backgroundColor": "STAGE_PUBLIC_PREVIEW"},

@@ -1,8 +1,0 @@
-{
- "apiVersion": "slides/v1",
- "kind": "page",
- "type": "cover",
- "kicker": "クイックツアー",
- "title": "kumu で資料を作る",
- "subtitle": "テキストからスライド、文書、ホワイトボードへ"
-}

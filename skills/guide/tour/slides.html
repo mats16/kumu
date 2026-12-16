@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<title>Create with kumu</title>
+<style>
+section { background:var(--background); color:var(--text) }
+section > * { position:absolute;left:76px;width:1128px;min-height:84px }
+h1 { top:64px;font-size:42px }
+h2 { top:220px;font-size:55px;color:var(--accent);background:var(--panel);padding:56px }
+p { top:480px;font-size:24px }
+#p1 { background:var(--inverse);color:var(--background) }
+#p4 h2, #p8 h2 { background:var(--inverse); color:var(--background); text-align:center }
+#p3 h2, #p5 h2, #p6 h2 { width:460px; font-size:42px }
+#p3 p, #p5 p, #p6 p { left:596px; top:240px; width:590px }
+section > div { top:456px; font-size:24px; color:var(--accent) }
+</style>
+<body>
+<section data-slide id="p1"><h1>Create with kumu</h1><h2>One order, three ways to explain it</h2><p>Present the flow, document the checks, map the handoffs.</p></section>
+<section data-slide id="p2"><h1>Choose a format</h1><h2>Slides · Docs · Canvas</h2><p>Use slides for a sequence, a document for detail and a board for exploration.</p></section>
+<section data-slide id="p3"><h1>A section is one slide</h1><h2>slides.html</h2><p>Keep every section in reading order and give each a stable ID.</p><div>&lt;section data-slide id="order"&gt;…&lt;/section&gt;</div></section>
+<section data-slide id="p4"><h1>Order processing</h1><h2>Confirm → Pack → Ship</h2><p>An arrow shows which step depends on the previous one.</p></section>
+<section data-slide id="p5"><h1>Document the checklist</h1><h2>doc.md</h2><p>Keep the settings in YAML front matter. Write the steps in Markdown below it.</p><div>- [ ] Verify the order number</div></section>
+<section data-slide id="p6"><h1>Map the handoffs</h1><h2>canvas.json</h2><p>Connect the warehouse to the carrier and label the shipment.</p><div>Warehouse  →  Parcel  →  Carrier</div></section>
+<section data-slide id="p7"><h1>Check every page</h1><h2>kumu live slides.html</h2><p>Run lint, render each page and check the labels at reading size.</p></section>
+<section data-slide id="p8"><h1>Keep the source when publishing</h1><h2>new → plan → apply</h2><p>The HTML head holds the destination ID. Check the URL and affected pages before updating.</p></section>
+</body>
+</html>

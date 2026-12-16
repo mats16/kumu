@@ -9,15 +9,20 @@ For HTML sources, `--browser` measures Chrome rendering the intermediate SVG. Th
 ## Reproduce a comparison
 
 ```sh
-B=(--copyright "© Example" --company Example --assets fixtures/assets)
-# Cache images and geometry in cmp/google/medium until the deck revision changes.
-kumu compare fixtures/parity/deck.json --presentation <deck-id> --size medium --out cmp "${B[@]}"
-# Reuse saved thumbnails (p-NN.png or p-NN.webp) and optional presentation.json offline.
-kumu compare fixtures/parity/deck.json --google fixtures/compare/parity/medium --out cmp "${B[@]}"
-# Also draw the same SVG in headless Chrome.
-kumu compare … --browser "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+# Use the same slides.html, CSS and brand settings used to build the presentation.
+kumu compare slides.html --presentation "$PID" --size medium --out cmp
+# Reuse its saved thumbnails and optional presentation.json offline.
+kumu compare slides.html --google cmp/google/medium --out cmp
+# Draw the same SVG in headless Chrome.
+kumu compare slides.html --google cmp/google/medium --out cmp --browser "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 # Measure line breaks, positions, scale and non-text pixels at large size only.
-kumu compare fixtures/parity/deck.json --google fixtures/compare/parity/large --text --out cmp "${B[@]}"
+kumu compare slides.html --presentation "$PID" --size large --text --out cmp
+```
+
+For saved JSON calibration specimens, use the internal comparison tool. It loads the matching theme and assets from [compare_samples.ts](../tools/compare_samples.ts) and reads the saved Google images offline.
+
+```sh
+bun packages/slides-google/tools/compare_pages.ts parity --pages 4 --out tmp/cmp
 ```
 
 Each page on stdout has `pixels` and `structure`. `pixels.gslides` compares Google with resvg. `--browser` adds `pixels.browser` for Chrome vs resvg on the same SVG and `drift` for the largest line width difference between Chrome and the engine in pt. `--out` writes `compare-p-NN.webp` with Google, local, optional browser and a faded Google image with differing Google/resvg pixels in red. The prefix protects `p-NN.webp` references even in the same directory.
@@ -28,7 +33,7 @@ Cache hits require the same deck, revision and size. Fetch only missing pages. F
 
 Viewer tokens need `https://www.googleapis.com/auth/drive.metadata.readonly` or a broader Drive scope alongside Slides read access to read Drive versions. Standard ADC setup includes Drive access.
 
-`--presentation` inherits the destination theme marker and rejects conflicts with the source. Without a marker use the source theme, default navy. `--google` also uses the source theme. Specify white or blue explicitly for those references.
+Both `--presentation` and `--google` compile the local HTML with its source theme. The reference supplies the images and geometry.
 
 ## Interpreting reports
 

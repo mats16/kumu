@@ -4,7 +4,7 @@
 
 オフィス文書（スライドと文書）を宣言的に作る。
 
-ホワイトボードは `canvas/v1` JSON、スライドは `slides/v1` JSON、文書は `docs/v1` の YAML フロントマター付き Markdown で書く。入力を型付きの中間表現（`CanvasScene` / `SceneDeck` / `DocumentIR`）へ組み、SVG・WebP・単一 HTML Viewer に描くか、Google Slides・Google Docs に組む。
+ホワイトボードは `canvas/v1` JSON、スライドは HTML と CSS、文書は `docs/v1` の YAML フロントマター付き Markdown で書く。入力を型付きの中間表現（`CanvasScene` / `SceneDeck` / `DocumentIR`）へ組み、SVG・WebP・単一 HTML Viewer に描くか、Google Slides・Google Docs に組む。
 
 | 公開入口 | 中身 |
 |---|---|
@@ -49,7 +49,7 @@ PyPI の wheel は macOS arm64・Linux x64・arm64（glibc）向け。rc は Tes
 
 kumu を使うのは主に AI エージェント（Claude Code など）。書き方・確かめ方・Google への反映手順は、エージェントに入れるスキルに書いてある。人が読んでもよい。`kumu skills` で同梱スキルを検出したエージェント（`claude`・`codex`・`cursor`・`copilot`・`gemini`・`agents`）へ配置でき、`kumu doctor --brief` で環境（スキル・書体キャッシュ・Google 認証・composer・テーマ・npx・poppler・Chrome）をまとめて診断できる。
 
-スキルはプラグインとしても入れられる。Claude Code 版には JSON と Markdown の編集後に[自動で lint するフック](skills/kumu-slides/references/lint.md#lint-in-a-file-hook)も含まれる。指摘があっても編集は止まらない。フックには Node.js と `lint --hook` 対応の `kumu` CLI が PATH 上に必要。
+スキルはプラグインとしても入れられる。Claude Code 版には HTML・JSON・Markdown の編集後に[自動で lint するフック](skills/kumu-slides/references/lint.md#lint-in-a-file-hook)も含まれる。指摘があっても編集は止まらない。フックには Node.js と `lint --hook` 対応の `kumu` CLI が PATH 上に必要。
 
 ```sh
 claude plugin marketplace add mats16/kumu && claude plugin install kumu@kumu   # Claude Code（セッションの中では /plugin install kumu --marketplace mats16/kumu）
@@ -63,7 +63,7 @@ pi のスキルは 0.5.1 の次の npm リリースから利用できる（0.5.1
 |---|---|
 | [skills/kumu-canvas](skills/kumu-canvas/SKILL.md) | `canvas/v1` のホワイトボードとマインドマップ。スライドと共通の記法で書き、HTML で操作、画像で確認する |
 | [skills/kumu-core](skills/kumu-core/SKILL.md) | Canvas・Slides・Docs で画像を共有し、過去の資料を探す。調査中に出典と主張を台帳（`refs.json`）に記録し、検証・統合する |
-| [skills/kumu-slides](skills/kumu-slides/SKILL.md) | スライドを JSON で書き、lint と WebP の画像で確かめ、頼まれたら Google Slides に反映する。部品・テーマ・lint の規則・Web ページへの埋め込みも [references](skills/kumu-slides/references) にある |
+| [skills/kumu-slides](skills/kumu-slides/SKILL.md) | スライドを HTML と CSS で書き、lint と WebP の画像で確かめ、頼まれたら Google Slides に反映する。部品・テーマ・lint の規則・Web ページへの埋め込みも [references](skills/kumu-slides/references) にある |
 | [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | `default`・`sharp` を継ぎ、チームの既定・会社の部品を型付きの `composer.ts` に書いて見本のデッキで確かめる |
 | [skills/kumu-docs](skills/kumu-docs/SKILL.md) | フロントマター付き Markdown を書き、lint・render・html・live で手元を確かめ、Google Docs に組んで check で照合する |
 | [skills/kumu-flow-builder](skills/kumu-flow-builder/SKILL.md) | [ローカルワークフローの進捗管理](skills/kumu-flow-builder/references/runs.md)に対応。構成・試作・承認・分担を対話で決め、プロジェクト用のスキルを作る。[deck-workflow の kumu 版](skills/kumu-flow-builder/examples/deck-workflow.md)と[短い例](skills/kumu-flow-builder/examples/research-to-delivery.md)、[レシピの組み合わせ方](skills/kumu-flow-builder/references/recipes.md)、[修正の振り返り](skills/kumu-flow-builder/examples/review-feedback.md)、[変更前後の比較方法](skills/kumu-flow-builder/references/comparing-workflows.md)を同梱 |
@@ -72,13 +72,13 @@ pi のスキルは 0.5.1 の次の npm リリースから利用できる（0.5.1
 
 ```sh
 kumu configure                                                        # 著者情報・著作権表示・Live の表示言語を対話形式で設定
-kumu lint deck.json --copyright "© 2026 Example, Inc."               # JSON と配置の点検
-kumu render deck.json --copyright "© 2026 Example, Inc." --out render   # p-01.webp …（800×450）
-kumu plan deck.json --copyright "© 2026 Example, Inc."               # Google Slides に書き込まず、更新先と差分を確認
-kumu apply deck.json --copyright "© 2026 Example, Inc."              # remote.google.fileId が指すデッキに反映
+kumu lint slides.html --copyright "© 2026 Example, Inc."               # HTML と配置の点検
+kumu render slides.html --copyright "© 2026 Example, Inc." --out render   # p-01.webp …（800×450）
+kumu plan slides.html --copyright "© 2026 Example, Inc."               # Google Slides に書き込まず、更新先と差分を確認
+kumu apply slides.html --copyright "© 2026 Example, Inc."              # kumu-google-file-id が指すデッキに反映
 kumu lint doc.md                                                   # 文書の構造・テンプレート・配置の点検
 kumu apply doc.md --copyright "© 2026 Example, Inc."               # 既存の Google Docs の本文を置き換える
-kumu schema --brief                                                   # JSON（slides/v1）の早見表
+kumu pages slides.html --brief
 ```
 
 `kumu --help` で目的別のコマンド一覧と実行例を、`kumu <コマンド> --help` で引数・オプション・環境変数を確認できる。CLI のメッセージは常に英語で表示される。ファイルを書くコマンド（`render`・`thumbnails`・`html`・`compare`・`inspect`）には `--out <フォルダ>` を渡す。終了コードは 0 が成功、1 が lint で要修正、2 がコマンドを動かせなかった。Google のトークンは `GOOGLE_OAUTH_ACCESS_TOKEN`、なければ `GOOGLE_APPLICATION_CREDENTIALS` か gcloud の ADC から取る。

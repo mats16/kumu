@@ -6,7 +6,7 @@ set -eu
 bin=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 want=${2:-}
 root=$(cd "$(dirname "$0")/.." && pwd)
-cover=$root/fixtures/samples/cover.json
+cover=$root/fixtures/html/example.html
 d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 KUMU_HOME=$root/tmp/kumu-home
@@ -18,11 +18,11 @@ v=$(bare "$bin" --version)
 bare "$bin" skills --out "$d/skills" > /dev/null
 [ -s "$d/skills/kumu-slides/SKILL.md" ] && [ -s "$d/skills/kumu-docs/SKILL.md" ] && [ -s "$d/skills/kumu-slides-composers/SKILL.md" ]
 mkdir "$d/library"
-echo '{"apiVersion":"slides/v1","kind":"page","title":"原稿検索"}' > "$d/library/p.json"
+echo '<section data-slide id="p"><h1>原稿検索</h1></section>' > "$d/library/p.html"
 KUMU_HOME="$d/search-home" bare "$bin" search 原稿検 --root-dir "$d/library" | grep -q '原稿検索'
 KUMU_HOME="$d/search-home" bare "$bin" index --root-dir "$d/library" --status | grep -q '"files": 1'
 bare "$bin" doctor --brief > /dev/null
-bare "$bin" schema > "$d/schema.json"
+bare "$bin" schema refs > "$d/schema.json"
 bare "$bin" lint "$cover" --copyright "Binary smoke" > /dev/null
 bare "$bin" requests "$cover" --copyright "Binary smoke" | grep -q "Binary smoke"
 start=$(date +%s)
@@ -31,4 +31,4 @@ end=$(date +%s)
 [ -s "$d/render/p-01.webp" ]
 bare "$bin" html "$cover" --copyright "Binary smoke" --out "$d/html" > /dev/null
 [ -s "$d/html/index.html" ]
-echo "kumu $v: $(wc -c < "$bin" | tr -d ' ') bytes、render 1 ページ $((end - start)) 秒（書体の取得を含む）"
+echo "kumu $v: $(wc -c < "$bin" | tr -d ' ') bytes、render 2 ページ $((end - start)) 秒（書体の取得を含む）"

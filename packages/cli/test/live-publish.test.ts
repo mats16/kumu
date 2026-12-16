@@ -5,7 +5,7 @@ import { basename, join } from "node:path";
 import { fontsCacheDir } from "@kumu/core/home";
 import { DRIVE, GoogleClient, SLIDES, UPLOAD } from "@kumu/google";
 import { NOTES_FIELDS } from "@kumu/slides-google/google/plan";
-import { loadDeckWithFonts, prepareDeck } from "@kumu/slides-google/prepare-deck";
+import { loadDeckWithFonts, prepareInput, prepareDeck } from "@kumu/slides-google/prepare-deck";
 import { indexPageRequests } from "@kumu/slides-google/presentation/page-identity";
 import { main } from "../src/cli.ts";
 import { createSlides } from "../src/slide-publish.ts";
@@ -20,13 +20,13 @@ afterEach(async () => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
-async function start(client: GoogleClient, { feedback = false, deck = {}, content = {}, image = false, imageMode = 0o600, second = false } = {}) {
+async function start(client: GoogleClient, { feedback = false, deck = "", description = "", content = "", image = false, imageMode = 0o600, second = false } = {}) {
   dir = mkdtempSync(join(tmpdir(), "kumu-live-publish-"));
-  const file = join(dir, "deck.json"), page = join(dir, "p.json");
+  const file = join(dir, "slides.html"), page = file;
   if (image) writeFileSync(join(dir, "logo.png"), Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=", "base64"), { mode: imageMode });
-  if (second) writeFileSync(join(dir, "q.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "次" }));
-  writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "発表", pages: second ? ["p.json", "q.json"] : ["p.json"], ...deck }));
-  writeFileSync(page, JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "内容", ...content }));
+  writeFileSync(file, `<html><head><title>発表</title>${deck}${description}</head><body>
+    <section data-slide id="first"><h1>内容</h1>${content}</section>
+    ${second ? '<section data-slide id="second"><h1>次</h1></section>' : ""}</body></html>`);
   server = await listen();
   await main(["live", file, "--no-open", "--company", "Acme", ...feedback ? ["--feedback"] : []], client, { server, pickerUrl: () => server.url });
   const url = server.url + "slides";
@@ -97,7 +97,7 @@ test("存在しないアイコンは名前を伝え、応答本文を見せず�
     { preconnect: fetch.preconnect });
   let post: Awaited<ReturnType<typeof start>>["post"];
   try {
-    ({ post } = await start(client, { content: { body: [{ type: "list", icon: "nope:missing", items: ["本文"] }] } }));
+    ({ post } = await start(client, { content: '<img data-icon="nope:missing" style="position:absolute;left:40px;top:240px;width:48px;height:48px">' }));
   } finally { globalThis.fetch = fetch; }
   const res = await post(create, "", { "X-Kumu-Language": "en" });
   expect(res.status).toBe(400);
@@ -109,7 +109,7 @@ test("存在しないアイコンは名前を伝え、応答本文を見せず�
 
 test("更新先の読み込み中にページが変わったら Google に書き込まない", async () => {
   const requests: string[] = [];
-  const client = new GoogleClient({ token: "fake", fetch: async (url, init) => {
+  const client = new GoogleClient({ token: "fake", fetch: async (_url, init) => {
     requests.push(String(init.method));
     writeFileSync(page, readFileSync(page, "utf8").replace("内容", "変更"));
     return Response.json({ ...prepareDeck({ title: "内容" }, {}).pages, slides: [], revisionId: "1" });
@@ -118,8 +118,7 @@ test("更新先の読み込み中にページが変わったら Google に書き
   const events = await liveEvents(url);
   try {
     const { revision } = await events.next("session");
-    const manifest = JSON.parse(readFileSync(file, "utf8"));
-    writeFileSync(file, JSON.stringify({ ...manifest, remote: { google: { fileId: "existing" } } }));
+    writeFileSync(file, readFileSync(file, "utf8").replace("<head>", '<head><meta name="kumu-google-file-id" content="existing">'));
     const next = await events.next("session", s => s.revision !== revision);
     expect((await post({ revision: next.revision, action: "apply", googleRevision: "1" })).status).toBe(409);
     expect(requests).toEqual(["GET"]);
@@ -162,10 +161,10 @@ function google(themeName = "navy") {
   return { client, uploads, writes, state, pages };
 }
 
-const existing = { remote: { google: { fileId: "created" } } };
+const existing = '<meta name="kumu-google-file-id" content="created">';
 const apply = { action: "apply", googleRevision: "1" };
 
-test("Google の応答待ちに JSON が読めなくなれば原稿の確認を促す", async () => {
+test("Google の応答待ちに HTML が読めなくなれば原稿の確認を促す", async () => {
   const { client } = google();
   const { page, post } = await start(client, { deck: existing });
   const send = client.fetch, requests: string[] = [];
@@ -177,26 +176,25 @@ test("Google の応答待ちに JSON が読めなくなれば原稿の確認を�
   const res = await post(apply, "", { "X-Kumu-Language": "en" });
   expect(res.status).toBe(409);
   const message = await res.text();
-  expect(message).toContain("local deck");
+  expect(message).toContain("deck changed");
   expect(message).not.toContain("secret");
   expect(requests).toEqual(["GET"]);
 });
 
-const logo = { image: true, content: { body: [{ type: "image", src: "logo.png", w: 2, h: 1 }] } };
+const logo = { image: true, content: '<img src="logo.png" style="position:absolute;left:40px;top:240px;width:192px;height:96px">' };
 
-test.skipIf(process.getuid?.() === 0 || process.platform === "win32")("読めない手元の画像はファイル名を示してアップロード前に止める", async () => {
+test.skipIf(process.getuid?.() === 0 || process.platform === "win32")("読めない手元の画像はアップロード前に止める", async () => {
   const { client, uploads } = google();
   const { post } = await start(client, { ...logo, imageMode: 0 });
   const res = await post(create);
-  expect(res.status).toBe(400);
-  expect(await res.text()).toContain("手元の画像「logo.png」");
+  expect(res.status).toBe(409);
   expect(uploads).toEqual([]);
 });
 
 for (const conflict of [false, true]) {
   test(`一時画像の削除に失敗しても${conflict ? "更新の競合を伝える" : "作成した ID を保存する"}`, async () => {
     const { client, state } = google();
-    const { file, post } = await start(client, { ...logo, deck: conflict ? existing : {} });
+    const { file, post } = await start(client, { ...logo, deck: conflict ? existing : "" });
     const send = client.fetch, logs: string[] = [];
     client.err = line => logs.push(line);
     client.fetch = (url, init) => {
@@ -220,7 +218,7 @@ for (const conflict of [false, true]) {
         expect(await res.text()).toContain("reopen the publish dialog");
       } else {
         expect(await res.json()).toMatchObject({ linked: true, fileId: "created" });
-        expect(JSON.parse(readFileSync(file, "utf8")).remote.google.fileId).toBe("created");
+        expect(readFileSync(file, "utf8")).toContain(existing);
       }
       expect(leftovers).toHaveLength(1);
       expect(logs.join("\n")).toContain(leftovers[0]!);
@@ -235,7 +233,7 @@ for (const conflict of [false, true]) {
 
 test("ノートと説明の反映を知らせ、並べ替えでは移動前の位置で数えない", async () => {
   const { client, state } = google();
-  const { file, post } = await start(client, { deck: { ...existing, description: "" }, content: { speakerNotes: "話すこと" }, second: true });
+  const { file, post } = await start(client, { deck: existing, description: '<meta name="description" content="">' , content: '<aside data-notes>話すこと</aside>' , second: true });
   const { loaded } = await loadDeckWithFonts(file, { company: "Acme" }, fontsCacheDir());
   const { hashes } = indexPageRequests(loaded.deck, loaded.requests);
   state.slides = loaded.deck.slides.map(id => ({ objectId: id + "h" + hashes[id] }));
@@ -246,7 +244,7 @@ test("ノートと説明の反映を知らせ、並べ替えでは移動前の�
 
 test("ノートの取得中に共同編集でページが増えたら、差分の確認と更新をやり直す", async () => {
   const { client, state, writes } = google();
-  const { file, post } = await start(client, { deck: existing, content: { speakerNotes: "話すこと" } });
+  const { file, post } = await start(client, { deck: existing, content: '<aside data-notes>話すこと</aside>'  });
   const { loaded } = await loadDeckWithFonts(file, { company: "Acme" }, fontsCacheDir());
   const { hashes } = indexPageRequests(loaded.deck, loaded.requests);
   state.slides = loaded.deck.slides.map(id => ({ objectId: id + "h" + hashes[id] }));
@@ -291,26 +289,26 @@ test("テーマを省略した原稿でも保存先の別テーマで組み直�
 test("組版中の保存で、表示したページや保存先に後から読んだ原稿の版を付けない", async () => {
   const { client } = google();
   const { file, page } = await start(client, { deck: existing });
-  const prepare = () => prepareDeck(file, { fs: snapshotFs(), company: "Acme" });
-  const before = prepare(), root = JSON.parse(readFileSync(file, "utf8")), body = readFileSync(page, "utf8");
+  const prepare = () => prepareInput(file, { fs: snapshotFs(), company: "Acme" });
+  const before = await prepare(), body = readFileSync(page, "utf8");
   writeFileSync(page, body.replace("内容", "次の内容"));
-  const after = prepare();
+  const after = await prepare();
   expect(slideRevision(before).revision).not.toBe(slideRevision(after).revision);
   expect(slideRevision(before).pageSources[0]![page]).toBe(sha256(body));
   expect(before.meta.fs.textSource(page).read()).toBe(body);
   const oldRevision = slideRevision(after).revision;
-  for (const change of [{ description: "新しい説明" }, { theme_name: "white" }, { remote: { google: { fileId: "changed" } } }]) {
-    writeFileSync(file, JSON.stringify({ ...root, ...change }));
-    expect(slideRevision(prepare()).revision).not.toBe(oldRevision);
+  for (const change of ['<meta name="description" content="新しい説明">', '<meta name="kumu-theme" content="white">', existing.replace("created", "changed")]) {
+    writeFileSync(file, body.replace(existing, change));
+    expect(slideRevision(await prepare()).revision).not.toBe(oldRevision);
     expect(slideRevision(after).revision).toBe(oldRevision);
-    expect(JSON.parse(after.meta.fs.readText(file))).toEqual(root);
+    expect(after.meta.fs.readText(file)).toBe(body.replace("内容", "次の内容"));
   }
 });
 
 test("認証待ちに変更されて検証前に戻ったページも、確認した原稿から組む", async () => {
   const { client, writes } = google();
   const { file, page } = await start(client);
-  const input = prepareDeck(file, { company: "Acme", fs: snapshotFs() }), saved = readFileSync(page, "utf8");
+  const input = await prepareInput(file, { company: "Acme", fs: snapshotFs() }), saved = readFileSync(page, "utf8");
   writeFileSync(page, saved.replace("内容", "未確認の変更"));
   await createSlides(file, create.folder, create.name, { client, preview: { input, checkSource: () => writeFileSync(page, saved) } });
   expect(writes.join("")).toContain("内容");
@@ -328,7 +326,7 @@ test("Google の応答待ちに元画像がなくなっても、確認した画�
 test("一時ファイル作成中だけ画像が差し替わっても、確認した画像でページを組む", async () => {
   const { client, writes } = google();
   const { file } = await start(client, logo);
-  const input = prepareDeck(file, { company: "Acme", fs: snapshotFs() });
+  const input = await prepareInput(file, { company: "Acme", fs: snapshotFs() });
   slideRevision(input);
   const path = join(dir, "logo.png"), original = readFileSync(path);
   writeFileSync(path, "差し替え");
@@ -383,7 +381,7 @@ test("作成中に別の原稿に替わったら ID を書き込まず作成先�
   const { file, post } = await start(client);
   state.onCreate = () => writeFileSync(file, readFileSync(file, "utf8").replace("発表", "別の発表"));
   expect(await (await post(create)).json()).toMatchObject({ linked: false, fileId: "created" });
-  expect(JSON.parse(readFileSync(file, "utf8")).remote).toBeUndefined();
+  expect(readFileSync(file, "utf8")).not.toContain("kumu-google-file-id");
 });
 
 test("ID の書き戻し直前に原稿か同じ内容のリンク先が替わっても上書きしない", async () => {
@@ -393,7 +391,7 @@ test("ID の書き戻し直前に原稿か同じ内容のリンク先が替わ�
   writeFileSync(other, original);
   for (const relink of [false, true]) {
     writeFileSync(file, original);
-    const input = prepareDeck(file, { company: "Acme", fs: snapshotFs() });
+    const input = await prepareInput(file, { company: "Acme", fs: snapshotFs() });
     let uploaded = false;
     state.onCreate = () => { uploaded = true; };
     const replacement = original.replace("発表", "別の発表");
@@ -410,32 +408,6 @@ test("ID の書き戻し直前に原稿か同じ内容のリンク先が替わ�
     expect(readdirSync(dir).filter(name => name.endsWith(".tmp"))).toEqual([]);
   }
 });
-
-test.skipIf(!existsSync(CHROME))("公開中にデッキを単独ページに替えても共同編集の警告を残す", async () => {
-  const { client, state } = google();
-  const { url, file, page } = await start(client, { deck: existing });
-  const chrome = await openChrome(join(dir, "profile"));
-  const send = client.fetch, resume = Promise.withResolvers<void>();
-  client.fetch = async (url, init) => {
-    if (!url.endsWith(":batchUpdate")) return send(url, init);
-    writeFileSync(file, readFileSync(page));
-    await resume.promise;
-    state.rev++;
-    return new Response("secret", { status: 400 });
-  };
-  try {
-    await chrome.open(url);
-    await chrome.until('!!document.querySelector(".live-publish-button")', "公開ボタンが出ない");
-    await chrome.click(".live-publish-button");
-    await chrome.until('!!document.querySelector(".live-publish [type=submit]")', "更新確認が出ない");
-    await chrome.click(".live-publish [type=submit]");
-    await chrome.until('!document.querySelector(".live-publish-button")', "単独ページに替わらない");
-    resume.resolve();
-    await chrome.until('!!document.querySelector(".live-publish [role=alert]")', "公開結果が消えた");
-    expect(await chrome.evaluate<string>('document.querySelector(".live-publish [role=alert]").textContent')).toMatch(/already be applied|反映済み/);
-    expect(await chrome.evaluate('!!document.querySelector(".live-publish [type=submit]")')).toBe(false);
-  } finally { resume.resolve(); await chrome.close(); }
-}, 30000);
 
 test.skipIf(!existsSync(CHROME))("公開ボタンで保存先と名前を確認し、作成後は同じファイルの差分を確認して更新する", async () => {
   const { client, uploads, writes, state } = google();
@@ -475,7 +447,7 @@ test.skipIf(!existsSync(CHROME))("公開ボタンで保存先と名前を確認�
     await confirm();
     expect(uploads[0]).toContain('"parents":["target"]');
     expect(uploads[0]).toContain("_発表");
-    expect(JSON.parse(readFileSync(file, "utf8")).remote.google.fileId).toBe("created");
+    expect(readFileSync(file, "utf8")).toContain(existing);
     expect((await post(create)).status).toBe(409);
     const created = writes.length;
     expect(created).toBeGreaterThan(0);

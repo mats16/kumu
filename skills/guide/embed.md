@@ -3,7 +3,7 @@
 For a static page, generate a standalone viewer from [your deck](slides.md). Publish the resulting folder beside the host page.
 
 ```sh
-kumu html deck.json --out slides-web
+kumu html slides.html --out slides-web
 ```
 
 ```html
@@ -19,7 +19,7 @@ Install `npm install @mats16/kumu` in a Node.js 24+ project. Save this as `build
 import { writeFile } from "node:fs/promises";
 import { htmlSlides } from "@mats16/kumu";
 
-const html = await htmlSlides("deck.json", { copyright: "© Example" });
+const html = await htmlSlides("slides.html", { copyright: "© Example" });
 await writeFile("orders.html", html);
 ```
 

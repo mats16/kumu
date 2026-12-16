@@ -61,12 +61,24 @@ function pageFields(page: Element) {
 }
 
 // 一覧と検索では、リンク先の CSS や画像を開かない。
-export function htmlSummary(text: string) {
+function slideSections(text: string) {
   if (!/data-slide/i.test(text)) return;
   const html = elements(parse(text))[0]!;
   const body = elements(html).find(e => e.tagName === "body");
   if (!body) return;
-  const pages = elements(body).filter(e => e.tagName === "section" && attr(e, "data-slide") !== undefined && attr(e, "id"));
+  const pages = elements(body).filter(e => e.tagName === "section" && attr(e, "data-slide") !== undefined);
+  return { html, pages };
+}
+
+export function hasSlideSections(text: string) {
+  return !!slideSections(text)?.pages.length;
+}
+
+export function htmlSummary(text: string) {
+  const doc = slideSections(text);
+  if (!doc) return;
+  const { html } = doc;
+  const pages = doc.pages.filter(e => attr(e, "id"));
   if (!pages.length) return;
   const title = elements(html).flatMap(elements).find(e => e.tagName === "title");
   return { title: title ? plain(title).trim() : "", pageCount: pages.length, fields: () => pages.map(pageFields) };

@@ -1,7 +1,7 @@
 import { documentSource } from "@kumu/docs-core/frontmatter";
 import { version } from "../package.json";
 import { expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { CHROME, firstSession, japaneseHome, liveEvents, openChrome, ROOT, startLive } from "./live-server.ts";
@@ -371,8 +371,8 @@ test("設定がなければブラウザーの言語を使い、同一オリジ�
 }, 30_000);
 
 test.each(["", "固定"])("スライドは保存したコピーライトを再描画し、明示した値を優先する %p", async (override) => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-copyright-")), file = join(dir, "page.json");
-  writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "cover", title: "題" }));
+  const dir = mkdtempSync(join(tmpdir(), "kumu-copyright-")), file = join(dir, "slides.html");
+  writeFileSync(file, '<section data-slide id="p"><h1>題</h1></section>');
   const srv = await start(dir, [file, ...override ? ["--copyright", override] : []]), events = await liveEvents(srv.url);
   try {
     await events.next("session");
@@ -386,21 +386,15 @@ test.each(["", "固定"])("スライドは保存したコピーライトを再�
     });
     const { deck } = (await events.next("session")).input;
     expect(deck.copyright).toBe(override || "© 2026 Acme All rights reserved.");
-    expect(JSON.stringify(deck.pages)).toContain("Aki");
-    expect(JSON.stringify(deck.pages)).toContain("Engineer");
-    await fetch(srv.origin + "/api/settings", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ author: { role: "" } }),
-    });
-    expect(JSON.stringify((await events.next("session")).input.deck.pages)).not.toContain("Engineer");
   } finally { await events.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
 test.each(["slides", "canvas", "docs"])("%s は組み直しに失敗しても古い選択を渡さず、チャットから原稿を修復できる", async (kind) => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-chat-repair-")), file = join(dir, kind === "docs" ? "docs.md" : kind + ".json");
+  const dir = mkdtempSync(join(tmpdir(), "kumu-chat-repair-")), file = join(dir, kind === "slides" ? "slides.html" : kind === "docs" ? "docs.md" : kind + ".json");
   const source = kind === "slides" ? { apiVersion: "slides/v1", kind: "page", title: "元" }
     : kind === "docs" ? { apiVersion: "docs/v1", kind: "document", name: "文書" }
     : { apiVersion: "canvas/v1", kind: "canvas", name: "図", nodes: [{ id: "a", type: "card", title: "元" }] };
-  const raw = kind === "docs" ? documentSource(source, "本文。") : JSON.stringify(source);
+  const raw = kind === "slides" ? '<section data-slide id="p"><h1>元</h1></section>' : kind === "docs" ? documentSource(source, "本文。") : JSON.stringify(source);
   writeFileSync(file, raw);
   writeFileSync(file + ".bak", raw);
   const srv = await start(dir, [file]), events = await liveEvents(srv.url);
@@ -416,89 +410,6 @@ test.each(["slides", "canvas", "docs"])("%s は組み直しに失敗しても古
     expect(readFileSync(file, "utf8")).toBe(raw);
     expect((await post(srv.url, { prompt: "修復", repair: true })).status).toBe(409);
   } finally { await events.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
-}, 30_000);
-
-test.each(["base.json", "alias.json"])("spotlight の元ページ %s の選択を保ち、注釈をチャットで保存すると比較案を破棄する", async (base) => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-chat-spot-"));
-  const page = { apiVersion: "slides/v1", kind: "page" };
-  writeFileSync(join(dir, "base.json"), JSON.stringify({ ...page, title: "元", body: [{ type: "tag", id: "b", text: "本文 @notes.md @server:resource" }] }));
-  symlinkSync("base.json", join(dir, "alias.json"));
-  writeFileSync(join(dir, "spot.json"), JSON.stringify({ ...page, type: "spotlight", base, focus: ["b"], text: "元の注釈" }));
-  writeFileSync(join(dir, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "強調", pages: ["base.json", "spot.json"] }));
-  const single = base === "base.json", number = single ? 1 : 2;
-  const srv = await start(dir, [single ? "spot.json" : "deck.json"]);
-  try {
-    const { revision, input } = await firstSession(srv.url);
-    const proposal = await (await post(srv.url, { target: "base.json#/body/0", page: number }, "proposals")).json();
-    expect(proposal.status).toBe("pending");
-    expect(proposal.file).toEndWith(base);
-    expect(input.pageSources[number - 1][proposal.file]).toBe(proposal.baseHash);
-    const response = await post(srv.url, { prompt: "注釈", page: number, revision, proposalId: proposal.id, variantId: "original" });
-    expect(await response.json()).toMatchObject({ reply: expect.stringContaining("回答") });
-    expect(JSON.parse(readFileSync(join(dir, "spot.json"), "utf8")).text).toBe("新しい注釈");
-    const current = await fetch(new URL(`/api/slides/proposals/${proposal.id}?wait=1&timeout=5000`, srv.url));
-    expect((await current.json()).status).toBe("discarded");
-  } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
-}, 30_000);
-
-test.skipIf(process.getuid?.() === 0 || process.platform === "win32")("読めない画像を省いてスライドを開き、画像の復旧後は古い画面からの編集を拒否する", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-chat-image-")), image = join(dir, "logo.png"), file = join(dir, "a.json");
-  const page = JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "元", body: [{ type: "image", src: "logo.png", w: 2, h: 1 }] });
-  writeFileSync(file, page);
-  writeFileSync(image, Buffer.from(PNG, "base64"), { mode: 0 });
-  const srv = await start(dir, ["a.json"]);
-  try {
-    const { error, input, revision } = await firstSession(srv.url);
-    expect(error).toBe("");
-    expect(input.images).toEqual({});
-    expect(revision).toStartWith("sha256:");
-    chmodSync(image, 0o600);
-    expect((await post(srv.url, { prompt: "変更", page: 1, revision })).status).toBe(409);
-    expect(readFileSync(file, "utf8")).toBe(page);
-  } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
-}, 30_000);
-
-test("絶対パスの link/.. と字面が同じ別の原稿を区別して実体を Claude に伝える", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-chat-link-"));
-  mkdirSync(join(dir, "real/sub"), { recursive: true });
-  symlinkSync(join(dir, "real/sub"), join(dir, "link"), "dir");
-  const a = join(dir, "real/a.json"), shadow = join(dir, "a.json"), deck = join(dir, "deck.json");
-  const page = JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "元" });
-  writeFileSync(a, page);
-  writeFileSync(join(dir, "b.json"), page);
-  writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "資料", pages: [dir + "/link/../a.json", "b.json"] }));
-  const srv = await start(dir, ["deck.json"]);
-  try {
-    const { revision } = await firstSession(srv.url);
-    const chat = (prompt: string) => post(srv.url, { prompt, page: 1, revision });
-    writeFileSync(shadow, page);
-    expect((await chat("更新 @notes.md")).status).toBe(200);
-    expect(JSON.parse(readFileSync(a, "utf8")).title).toBe("更新 @notes.md");
-    expect(readFileSync(shadow, "utf8")).toBe(page);
-  } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
-}, 30_000);
-
-test("Claude の保存後の lint はデッキの台帳とテーマを使い、別の原稿は単体で検査する", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-chat-refs-"));
-  const fixture = (file: string) => readFileSync(join(ROOT, "fixtures/lint", file), "utf8");
-  for (const file of ["reference-page.json", "reference-refs.json"]) writeFileSync(join(dir, file), fixture(file));
-  const deck = { ...JSON.parse(fixture("reference-deck.json")), theme_name: "custom" };
-  writeFileSync(join(dir, "deck.json"), JSON.stringify(deck));
-  mkdirSync(join(dir, "themes"));
-  writeFileSync(join(dir, "themes/custom.json"), readFileSync(join(ROOT, "packages/elements/themes/navy.json")));
-  const srv = await start(dir, ["deck.json", "--theme-dir", "themes"]);
-  try {
-    const { revision, error } = await firstSession(srv.url);
-    expect(error).toBe("");
-    const response = await post(srv.url, { prompt: "台帳確認", page: 1, revision });
-    const result = await response.json();
-    expect(response.status, result.error).toBe(200);
-    const { page, standalone, invalid } = JSON.parse(result.reply);
-    expect(page).toContain("ref/sourceless-fact");
-    expect(page).not.toContain("Standalone pages");
-    expect(standalone).toContain("Standalone pages have no deck ledger");
-    expect(invalid).toContain("Unknown ID \"MISSING\" in facts");
-  } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
 test.skipIf(process.platform === "win32")("HTML と CSS のリンク先を編集しても元のスライドを点検する", async () => {
@@ -536,37 +447,6 @@ test("HTML のチャットには表示中のスライドと選択した要素の
     });
     const svg = await post(srv.url, { prompt: "表示配置", page: 1, revision, htmlStart: source.indexOf("<svg") });
     expect(JSON.parse((await svg.json()).reply).element.tag).toBe("svg");
-  } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
-}, 30_000);
-
-test("Claude は実ファイルを直接編集し、保存ごとの lint を同じターンで読む。別の会話や古い選択は使わない", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-chat-"));
-  if (process.platform !== "win32") writeFileSync(join(dir, "kumu"), "#!/bin/sh\necho other\n", { mode: 0o755 });
-  const file = join(dir, "a.json"), page = JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "変更前" });
-  writeFileSync(file, page);
-  writeFileSync(join(dir, "b.json"), page);
-  writeFileSync(join(dir, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "デッキ", pages: ["a.json", "b.json"] }));
-  const srv = await start(dir, ["deck.json", "--claude"]);
-  try {
-    const session = await firstSession(srv.url);
-    const chat = (prompt: string) => post(srv.url, { prompt, page: 1, revision: session.revision, file: "b.json" });
-    const attach = (images: string[]) => post(srv.url, { prompt: "", images, page: 1, revision: session.revision });
-    const png = "data:image/png;base64," + PNG;
-    expect((await attach(["data:image/jpeg;base64," + PNG])).status).toBe(400);
-    expect((await attach(Array(5).fill(png))).status).toBe(400);
-    expect((await attach(["data:image/png;base64," + Buffer.alloc(5 * 1024 * 1024 + 1).toString("base64")])).status).toBe(400);
-    const result = await (await attach([png, png])).json();
-    expect(result.reply).toEndWith("画像2");
-    expect(readFileSync(file, "utf8")).toBe(page);
-    expect((await post(srv.url, { prompt: "質問", page: 1, revision: session.revision, sessionId: crypto.randomUUID() })).status).toBe(400);
-    expect((await post(srv.url, { prompt: "別ページ", page: 1, revision: session.revision, element: { file: join(dir, "b.json"), pointer: "" } })).status).toBe(400);
-    const edit = await (await chat("lint確認")).json();
-    expect(edit.reply).toEndWith(" 0");
-    expect(edit.sessionId).not.toBe(result.sessionId);
-    expect(JSON.parse(readFileSync(file, "utf8")).title).toBe("lint確認");
-    expect((await post(srv.url, {}, "undo")).status).toBe(400);
-    expect((await chat("古い画面")).status).toBe(409);
-    expect(readFileSync(join(dir, "b.json"), "utf8")).toBe(page);
   } finally { await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
 
@@ -705,8 +585,8 @@ async function alertTexts(chrome: Awaited<ReturnType<typeof openChrome>>) {
 
 test.skipIf(!existsSync(CHROME))("スライドのチャットは途中報告とツールを表示し、回答後は所要時間の下に折りたたむ", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-chat-progress-"));
-  writeFileSync(join(dir, "slides.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "表紙" }));
-  const srv = await start(dir, ["slides.json"]), chrome = await openChrome(join(dir, "profile"));
+  writeFileSync(join(dir, "slides.html"), '<section data-slide id="p"><h1>表紙</h1></section>');
+  const srv = await start(dir, ["slides.html"]), chrome = await openChrome(join(dir, "profile"));
   try {
     await chrome.open(srv.url);
     await chrome.until('!!document.querySelector(".live-chat-toggle")', "スライドが開かない");
@@ -1177,278 +1057,6 @@ test.skipIf(!existsSync(CHROME))("新規スライドは HTML の見出しを指�
     expect(existsSync(join(dir, "deck.json"))).toBeFalse();
   } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
-
-test.skipIf(!existsSync(CHROME))("JSON スライドでは要素を選ばずチャットでき、更新後も会話が残る", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-json-chat-ui-"));
-  writeFileSync(join(dir, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "新しいプレゼンテーション", pages: ["cover.json"] }));
-  writeFileSync(join(dir, "cover.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "cover", title: "表紙" }));
-  const srv = await start(dir, ["deck.json", "--claude"]);
-  const chrome = await openChrome(join(dir, "profile"));
-  try {
-    await chrome.open(srv.url);
-    await chrome.until('!!document.querySelector(".live-top")', "スライドを開けない");
-    const button = '.live-top button[aria-label="チャット"]';
-    expect(await chrome.evaluate<string>('document.querySelector(".live-chat-toggle").textContent')).toBe("");
-    expect(await chrome.evaluate<boolean>('!!document.querySelector("aside:not([hidden])")')).toBe(false);
-    await chrome.click(button);
-    await chrome.until('!!document.querySelector(".live-chat:not([hidden]) textarea")', "チャット欄が出ない");
-    await chrome.click(".live-model-toggle");
-    await chrome.until('!!document.querySelector(".live-model-name")', "モデル名が表示されない");
-    await chrome.click(".live-model-name span");
-    await chrome.until('!!document.querySelector(".live-model-list button")', "スライドでモデルを選べない");
-    await chrome.key("Escape");
-    await chrome.until('document.activeElement.matches(".live-model-name")', "モデル名にフォーカスが戻らない");
-    await chrome.key("Enter");
-    await chrome.until('!!document.querySelector(".live-model-list button")', "モデル一覧をキーボードで開けない");
-    await chrome.click(".live-model-list button:last-child");
-    await chrome.until('document.querySelector(".live-model-name")?.textContent === "Light"', "選んだモデルに戻らない");
-    expect(await chrome.evaluate<boolean>('!!document.querySelector(".live-effort")')).toBe(false);
-    await chrome.key("Escape");
-    expect(await chrome.evaluate<boolean>('!document.querySelector(".live-chat").hidden')).toBe(true);
-    await chrome.click(".live-chat textarea");
-    await chrome.send("Input.insertText", { text: "新しい表紙" });
-    for (const modifier of [2, 4]) {
-      await chrome.click(".live-chat textarea");
-      await chrome.key("Enter", modifier);
-      await chrome.until('!!document.querySelector(".live-slideshow .kumu-viewer")', "入力中にスライドショーを開始できない");
-      await chrome.key("Escape");
-      await chrome.until('!document.querySelector(".live-slideshow")', "スライドショーを閉じられない");
-      expect(await chrome.evaluate<string>('document.querySelector(".live-chat textarea").value')).toBe("新しい表紙");
-      expect(await chrome.evaluate<boolean>('!!document.querySelector(".live-question")')).toBe(false);
-    }
-    await chrome.click(".kumu-prompt-send");
-    await chrome.until('document.querySelector("main svg")?.textContent.includes("新しい表紙")', "スライドに変更が出ない");
-    await chrome.until('document.querySelector("[role=log]").textContent.includes("回答")', "会話が残らない");
-    expect(await chrome.evaluate<string>('document.querySelector("[role=log]").textContent')).toContain("test/light");
-    await chrome.click(button);
-    await chrome.until('!!document.querySelector(".live-chat[hidden]")', "チャットを閉じられない");
-    await chrome.click(button);
-    expect(await chrome.evaluate<string>('document.querySelector(".live-chat").innerText')).toContain("回答");
-    await chrome.click(button);
-    await chrome.click(".live-stage svg tspan");
-    await chrome.until('!!document.querySelector(".live-side .live-card") && !!document.querySelector(".live-chat[hidden]")', "要素の情報に切り替わらない");
-    await chrome.evaluate('document.querySelector(".live-actions .live-row button").click()');
-    await chrome.until('!!document.querySelector(".live-json")', "詳細を開けない");
-    await chrome.click(".live-crumbs button");
-    await chrome.until('document.querySelector(".live-json")?.textContent.includes("title")', "ページに切り替えると詳細が閉じる");
-    expect(await chrome.evaluate<boolean>(`(() => {
-      const side = document.querySelector(".live-side"), close = side.querySelector(".live-panel-head button");
-      const top = close.getBoundingClientRect().top;
-      side.style.height = "240px";
-      side.querySelector(".live-actions .live-row button").focus({ preventScroll: true });
-      const body = side.querySelector(".live-panel-body");
-      body.scrollTop = body.scrollHeight;
-      return body.scrollTop > 0 && close.getBoundingClientRect().top === top;
-    })()`)).toBe(true);
-    await chrome.key("Tab", 8);
-    await chrome.key("Tab", 8);
-    expect(await chrome.evaluate<boolean>('document.activeElement.matches(".live-chat-edit")')).toBe(true);
-    expect(await chrome.evaluate<boolean>(`document.activeElement.getBoundingClientRect().top >= document.querySelector(".live-panel-head").getBoundingClientRect().bottom`)).toBe(true);
-    await chrome.evaluate('document.querySelector(".live-side").style.height = ""');
-    await chrome.click(".live-chat-edit");
-    await chrome.until('!document.querySelector(".live-side") && !!document.querySelector(".live-chat .live-chip") && document.activeElement.matches(".live-chat textarea")', "選択を保ったままチャットに戻れない");
-    expect(await chrome.evaluate<boolean>(`(() => {
-      const chat = document.querySelector(".live-chat"), body = chat.querySelector(".live-panel-body");
-      const close = chat.querySelector(".live-chat-heading button"), top = close.getBoundingClientRect().top;
-      chat.style.height = "160px";
-      body.scrollTop = body.scrollHeight;
-      const fixed = body.scrollTop > 0 && close.getBoundingClientRect().top === top;
-      chat.style.height = "";
-      return fixed;
-    })()`)).toBe(true);
-    await chrome.send("Input.insertText", { text: "質問" });
-    await chrome.key("Enter");
-    await chrome.until('document.querySelector("[role=log]").textContent.includes(\'"variant":\')', "チャットに表示中の案が伝わらない");
-    await chrome.click(".live-chip");
-    await chrome.until('!document.querySelector(".live-chip")', "案の選択を解除できない");
-    await chrome.click(".live-stage svg tspan");
-    await chrome.until('document.querySelector(".live-chip")?.title.endsWith("#/title") && !!document.querySelector("main .kumu-highlight")', "タイトルだけを選べない");
-    await chrome.send("Input.insertText", { text: "質問" });
-    await chrome.key("Enter");
-    await chrome.until('document.querySelector("[role=log]").textContent.includes(\'"element":"新しい表紙"\')', "表紙のタイトルが伝わらない");
-
-    const deck = join(dir, "deck.json");
-    writeFileSync(deck + ".bak", readFileSync(deck));
-    writeFileSync(deck, "{");
-    await chrome.until('document.querySelector(".live-repair summary")?.textContent.includes("選択なし") && !document.querySelector(".live-chip")', "壊れた原稿の選択が残っている");
-    expect(await chrome.evaluate<boolean>('!!document.querySelector(".live-chat-heading small")')).toBe(false);
-    await chrome.click(".live-stage svg tspan");
-    expect(await chrome.evaluate<boolean>('!!document.querySelector("main .kumu-highlight")')).toBe(false);
-    expect(await chrome.evaluate('!!document.querySelector(".live-title + .live-settings-button")')).toBe(true);
-    await openSettings(chrome);
-    await chrome.evaluate('document.querySelector("#copyright").value = "未保存"');
-    await chrome.key("Escape");
-    await chrome.until('!document.querySelector("dialog")', "設定を閉じられない");
-    await chrome.click(".live-model-toggle");
-    await chrome.click(".live-model-name");
-    await chrome.evaluate(`window.originalFetch = window.fetch; window.fetch = async () => new Response('{"error":"test"}', {status: 400})`);
-    await chrome.click(".live-model-list button:first-child");
-    await chrome.key("Escape");
-    await chrome.until('document.querySelector("div.live-build-error")?.checkVisibility()', "設定エラーまで隠れている");
-    expect(await alertTexts(chrome)).toEqual(["プレビューエラー・選択なし", expect.stringContaining("設定を保存できません")]);
-    await chrome.evaluate('window.fetch = window.originalFetch');
-    await chrome.click(".live-chat textarea");
-    await chrome.send("Input.insertText", { text: "修復" });
-    await chrome.click(".kumu-prompt-send");
-    await chrome.until('!document.querySelector(".live-repair") && document.querySelector("[role=log]").textContent.includes("修復完了")', "チャットで修復できない");
-    expect(await chrome.evaluate<string>('[...document.querySelectorAll(".live-question")].at(-1).querySelector("small").textContent')).toMatch(/選択なし|No selection/);
-    expect(await chrome.evaluate<boolean>('!!document.querySelector(".live-chip, main .kumu-highlight")')).toBe(false);
-  } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
-}, 45_000);
-
-test.skipIf(!existsSync(CHROME))("ピンチで中央のスライドだけが伸縮し、拡大後も要素をチャットに指定できる", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-zoom-"));
-  writeFileSync(join(dir, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "拡大", pages: ["a.json"] }));
-  writeFileSync(join(dir, "a.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "見出し", speakerNotes: "ノート", body: [{ type: "text", text: "選択する本文" }] }));
-  const srv = await start(dir, ["deck.json"]), chrome = await openChrome(join(dir, "profile"));
-  try {
-    await chrome.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 760, deviceScaleFactor: 1, mobile: false });
-    await chrome.open(srv.url);
-    await chrome.until('!!document.querySelector(".live-area svg")', "スライドが出ない");
-    await chrome.click(".live-chat-toggle");
-    const layout = () => chrome.evaluate<number[][]>(`[".live-top", ".live-thumb svg", ".live-chat", ".live-notes", ".live-pager"].map(selector => {
-      const {x,y,width,height} = document.querySelector(selector).getBoundingClientRect();
-      return [x,y,width,height];
-    })`);
-    const width = () => chrome.evaluate<number>('document.querySelector(".live-area svg").getBoundingClientRect().width');
-    const initial = await width(), fixed = await layout();
-    const body = '.live-stage [data-kumu-path="/body/0"]';
-    const point = () => chrome.evaluate<{ x: number; y: number }>(`(() => {
-      const r = document.querySelector('${body}').getBoundingClientRect();
-      return {x: r.x + r.width / 2, y: r.y + r.height / 2};
-    })()`);
-    const { x, y } = await point();
-    const wheel = (deltaY: number) => chrome.evaluate<boolean>(`document.querySelector(".live-area svg").dispatchEvent(new WheelEvent("wheel", {
-      ctrlKey: true, clientX: ${x}, clientY: ${y}, deltaY: ${deltaY}, bubbles: true, cancelable: true
-    }))`);
-    expect(await wheel(-70)).toBe(false);
-    expect(await width()).toBeGreaterThan(initial * 1.5);
-    expect(Math.abs((await point()).x - x)).toBeLessThan(2);
-    expect(await layout()).toEqual(fixed);
-    await chrome.click(body);
-    await chrome.until('document.querySelector(".live-chip")?.title.endsWith("#/body/0")', "拡大中に本文を選べない");
-    expect(await wheel(100)).toBe(false);
-    expect(await width()).toBeLessThan(initial);
-    await chrome.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
-    const touch = (type: string, gap: number) => chrome.send("Input.dispatchTouchEvent", { type,
-      touchPoints: gap ? [{ x: x - gap, y, id: 1 }, { x: x + gap, y, id: 2 }] : [],
-    });
-    await touch("touchStart", 40);
-    await touch("touchMove", 90);
-    await chrome.until('document.querySelector(".live-area svg").getBoundingClientRect().width > ' + initial, "2 本指で拡大できない");
-    await touch("touchMove", 35);
-    await touch("touchEnd", 0);
-    const small = await width();
-    expect(small).toBeLessThan(initial);
-    expect(await chrome.evaluate<number>("visualViewport.scale")).toBe(1);
-    expect(await chrome.evaluate<boolean>(`(() => {
-      const area = document.querySelector(".live-area");
-      const gesture = (type, scale) => area.dispatchEvent(Object.assign(new MouseEvent(type, {
-        clientX: 580, clientY: 360, cancelable: true
-      }), { scale }));
-      const start = gesture("gesturestart", 1);
-      gesture("gesturechange", 2);
-      gesture("gesturechange", 3);
-      gesture("gestureend", 3);
-      const left = area.scrollLeft;
-      area.scrollBy(40, 0);
-      return !start && left > 0 && area.scrollLeft > left;
-    })()`)).toBe(true);
-    expect(await width()).toBeCloseTo(small * 3, 0);
-    expect(await layout()).toEqual(fixed);
-  } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
-}, 30_000);
-
-test.skipIf(!existsSync(CHROME))("一覧・サイドバー・チャットを切り替えても表示中のページを渡し、別ページも編集できる", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-grid-"));
-  const pages = ["a.json", "b.json", "c.json"];
-  pages.forEach((file, i) => writeFileSync(join(dir, file), JSON.stringify({
-    apiVersion: "slides/v1", kind: "page", title: "見出し" + (i + 1), body: [{ type: "text", text: "本文 A" }, { type: "text", text: "本文 B" }],
-  })));
-  writeFileSync(join(dir, "theme.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "theme", pageLayouts: { page: { areas: {
-    logo: { x: 1, y: 5, w: 2, h: 1, content: [{ type: "text", text: "共通ロゴ" }] },
-  } } } }));
-  writeFileSync(join(dir, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "デッキ", pages, theme_file: "theme.json" }));
-  const srv = await start(dir, ["deck.json"]), chrome = await openChrome(join(dir, "profile"));
-  try {
-    await chrome.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-    await chrome.open(srv.url);
-    await chrome.until('!!document.querySelector(".live-stage svg")', "スライドが表示されない");
-    const width = () => chrome.evaluate<number>('document.querySelector(".live-stage").clientWidth');
-    const original = await width();
-    await chrome.click('[aria-label="サイドバーを閉じる"]');
-    expect(await width()).toBeGreaterThan(original);
-    await chrome.click('[aria-label="一覧ビュー"]');
-    await chrome.until('getComputedStyle(document.querySelector(".live-rail")).display === "grid"', "一覧にならない");
-    await chrome.click('.live-thumb[aria-label="ページ 3"]');
-    await chrome.click('[aria-label="スライド表示に戻る"]');
-    await chrome.until('location.hash === "#p3" && document.querySelector("main svg")?.textContent.includes("見出し3")', "選んだページが開かない");
-    await chrome.click('[aria-label="サイドバーを開く"]');
-    expect(await width()).toBe(original);
-    const logo = '.live-stage [data-kumu-file$="theme.json"]';
-    await chrome.click(logo);
-    await chrome.until('!!document.querySelector(".live-reason")', "テーマ要素の説明がない");
-    expect(await chrome.evaluate<boolean>('!!document.querySelector(".live-chat-edit")')).toBe(false);
-    await chrome.key("Escape");
-    await chrome.until('!document.querySelector(".live-side")', "テーマ要素を閉じられない");
-    await chrome.click('.live-top [aria-label="チャット"]');
-    await chrome.click(logo);
-    await chrome.until('document.querySelector(".live-toast")?.textContent.includes("編集できません")', "テーマ要素を選べない理由がない");
-    expect(await chrome.evaluate<boolean>('!!document.querySelector(".live-chip")')).toBe(false);
-    expect(await chrome.evaluate<boolean>(`(() => {
-      const panel = document.querySelector(".live-chat"), rect = panel.getBoundingClientRect();
-      return rect.right < innerWidth && rect.bottom < innerHeight && getComputedStyle(panel).boxShadow !== "none" &&
-        document.querySelector(".live-stage-frame").getBoundingClientRect().right < rect.left;
-    })()`)).toBe(true);
-    const send = async (text: string) => {
-      await chrome.click(".live-chat textarea");
-      await chrome.send("Input.insertText", { text });
-      await chrome.key("Enter");
-    };
-    await send("このページ");
-    await chrome.until('document.querySelector("main svg")?.textContent.includes("このページ")', "表示ページが編集されない");
-    await chrome.until('document.querySelector("[role=log]").textContent.includes(\'"page":3\')', "ページ番号が伝わらない");
-    await chrome.click(".live-chat textarea");
-    await chrome.send("Input.insertText", { text: "この要素" });
-    const pick = (i: number) => chrome.click(`.live-stage [data-kumu-path="/body/${i}"]`);
-    await pick(0);
-    await chrome.until('!!document.querySelector(".live-chat:not([hidden]) .live-chip") && !!document.querySelector("main .kumu-highlight")', "チャットから要素を選べない");
-    await chrome.click(".live-chat .live-chip");
-    expect(await chrome.evaluate<boolean>('!document.querySelector(".live-chip, main .kumu-highlight")')).toBe(true);
-    await pick(0);
-    await pick(1);
-    const other = join(dir, "a.json");
-    writeFileSync(other, readFileSync(other, "utf8").replace("見出し1", "別の保存"));
-    await chrome.until('document.querySelector(".live-thumb").textContent.includes("別の保存")', "別ページの更新が届かない");
-    expect(await chrome.evaluate<boolean>('!!document.querySelector(".live-chip")')).toBe(true);
-    expect(await chrome.evaluate<string>('document.querySelector(".live-chat textarea").value')).toBe("この要素");
-    await chrome.key("Enter");
-    await chrome.until('document.querySelector("main svg")?.textContent.includes("ここを変更") && !document.querySelector(".live-chip")', "指定した要素が変わらない");
-    expect(JSON.parse(readFileSync(join(dir, "c.json"), "utf8")).body.map((e: { text: string }) => e.text)).toEqual(["本文 A", "ここを変更"]);
-    await pick(0);
-    await chrome.click('[aria-label="一覧ビュー"]');
-    expect(await chrome.evaluate<boolean>('!document.querySelector(".live-chip")')).toBe(true);
-    await chrome.until('!document.querySelector(".live-chat textarea").readOnly', "前の返答が終わらない");
-    const heading = () => chrome.evaluate<string>('document.querySelector(".live-chat-heading").innerText');
-    expect(await heading()).toBe("チャット");
-    const deck = join(dir, "deck.json"), saved = readFileSync(deck);
-    writeFileSync(deck, "{");
-    await chrome.until('!!document.querySelector(".live-repair")', "一覧に修復欄が出ない");
-    expect(await heading()).toBe("チャット");
-    await chrome.click(".live-chat-heading button");
-    await chrome.until('!!document.querySelector(".live-chat[hidden]")', "修復中にチャットを閉じられない");
-    await chrome.click(".live-chat-toggle");
-    writeFileSync(deck, saved);
-    await chrome.until('!document.querySelector(".live-repair")', "一覧が復旧しない");
-    expect(await heading()).toBe("チャット");
-    await send("別ページ");
-    await chrome.until('document.querySelectorAll(".live-thumb")[1].textContent.includes("別ページ")', "別ページの変更が一覧に出ない");
-    expect(await chrome.evaluate<string>("location.hash")).toBe("#p3");
-    await chrome.click(".live-thumb:nth-child(2)");
-    await chrome.key("Enter");
-    await chrome.until('document.querySelector("main svg")?.textContent.includes("別ページ")', "一覧から編集に戻れない");
-  } finally { await chrome.close(); await srv.stop(); rmSync(dir, { recursive: true, force: true }); }
-}, 45_000);
 
 test.skipIf(!existsSync(CHROME))("フォルダの検索・移動・原稿作成とプレビューからの復帰", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-folders-"));

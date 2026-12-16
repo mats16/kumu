@@ -3,89 +3,9 @@ import { chmodSync, mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync,
 import { homedir, tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
-import { fetchFonts } from "@kumu/render/raster";
 
 const ROOT = join(import.meta.dir, "../../..");
 const CLI = join(ROOT, "packages/cli/src/cli.ts");
-
-test("CLI の社外指定だけが lint の対象を変え、HTML の新規診断も届く", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-references-cli-"));
-  const file = join(dir, "deck.json"), home = join(dir, "home");
-  mkdirSync(home);
-  writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "参照", refs: "refs.json", pages: ["p.json"] }));
-  writeFileSync(join(dir, "refs.json"), JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: { S1: { title: "内部", location: "https://intra.example.com/r", category: "article" } }, facts: { F1: { claim: "3倍", category: "number", basis: { refs: ["S1"], quotes: { S1: "three times" } } } } }));
-  writeFileSync(join(dir, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "約3倍", citation: "[内部](https://intra.example.com/r)", factIds: ["F1"], body: [] }));
-  const run = async (args: string[], external = "") => {
-    const p = Bun.spawn([process.execPath, CLI, ...args], { cwd: ROOT, env: { ...process.env, KUMU_EXTERNAL: external, KUMU_HOME: home }, stdout: "pipe", stderr: "pipe" });
-    const [stdout, stderr, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
-    return { stdout, stderr, code };
-  };
-  try {
-    await fetchFonts(join(home, "cache/fonts"));
-    const normal = await run(["lint", file]);
-    expect(normal.code, normal.stderr).toBe(0);
-    expect(normal.stdout).not.toContain('"ref/nonpublic-source"');
-    for (const env of ["", "true", "false", "maybe"]) {
-      for (const flags of [[], ["--external"]]) {
-        const result = await run(["lint", file, ...flags], env);
-        expect(result.code, result.stderr).toBe(flags.length ? 1 : 0);
-        expect(result.stdout.includes('"ref/nonpublic-source"')).toBe(flags.length > 0);
-      }
-    }
-    // refs-dump は読む材料なので、lint が 1 で終わる台帳でも 0 で終わり、書いたページの JSON（apiVersion・kind は除く）を入れる
-    const facts = await run(["refs-dump", file]);
-    expect(facts.code, facts.stderr).toBe(0);
-    expect(facts.stdout).toContain("- F1 \"3倍\" — category: number, verifiedAt: none, basis: S1, pages: p1, lint: ref/weak-source, ref/unverified-fact\n  - Quote from S1: \"three times\"");
-    expect(facts.stdout).toContain("- S1 内部 <https://intra.example.com/r> — category: article, facts: F1, pages: p1");
-    // 台帳だけを渡すと、ページの欄なしで並べる
-    const ledgerOnly = await run(["refs-dump", join(dir, "refs.json")]);
-    expect(ledgerOnly.code, ledgerOnly.stderr).toBe(0);
-    expect(ledgerOnly.stdout).toContain("- F1 \"3倍\" — category: number, verifiedAt: none, basis: S1, lint:");
-    expect(ledgerOnly.stdout).not.toContain("### p1");
-    expect((await run(["refs-dump", join(dir, "refs.json"), "--pages", "1"])).stderr).toContain("--pages selects pages from deck.json");
-    expect(facts.stdout).toContain(`### p1 (p.json)\n\n\`\`\`json\n${JSON.stringify({ title: "約3倍", citation: "[内部](https://intra.example.com/r)", factIds: ["F1"], body: [] }, null, 2)}`);
-    const out = join(dir, "html"), html = await run(["html", file, "--out", out]);
-    expect(html.code, html.stderr).toBe(0);
-    expect(readFileSync(join(out, "index.html"), "utf8")).toContain("ref/weak-source");
-  } finally { rmSync(dir, { recursive: true, force: true }); }
-}, 30_000);
-
-test("refs-dump は親デッキの台帳と spotlight 自身の JSON も出し、factIds の型の誤りは組むときと同じく止める", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-refs-dump-cli-"));
-  const write = (name: string, v: unknown) => writeFileSync(join(dir, name), JSON.stringify(v));
-  const run = async (...args: string[]) => {
-    const p = Bun.spawn([process.execPath, CLI, ...args], { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
-    const [stdout, stderr, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
-    return { stdout, stderr, code };
-  };
-  try {
-    const page = { apiVersion: "slides/v1", kind: "page" };
-    const ledger = (sources: unknown, facts: unknown) => ({ apiVersion: "refs/v1", kind: "refs", sources, facts });
-    write("parent-refs.json", ledger({ ROOT: { title: "親の資料" } }, { FROOT: { claim: "親の事実", category: "hypothesis" } }));
-    write("child-refs.json", ledger({ S1: { title: "子の資料" } }, { F1: { claim: "10倍", category: "number", basis: { refs: ["S1"] } } }));
-    write("parent.json", { apiVersion: "slides/v1", kind: "deck", name: "親", refs: "parent-refs.json", pages: ["child.json"] });
-    write("child.json", { apiVersion: "slides/v1", kind: "deck", name: "子", refs: "child-refs.json", pages: ["base.json", "spot.json", "element.json"] });
-    write("base.json", { ...page, title: "10倍", citation: "子の資料", factIds: ["F1"], body: [{ type: "text", id: "result", text: "10倍" }] });
-    write("spot.json", { ...page, type: "spotlight", base: "base.json", focus: ["result"], text: "20倍高速", authorNotes: ["この主張は仮置き"] });
-    const element = { type: "text", text: "単体の部品" };
-    write("element.json", { apiVersion: "slides/v1", kind: "element", ...element });
-    const all = await run("refs-dump", join(dir, "parent.json"));
-    expect(all.code, all.stderr).toBe(0);
-    expect(all.stdout).toContain("- FROOT ");
-    expect(all.stdout).toContain("- ROOT 親の資料");
-    expect(all.stdout).toContain(`### p3 (element.json)\n\n\`\`\`json\n${JSON.stringify(element, null, 2)}\n\`\`\``);
-    const spot = await run("refs-dump", join(dir, "parent.json"), "--pages", "2");
-    expect(spot.stdout).toContain("### p2 (spot.json, spotlight)");
-    expect(spot.stdout).toContain('"text": "20倍高速"');
-    expect(spot.stdout).toContain("この主張は仮置き");
-    expect(spot.stdout).toContain("Original page before overlay \\(base.json, including factIds and citation\\)");
-    expect(spot.stdout).toContain("- F1 \"10倍\" — category: number, verifiedAt: none, basis: S1, pages: p2");
-    write("base.json", { ...page, title: "10倍", factIds: "F1", body: [] });
-    const bad = await run("refs-dump", join(dir, "child.json"), "--pages", "1");
-    expect(bad.code).toBe(2);
-    expect(bad.stderr).toContain("Use a nonempty array of fact IDs for factIds.");
-  } finally { rmSync(dir, { recursive: true, force: true }); }
-});
 
 test("search --kind refs はフォルダの下の台帳から語で探し、同じ文書の出典を新しい記録を先にして 1 行にまとめる", async () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-refs-search-"));

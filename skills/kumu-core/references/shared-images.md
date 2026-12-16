@@ -1,6 +1,6 @@
 # Shared images for Slides, Canvas and Docs
 
-The three CLI formats share one folder of reusable inputs. It lives at `~/.kumu/assets` or, with `KUMU_HOME` set, `$KUMU_HOME/assets`. The CLI looks up files there automatically. Giving it a remote URL does not save a copy there.
+The three CLI formats share one folder of reusable inputs. It lives at `~/.kumu/assets` or, with `KUMU_HOME` set, `$KUMU_HOME/assets`. Canvas and Docs look up files there automatically. Copy images for HTML slides into the deck directory. Giving it a remote URL does not save a copy there.
 
 ## Find or save an image
 
@@ -16,15 +16,15 @@ For reuse across the three formats, choose **PNG or JPEG** with a matching exten
 
 Reuse a matching file in place. Otherwise keep the original and make one reusable copy at an unused path. For example, copy `Acme Inc/Logo (1).png` or convert `acme/logo.webp` to `acme/logo-color.png`. Check that the intended image appears in the rendered output.
 
-For `~/.kumu/assets/acme/logo-color.png`, write the path **inside** the assets folder. No `--assets` flag is needed.
+For `~/.kumu/assets/acme/logo-color.png`, use the format-specific path below. No `--assets` flag is needed.
 
 | Input | Example |
 |---|---|
-| Slide element | `{"type":"image","src":"asset:acme/logo-color.png","alt":"Acme logo","w":2}` |
+| HTML slide | Copy the file beside the source, then use `<img src="logo-color.png" alt="Acme logo" style="position:absolute;left:64px;top:80px;width:160px;height:80px">` |
 | Canvas node | `{"id":"logo","type":"image","src":"asset:acme/logo-color.png","alt":"Acme logo","w":2}` |
 | Docs Markdown | `![Acme logo](acme/logo-color.png)` |
 | Docs cover in `doc.md` | `"logo":"acme/logo-color.png"` inside `cover` |
 
-Slides and Canvas also use `asset:` for a card's `image`. Docs takes a plain path and checks beside the Markdown file (or `doc.md` for the cover) first. All three then search `--assets` directories in order, followed by `KUMU_ASSETS`, then the shared folder. The first match wins. Check for a same-named file earlier in that order if the wrong image appears.
+Canvas also uses `asset:` for a card's `image`. Docs takes a plain path and checks beside the Markdown file (or `doc.md` for the cover) first. Canvas and Docs then search `--assets` directories in order, followed by `KUMU_ASSETS`, then the shared folder. The first match wins. Check for a same-named file earlier in that order if the wrong image appears.
 
-Sharing only the source files leaves out the shared images. For a self-contained handoff or a [Docs template](../../kumu-docs/references/document.md#templates), copy the needed files into the project and use source-relative paths. Iconify names stay in `icon` fields. Rendered previews and Google thumbnails are outputs, separate from these inputs.
+Sharing only the source files leaves out the shared images. For a self-contained handoff or a [Docs template](../../kumu-docs/references/document.md#templates), copy the needed files into the project and use source-relative paths. Use `data-icon` on HTML images and `icon` in Canvas. Rendered previews and Google thumbnails are outputs, separate from these inputs.

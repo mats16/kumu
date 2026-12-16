@@ -130,8 +130,10 @@ import type { BuiltinElementJson } from "${entry}";
   assert.equal(version, JSON.parse(run("npm", ["pkg", "get", "version"], { cwd: join(d, "node_modules/@mats16/kumu") })));
   const searchEnv = { ...process.env, KUMU_HOME: join(d, "search-home"), KUMU_ROOT_DIR: join(d, "library") };
   mkdirSync(searchEnv.KUMU_ROOT_DIR);
-  writeFileSync(join(searchEnv.KUMU_ROOT_DIR, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "原稿検索" }));
-  const htmlArgs = ["node_modules/@mats16/kumu/cli.js", "requests", join(root, "fixtures/html/deck.json"), "--copyright", "© Example"];
+  const slides = join(d, "slides.html");
+  writeFileSync(slides, '<section data-slide id="p"><h1 style="position:absolute;top:48px;left:64px;width:1152px;height:96px">原稿検索</h1></section>');
+  copyFileSync(slides, join(searchEnv.KUMU_ROOT_DIR, "slides.html"));
+  const htmlArgs = ["node_modules/@mats16/kumu/cli.js", "requests", join(root, "fixtures/html/example.html"), "--copyright", "© Example"];
   const htmlRun = path => run(process.execPath, htmlArgs, {env:{...process.env,KUMU_CHROME:path},stdio:"pipe"});
   assert.ok(JSON.parse(htmlRun(join(d,"missing-chrome"))).some(r=>r.createTable));
   const search = (...args) => JSON.parse(run("node", ["node_modules/@mats16/kumu/cli.js", ...args], { env: searchEnv }));
@@ -186,7 +188,6 @@ import type { BuiltinElementJson } from "${entry}";
     const done = async step => call("workflow_complete", { runId, step, claim: (await claim(step)).claim });
     writeFileSync(join(d, "outline.md"), "Outline");
     assert.deepEqual((await done("outline")).ready.sort(), ["draft", "sources"]);
-    copyFileSync(cover, join(d, "deck.json"));
     assert.ok((await done("draft")).ready.includes("check"));
     assert.ok((await claim("check")).ready.includes("render"));
   } finally { await mcp.close(); }
@@ -239,38 +240,22 @@ import type { BuiltinElementJson } from "${entry}";
   const configEnv = { ...process.env, KUMU_HOME: configHome, KUMU_COMPOSER: "", KUMU_AUTHOR_NAME: "", KUMU_AUTHOR_ROLE: "", KUMU_COMPANY: "" };
   const config = run("node", ["node_modules/@mats16/kumu/cli.js", "configure"], { env: configEnv, input: "Aki\nEngineer\nAcme\n\nen\n", stdio: "pipe" }).trim();
   assert.equal(config, join(configHome, "config.json"));
-  const texts = JSON.parse(run("node", ["node_modules/@mats16/kumu/cli.js", "requests", cover], { env: configEnv })).map(r => r.insertText?.text);
-  assert.ok(texts.some(text => /Aki\s+Engineer/.test(text)) && texts.includes("Acme"));
+  const texts = JSON.parse(run("node", ["node_modules/@mats16/kumu/cli.js", "requests", slides], { env: configEnv })).map(r => r.insertText?.text);
+  assert.ok(texts.includes("原稿検索"));
   const configured = JSON.parse(run("npx", ["--no-install", "kumu", "doctor"], { env: configEnv }));
   assert.deepEqual(configured.checks.find((c) => c.id === "config").detail.settings["--composer"], { value: ["sharp"], source: "config" });
   writeFileSync(join(configHome, "config.json"), '{"composer": null}');
-  assert.throws(() => run("npx", ["--no-install", "kumu", "schema"], { env: configEnv, stdio: "pipe" }), (e) => e.status === 2 && String(e.stderr).includes("/composer"));
-  run("npx", ["--no-install", "kumu", "lint", cover, "--copyright", "Node smoke"]);
-  run("npx", ["--no-install", "kumu", "render", cover, "--copyright", "Node smoke", "--size", "small", "--out", join(d, "render")]);
+  assert.throws(() => run("npx", ["--no-install", "kumu", "requests", cover], { stdio: "pipe" }), e => e.status === 2 && String(e.stderr).includes(".html"));
+  run("npx", ["--no-install", "kumu", "lint", slides, "--copyright", "Node smoke"]);
+  run("npx", ["--no-install", "kumu", "render", slides, "--copyright", "Node smoke", "--size", "small", "--out", join(d, "render")]);
   assert.deepEqual(readdirSync(join(d, "render")).sort(), [".kumu-render.json", "p-01.webp"]);
-  const again = JSON.parse(run("npx", ["--no-install", "kumu", "render", cover, "--copyright", "Node smoke", "--size", "small", "--out", join(d, "render"), "--changed"]));
+  const again = JSON.parse(run("npx", ["--no-install", "kumu", "render", slides, "--copyright", "Node smoke", "--size", "small", "--out", join(d, "render"), "--changed"]));
   assert.deepEqual([again.rendered, again.unchanged.length], [[], 1]);
-  run("npx", ["--no-install", "kumu", "html", cover, "--copyright", "Node smoke", "--out", join(d, "html")]);
+  run("npx", ["--no-install", "kumu", "html", slides, "--copyright", "Node smoke", "--out", join(d, "html")]);
   assert.ok(readdirSync(join(d, "html")).includes("index.html"));
-  // スキルの見本の composer は、型を確かめてから、見本のデッキを lint の error なしに組む
+  // スキルの見本の composer の型を確かめる。
   cpSync(join(root, "skills/kumu-slides-composers/examples/acme"), join(d, "acme"), { recursive: true });
   run(join(root, "node_modules/.bin/tsc"), ["-p", "acme/tsconfig.json"]);
-  run("npx", ["--no-install", "kumu", "lint", "acme/deck.json", "--copyright", "Node smoke", "--composer", "./acme/composer.ts"]);
-  // sharp が受け取れる番号だけのキッカーを、子の composer が空の text に変えない。
-  const kickerTexts = (composer) => JSON.parse(run("npx", ["--no-install", "kumu", "requests", "acme/kicker.json", "--copyright", "Node smoke", "--composer", composer])).flatMap((r) => r.insertText ? [r.insertText.text] : []);
-  for (const kicker of ["", " \t\n　", { num: "09", placement: "corner" }]) {
-    writeFileSync(join(d, "acme/kicker.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "番号だけのキッカー", kicker }));
-    assert.deepEqual(kickerTexts("./acme/composer.ts"), kickerTexts("sharp"));
-  }
-  writeFileSync(join(d, "box.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "composer", body: [{ type: "box", backgroundColor: "PANEL", h: 1 }] }));
-  const shapes = (...a) => JSON.parse(run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", ...a])).filter((r) => r.createShape).map((r) => r.createShape.shapeType);
-  assert.ok(shapes().includes("ELLIPSE") && !shapes("--composer", "./composer.ts").includes("ELLIPSE"), "--composer composer.ts で角丸が四角にならない");
-  assert.ok(!shapes("--composer", "sharp").includes("ELLIPSE"), "--composer sharp で角丸が四角にならない");
-  writeFileSync(join(d, "enum.ts"), "enum Tone { Info }\nexport default { name: \"enum\", components: {} };\n");
-  assert.throws(() => run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", "--composer", "./enum.ts"], { stdio: "pipe" }), (e) => String(e.stderr).includes("enums, namespaces"));
-  // 古い --design や --components は、黙って default で組まずに、知らないオプションとして止まる
-  assert.throws(() => run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", "--design", "./composer.ts"], { stdio: "pipe" }), (e) => String(e.stderr).includes("Unknown option: --design"));
-  assert.throws(() => run("npx", ["--no-install", "kumu", "requests", "box.json", "--copyright", "Node smoke", "--components", "./composer.ts"], { stdio: "pipe" }), (e) => String(e.stderr).includes("Unknown option: --components"));
   writeFileSync(join(d, "doc.md"), "---\napiVersion: docs/v1\nkind: document\nname: Node document\n---\n# 要旨\n\n本文です。\n");
   assert.equal(JSON.parse(run("npx", ["--no-install", "kumu-docs", "schema"])).properties.body, undefined);
   run("npx", ["--no-install", "kumu", "lint", "doc.md", "--brief"]);
@@ -287,7 +272,7 @@ import type { BuiltinElementJson } from "${entry}";
   run("bunx", ["--bun", "kumu", "render", "canvas.json", "--format", "png", "--out", join(d, "canvas-png")]);
   // --bun がないと、bunx は cli.js の #!/usr/bin/env node に従い PATH の node で動かすので、Bun では確かめられない
   assert.equal(run("bunx", ["--bun", "kumu", "--version"]).trim(), version);
-  run("bunx", ["--bun", "kumu", "render", cover, "--copyright", "Bun smoke", "--size", "small", "--out", join(d, "render-bun")]);
+  run("bunx", ["--bun", "kumu", "render", slides, "--copyright", "Bun smoke", "--size", "small", "--out", join(d, "render-bun")]);
   assert.deepEqual(readdirSync(join(d, "render-bun")).sort(), [".kumu-render.json", "p-01.webp"]);
   console.log(`kumu@${version}: Node のライブラリ・型、npx・bunx の CLI が動いた`);
 } finally {

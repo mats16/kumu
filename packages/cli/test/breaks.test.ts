@@ -207,7 +207,7 @@ describe.skipIf(!fonts.length)("行の切れ目の \\v", () => {
       process.env.KUMU_HOME = dir;
       globalThis.fetch = Object.assign(async () => { throw new Error("ネットなし"); }, { preconnect: realFetch.preconnect });
       console.log = () => {};
-      await expect(main(["requests", join(ROOT, "fixtures/parity/deck.json"), "--copyright", B.copyright, "--assets", B.assetsDirs[0]!])).rejects.toThrow("Could not fetch fonts");
+      await expect(main(["requests", join(ROOT, "fixtures/html/example.html"), "--copyright", B.copyright, "--assets", B.assetsDirs[0]!])).rejects.toThrow("Could not fetch fonts");
     } finally {
       if (originalHome === undefined) delete process.env.KUMU_HOME;
       else process.env.KUMU_HOME = originalHome;

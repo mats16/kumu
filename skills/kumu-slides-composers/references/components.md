@@ -1,8 +1,8 @@
 # Page types and components
 
-Every page type and component, with the keys it takes, a short example, and a rendered sample page. Each sample is a page of [examples/gallery/](../examples/gallery/). Open the image to see how the component looks, and the JSON file to see a full page that uses it. The [paired examples](reading-examples.md) compare ways to show the same system, customer situation, figures and rules in Japanese and English.
+Every page type and component, with the keys it takes, a short example, and a rendered sample page. Each sample is a page of [examples/gallery/](../examples/gallery/). Open the image to see how the component looks, and the JSON file to see a full page that uses it. The [paired examples](../../kumu-slides/references/reading-examples.md) compare ways to show the same system, customer situation, figures and rules in Japanese and English.
 
-The meaning and allowed values of each key are in `kumu schema --brief` (it matches the installed version). How to choose between components is in [authoring.md](authoring.md).
+See [authoring](authoring.md) for the trade-offs between components.
 
 ## Contents
 
@@ -42,9 +42,9 @@ A body page: kicker, title, lead, body, takeaway (the conclusion in a dark band 
  "citation": "出典: [運用記録](https://example.com/ops)"}
 ```
 
-Keys: `title` (required), `kicker` (normally a string), `lead`, `badges` ([badges](#badges)), `body`, `takeaway` (normally a string or `{"text", "subtitle"}`), `citation` (the source line under the body, markup), `factIds` (IDs of the facts this page states from the deck’s [ledger](../../kumu-core/references/ledger.md)), `speakerNotes`, `authorNotes`, `suppress` ([reasoned suppression](lint.md#reasoned-suppression-suppress)), `pageLayout`, `areas`, `background`.
+Keys: `title` (required), `kicker` (normally a string), `lead`, `badges` ([badges](#badges)), `body`, `takeaway` (normally a string or `{"text", "subtitle"}`), `citation` (the source line under the body, markup), `factIds` (IDs of the facts this page states from the deck’s [ledger](../../kumu-core/references/ledger.md)), `speakerNotes`, `authorNotes`, `suppress` ([reasoned suppression](authoring.md#warning-suppressions)), `pageLayout`, `areas`, `background`.
 
-Per-page overrides / composer expansion targets (normally omitted and left to the composer such as `--composer sharp`): `kicker` as an object `{"text"?: string, "num"?: string, "placement"?: "title" | "corner"}` (`corner` draws a top-left tab 0.34 in tall with `num` on `ACCENT` and `text` on `INVERSE`; `title` requires `text`; `corner` requires at least one of `text` or `num`), `badgePlacement` (`"slot"` default, or `"corner"` for square 0.34 in badges at the top-right corner), and `takeaway.shape` (`"rectangle"` or `"round-rectangle"`). Sample: [sharp.json](../examples/gallery/sharp.json)
+Per-page overrides / composer expansion targets (normally omitted and left to the composer such as `sharp`): `kicker` as an object `{"text"?: string, "num"?: string, "placement"?: "title" | "corner"}` (`corner` draws a top-left tab 0.34 in tall with `num` on `ACCENT` and `text` on `INVERSE`; `title` requires `text`; `corner` requires at least one of `text` or `num`), `badgePlacement` (`"slot"` default, or `"corner"` for square 0.34 in badges at the top-right corner), and `takeaway.shape` (`"rectangle"` or `"round-rectangle"`). Sample: [sharp.json](../examples/gallery/sharp.json)
 
 ![sharp](../examples/gallery/previews/sharp.webp)
 
@@ -61,7 +61,7 @@ The first page. [cover.json](../examples/gallery/cover.json)
 
 Keys: `title` (required; `\n` breaks the line, put it between phrases), `kicker` (optional, string only; a line above the title for the audience, the event or the date. Leaving it out draws the same page as `""`), `badges`, `subtitle`, `speaker`, `variant` (pattern number from the theme's `cover` list; 1 without one), `speakerNotes`, `authorNotes`, `suppress`, `areas`, `background`. Per-page override / composer target: `badgePlacement` (`"slot"` default, or `"corner"`).
 
-Omit `speaker` to show the configured [author](install.md#user-settings) and the default company. To replace the whole byline on this slide, supply an object such as `"speaker": {"name": "Aki Tanaka", "role": "CTO", "company": "Acme"}`. Each field is an optional plain string. The example above shows only the team name. Missing fields stay hidden, including the company even when a theme sets one. `"speaker": {}` hides all three fields. The copyright notice stays unchanged.
+Omit `speaker` to use the `author` passed to [compileDeck](compile.md#compiler-options) and the default company. To replace the whole byline on this slide, supply an object such as `"speaker": {"name": "Aki Tanaka", "role": "CTO", "company": "Acme"}`. Each field is an optional plain string. The example above shows only the team name. Missing fields stay hidden, including the company even when a theme sets one. `"speaker": {}` hides all three fields. The copyright notice stays unchanged.
 
 ### `divider`
 
@@ -105,10 +105,9 @@ Keys: `base` (required; the page file to repeat, relative to this file), `focus`
 - `text` writes one statement on top of the cover in white bold (markup allowed; `fontSize` sets its size in pt, 24 by default). It goes 0.5 in below the uncovered area, centered left to right on it. If the middle of the text would sit on the base page's text, it moves further down past that text. It avoids text frames inside components, including chart labels; for tables it reserves the whole laid-out table, including empty cells, because text can expand its rows. Images, icons and outlines are ignored. A slight overlap is allowed: the ends of a long line, or up to a third of the text's height. Only when that takes it more than 2 in away from the uncovered area, or off the page, does it go above instead. Its frame is centered on the uncovered area and as wide as the body allows, so the line stays centered under the area and wraps only when it is longer than that. Vertically it can use space outside the body, while avoiding text in other areas and the footer. Keep it to one or two lines: say what to look at, not a second title. When it fits on neither side, it goes just below the area and lint shows a `build/warning` warning; shorten the text, lower `fontSize`, or change `focus`.
 - `"separate": true` leaves each component uncovered on its own with the same margin and covers what lies between them. Uncovered areas that would end up less than 0.3 in apart are joined into one rectangle that encloses them. Use it for components far apart on the page.
 
-- The page is built from the base page every time, so fix text and layout in the base page; the spotlight page follows. With `plan` or `apply`, selecting the base page by number with `--pages` also selects its spotlight pages. Paths through symlinks that read the same file select the same pages. If the base is absent from the deck, select the spotlight by its own page number. Selecting a spotlight alone selects that step. List the spotlight page in `pages` of `deck.json` where it should appear, usually right after the base page.
+- The spotlight follows its base page on each compilation. Edit the base page to change its text or layout.
 - The base page's `speakerNotes` and `authorNotes` are not copied; write the notes for this step on the spotlight page. Its `badges` are drawn and covered like the rest of the page; a spotlight page cannot write its own.
 - `base` must be a single page or element file, not a deck or another spotlight page. An `id` that is not on the base page stops the build with the ids it has.
-- `kumu pages` and lint findings point at the base page's file for the page content.
 
 ### Badges
 
@@ -291,7 +290,7 @@ Keys: `rows` (required; cells are markup strings or `{"text", "colspan", "rowspa
 Code or a terminal session. Same page as `table` above.
 
 ```json
-{"type": "code", "code": "cd slides\nkumu lint deck.json", "highlightLines": [2]}
+{"type": "code", "code": "cd slides\nkumu lint slides.html", "highlightLines": [2]}
 {"type": "code", "title": "ターミナル", "code": "$ kumu --version\n0.1.0"}
 ```
 
@@ -304,7 +303,7 @@ Show a file or a JSON value instead of escaping it into a string:
 
 Keys: exactly one of `code` (the code as is, no markup), `src` (a UTF-8 file, resolved from the folder of the page's JSON file like an image `src`), or `json` (any JSON value, shown with 2-space indent); `lines` (`[first, last]`, 1-based and inclusive, only with `src`; default the whole file), `highlightLines` (1-based lines in accent bold, counted from the first shown line), `fontSize`, `title` (draws a terminal window; lines starting with `$ ` are commands, others output). Per-element override / composer target (normally omitted): `shape` (`rectangle`/`round-rectangle`; applies to both the frame and title bar, keeping the window lights round).
 
-kumu reads `src` each time it compiles the page. Editing it triggers a redraw in `live` and a rebuild of that page on the next `apply`. The final newline of the file is dropped.
+The compiler reads `src` on each compilation and drops the final newline. Recompile after editing that file.
 
 ## Charts and schedules
 
@@ -397,7 +396,7 @@ These Japanese examples adapt three pages of a Lakebase workshop. Each diagram i
 
 #### From relationships to coordinates
 
-**Which teams share each record?** In the [repair interviews](reading-examples.md#repair-intake), the call center belongs to both pairs, so two spans over a row work. A different question about the same teams brings in a third pair. The counter and the shop share an item description. Drawing a span between them in the original row would include the call center.
+**Which teams share each record?** In the [repair interviews](../../kumu-slides/references/reading-examples.md), the call center belongs to both pairs, so two spans over a row work. A different question about the same teams brings in a third pair. The counter and the shop share an item description. Drawing a span between them in the original row would include the call center.
 
 ![Each pair of teams can see a different record](../examples/gallery/previews/pairs_en.webp)
 
@@ -417,7 +416,7 @@ The horizontal lines join IDs. Each sloping line stops at a panel edge and resum
 - **Alignment.** The website and ticket register have different heights. They share a center line at `y = 1.25`. Their top edges are at `1.25 − 0.65 / 2` and `1.25 − 1.14 / 2`. Aligning the tops would tilt the connection.
 - **Endpoints.** Two arrows into the same side of the register can look like one. The website connects to the left. The box office connects from `desk.right` to `tickets.bottom`, using the space below. Both ends here are filled text boxes. Explicit sides require a side on both IDs and determine the bend, so `route` is omitted. See [arrow](#arrow).
 
-The frame keeps its height even if a label wraps. A child's right edge (`x + width`) and bottom edge (`y + height`) must fit the space the frame received. A background `box` and the elements drawn over it are siblings. Moving the box alone leaves its contents behind. After a change, the [rendered image](visual-review.md#reading-the-page) shows whether a caption still belongs to the right line and a route still ends inside the intended region.
+The frame keeps its height even if a label wraps. A child's right edge (`x + width`) and bottom edge (`y + height`) must fit the space the frame received. A background `box` and the elements drawn over it are siblings. Moving the box alone leaves its contents behind. After a change, the [rendered image](../../kumu-slides/references/visual-review.md) shows whether a caption still belongs to the right line and a route still ends inside the intended region.
 
 ## Diagrams
 
@@ -479,7 +478,7 @@ A picture or logo. In a body ([diagram.json](../examples/gallery/diagram.json)),
 {"type": "image", "src": "assets/arch.png", "alt": "全体の構成図", "w": 6, "h": 3.5, "fit": "cover"}
 ```
 
-Keys: `badge` ([element badge](#element-badge)), `src` (required; path relative to the page JSON, `asset:<path>` for a [shared image](../../kumu-core/references/shared-images.md), or `https://…` with `w` and `h`), `alt`, `fit` (`contain` default, `cover` fills and crops at the center), `borderColor` (optional role color; omitted means no border).
+Keys: `badge` ([element badge](#element-badge)), `src` (required; path relative to the page JSON, `asset:<path>` for a [shared image](compile.md#compiler-options), or `https://…` with `w` and `h`), `alt`, `fit` (`contain` default, `cover` fills and crops at the center), `borderColor` (optional role color; omitted means no border).
 
 `borderColor` draws a rectangular outline, using the same line widths as cards (2 pt for `ACCENT`, otherwise 0.75 pt). With `contain` and readable local dimensions, it follows the visible image after fitting; `cover` uses the full frame. URL images and formats without readable dimensions use the allocated frame, as their badges do; downloading a URL image to a local file lets its border and badge follow the visible edges.
 

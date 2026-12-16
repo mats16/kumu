@@ -12,26 +12,26 @@ gcloud auth application-default login --scopes="https://www.googleapis.com/auth/
 
 ## Create once
 
-Choose the command for your format. Each `new` creates a file, reports its URL and records the Google file ID in the local manifest. Keep that change. Check Drive sharing separately.
+Choose the command for your format. Each `new` creates a file, reports its URL and records the Google file ID in the source file. Keep that change. Check Drive sharing separately.
 
 ```sh
-kumu new FOLDER_ID "Order presentation" deck.json --copyright "© Example"
+kumu new FOLDER_ID "20261216_Order presentation" slides.html --copyright "© Example"
 ```
 
 ```sh
-kumu new FOLDER_ID "Order checklist" doc.md --copyright "© Example"
+kumu new FOLDER_ID "20261216_Order checklist" doc.md --copyright "© Example"
 ```
 
 ## Update slides
 
 ```sh
-kumu plan deck.json --copyright "© Example"
+kumu plan slides.html --copyright "© Example"
 ```
 
-Check the URL and changed pages. Replaced pages lose comment anchors. Reconcile any online edits before continuing. Use the same theme, author and composer as in the preview. When ready, update the existing deck and inspect the saved images using its URL in place of `SLIDES_URL`.
+Check the URL and changed pages. Replaced pages lose comment anchors. Reconcile any online edits before continuing. Use the same theme and author as in the preview. When ready, update the existing deck and inspect the saved images using its URL in place of `SLIDES_URL`.
 
 ```sh
-kumu apply deck.json --copyright "© Example"
+kumu apply slides.html --copyright "© Example"
 kumu thumbnails SLIDES_URL --out google-images
 ```
 

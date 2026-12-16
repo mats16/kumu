@@ -13,7 +13,7 @@ kumu --version
 kumu doctor
 ```
 
-If the shell cannot find kumu, check the installer's bin directory on PATH. For a one-off run with Node, use `npx -y -p @mats16/kumu kumu --version`. This guide tracks main. Check `kumu --help` and `kumu schema --brief` if your installed version differs.
+If the shell cannot find kumu, check the installer's bin directory on PATH. For a one-off run with Node, use `npx -y -p @mats16/kumu kumu --version`. This guide tracks main. Check `kumu --help` and `kumu render --help` if your installed version differs.
 
 ## Set defaults
 

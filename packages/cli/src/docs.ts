@@ -156,7 +156,7 @@ async function sourceChecks(a: Args, doc: any, d: Doc | null, client: GoogleClie
   const result = { manifest: null as Doc | null, diagnostics: [] as Diagnostic[], hasTemplate: false, hasDocument: false };
   const add = (rule: string, severity: "error" | "warn", message: string) => result.diagnostics.push({ rule, severity, label: RULES[rule]!.label, message });
   if (!d) {
-    say("\n== Comparison skipped. No doc.md found. Pass the source doc.md or run from its directory. ==");
+    say("\n== Comparison skipped. No docs/v1 source found. Pass the source doc.md or run from its directory. ==");
     return result;
   }
   if (!doc.title.includes(d.name.split("｜")[0])) {
@@ -199,7 +199,8 @@ function checkOutputs(out: string, source: string, template: string | undefined,
   return pages;
 }
 
-async function check(a: Args, src: string, mdPath: string, client: GoogleClient): Promise<number> {
+async function check(a: Args, src: string, source: string | undefined, client: GoogleClient): Promise<number> {
+  const mdPath = resolve(source ?? "doc.md");
   const did = fileId(src);
   const doc = await client.request("GET", `${DOCS}/${did}`);
   const out = one(a, "--out") ?? join(tmpdir(), `docs_${did.slice(0, 8)}`);
@@ -209,7 +210,8 @@ async function check(a: Args, src: string, mdPath: string, client: GoogleClient)
   writeFileSync(join(out, "document.json"), JSON.stringify(doc));
   writeFileSync(join(out, "text.md"), textOf(doc));
   say(doc.title + "\n");
-  const md = existsSync(mdPath) ? compileDocument(mdPath, renderedOpts(a, mdPath)) : null;
+  const compare = source !== undefined || (nodeFs().exists(mdPath) && discoverDocument(readFileSync(mdPath, "utf8"), mdPath));
+  const md = compare ? compileDocument(mdPath, renderedOpts(a, mdPath)) : null;
   const [font, mono] = await builtFonts(did, [FONT, MONO_DEFAULT], client); // 書体は組んだときのもの（doc.md のテーマではない）
   const comparisons = await sourceChecks(a, doc, md, client);
   const hard = lint(a, doc, comparisons.manifest, font, mono, comparisons) > 0;
@@ -348,7 +350,7 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
     writeFileSync(pos[1]!, await exportDoc(fileId(pos[0]!), kind, client));
     return say(pos[1]!), 0;
   }
-  if (cmd === "check" && (pos.length === 1 || pos.length === 2)) return check(a, pos[0]!, mdPath(1), client);
+  if (cmd === "check" && (pos.length === 1 || pos.length === 2)) return check(a, pos[0]!, pos[1], client);
   if (cmd === "apply") {
     if (pos.some(x => /\.json$/i.test(x))) throw new KumuError("Pass a Markdown file with docs/v1 YAML front matter to kumu-docs apply.");
     const old = pos.find((x) => !/\.md$/i.test(x));

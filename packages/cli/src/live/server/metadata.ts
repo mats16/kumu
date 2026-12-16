@@ -24,8 +24,8 @@ export function saveMetadata(file: string, body: Record<string, unknown>): void 
     throw liveError("Only the name and description can be edited.", "変更できるのは名前と説明だけです");
   if (!lstatSync(file).isFile()) throw liveError("Open the original file to edit it.", "編集するにはリンク先のファイルを開いてください");
   const raw = readFileSync(file, "utf8");
-  if (hash !== sha256(raw))
-    throw liveError("The file changed. Reopen the dialog to try again.", "ファイルが変更されました。画面を閉じて編集し直してください", ConflictError);
+  const conflict = () => liveError("The file changed. Reopen the dialog to try again.", "ファイルが変更されました。画面を閉じて編集し直してください", ConflictError);
+  if (hash !== sha256(raw)) throw conflict();
   const md = /\.md$/i.test(file) ? frontmatter(raw, file) : undefined;
   const data = md?.data ?? JSON.parse(raw);
   if (!name.trim() && name !== data.name)
@@ -33,5 +33,8 @@ export function saveMetadata(file: string, body: Record<string, unknown>): void 
   if (name === data.name && description === (data.description ?? "")) return;
   data.name = name;
   if (description || data.description !== undefined) data.description = description;
-  writeFileAtomic(file, md ? md.update({ name, ...(data.description !== undefined ? { description } : {}) }) : formatJsonLike(data, raw));
+  const updated = md ? md.update({ name, ...(data.description !== undefined ? { description } : {}) }) : formatJsonLike(data, raw);
+  writeFileAtomic(file, updated, () => {
+    if (!lstatSync(file, { throwIfNoEntry: false })?.isFile() || readFileSync(file, "utf8") !== raw) throw conflict();
+  });
 }

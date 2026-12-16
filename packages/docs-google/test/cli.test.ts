@@ -409,6 +409,27 @@ test("check は PDF 取得中にできた原稿へのリンクも書き込み前
   expect(readFileSync(file, "utf8")).toBe(original);
 });
 
+test("check は暗黙の doc.md が一般の Markdown なら照合を省き、明示した原稿は検証する", async () => {
+  const dir = work(), file = join(dir, "doc.md"), out = join(dir, "check");
+  const doc = { title: "題", documentStyle: { pageSize: { width: { magnitude: 595.28 }, height: { magnitude: 841.89 } } }, body: { content: [] } };
+  const api = fakeApi({ get: u => u.endsWith("/documents/id") ? doc : u.includes("/export?") ? "%PDF" : u.includes("appProperties") ? { appProperties: {} } : undefined });
+  const cwd = process.cwd(), path = process.env.PATH;
+  process.chdir(dir);
+  process.env.PATH = "";
+  try {
+    const run = (...files: string[]) => quiet(() => main(["check", "id", ...files, "--out", out], api.client));
+    for (const text of ["# Notes", "---\ntitle: Notes\n---\nBody"]) {
+      writeFileSync(file, text);
+      expect((await run())[1]).toContain("Comparison skipped");
+      expect(existsSync(join(out, "doc.pdf"))).toBe(true);
+      await expect(run("doc.md")).rejects.toThrow();
+      expect(readFileSync(file, "utf8")).toBe(text);
+    }
+    writeFileSync(file, documentSource({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["old.md"] }));
+    await expect(run()).rejects.toThrow("Remove body");
+  } finally { process.chdir(cwd); process.env.PATH = path; }
+});
+
 test("check の API ダンプは document.json として書く", async () => {
   const out = join(work(), "check"), doc = { title: "題", documentStyle: { pageSize: { width: { magnitude: 595.28 }, height: { magnitude: 841.89 } } }, body: { content: [] } };
   const api = fakeApi({ get: (u) => u.endsWith("/documents/id") ? doc : u.includes("/export?") ? "%PDF" : u.includes("appProperties") ? { appProperties: {} } : undefined });

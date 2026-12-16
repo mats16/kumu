@@ -1,8 +1,9 @@
 import { documentSource, frontmatter } from "@kumu/docs-core/frontmatter";
 // kumu live をファイルなしで呼んだときの入力の選び方。
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { Hono } from "hono";
 import { execFileSync } from "node:child_process";
+import * as home from "@kumu/core/home";
 import { existsSync, mkdirSync, symlinkSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -10,6 +11,8 @@ import { compileDeck } from "../src/index.ts";
 import { main } from "../src/cli.ts";
 import { pollLiveFeedback } from "../src/live-feedback.ts";
 import { createInput } from "../src/create-input.ts";
+import { metadata, saveMetadata } from "../src/live/server/metadata.ts";
+import { ConflictError } from "../src/source-file.ts";
 import { servePreview } from "../src/live/server/preview.ts";
 import { listen } from "../src/live/server/listen.ts";
 import { liveInputs, newInputs, pickInPage, type LiveCandidate, type PickData } from "../src/live/server/pick.ts";
@@ -810,6 +813,26 @@ test.skipIf(!existsSync(CHROME))("3 形式の名前と説明だけを変更し�
     }
   } finally { await picker.stop(); await chrome.close(); }
 }, 60_000);
+
+test("ファイル情報の一時ファイルを書いた後の本文変更も上書きしない", () => {
+  const dir = folder({ "doc.md": doc }), file = join(dir, "doc.md");
+  const original = metadata(file)!;
+  const external = documentSource(doc, "別のエディターで保存した本文");
+  const write = home.writeFileAtomic;
+  const saving = spyOn(home, "writeFileAtomic").mockImplementation((path, data, beforeRename) => {
+    write(path, data, () => {
+      writeFileSync(file, external);
+      beforeRename?.();
+    });
+  });
+  try {
+    expect(() => saveMetadata(file, { ...original, name: "更新" })).toThrow(ConflictError);
+  } finally { saving.mockRestore(); }
+  expect(readFileSync(file, "utf8")).toBe(external);
+  expect(readdirSync(dir)).toEqual(["doc.md"]);
+  saveMetadata(file, { ...metadata(file), name: "再試行" });
+  expect(frontmatter(readFileSync(file, "utf8"), file)).toMatchObject({ data: { name: "再試行" }, body: "別のエディターで保存した本文" });
+});
 
 test("ファイル情報の保存では改名を受け付けず、外部変更を上書きしない", async () => {
   const dir = folder({ "canvas.json": validCanvas });

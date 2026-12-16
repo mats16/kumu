@@ -149,8 +149,10 @@ kumu apply doc.md --copyright "…"                                             
 ### 4. Check and look
 
 ```sh
-kumu check <document URL or ID> doc.md [--template <template doc.md>] [--out <folder>]
+kumu check <document URL or ID> [doc.md] [--template <template doc.md>] [--out <folder>]
 ```
+
+Without a source argument, `check` compares against the current folder's `doc.md` only if its YAML front matter declares `apiVersion: docs/v1`. Otherwise it checks the Google document alone. An explicit source must be a valid Docs document.
 
 It writes `document.json`, `text.md`, `doc.pdf` and page images (`p-N.png`) to `--out` (by default a temporary folder it prints), and prints:
 
@@ -159,7 +161,7 @@ It writes `document.json`, `text.md`, `doc.pdf` and page images (`p-N.png`) to `
 - The difference between doc.md and the built document (`-` is doc.md, `+` the document). Anything there means content was lost or changed.
 - With `template` in the front matter and `--template`, the match against the template (every H1 section present and in order, example tables with the same columns, cover and theme).
 
-If the output says `照合をしなかった` or `事実の検査をしなかった`, validation is incomplete even when the exit code is 0 (the facts are checked from the local doc.md, since the Google document keeps no `<!-- facts: … -->`). Correct the source `name` or document selection, or supply the missing source/template file, then rerun `check` and confirm the requested comparisons ran before delivery.
+If the output says `Comparison skipped` or `Facts unchecked`, validation is incomplete even when the exit code is 0 (the facts are checked from the local doc.md, since the Google document keeps no `<!-- facts: … -->`). Correct the source `name` or document selection, or supply the missing source/template file, then rerun `check` and confirm the requested comparisons ran before delivery.
 
 **Open every page image and look at it.** Look at table column widths and wrapping, figure sizes, a figure or table split from its title, headings left at the end of a page, and spacing. Then read `text.md` for missing content or wrong order. After a fix, update the document with `apply` and run `check` again.
 

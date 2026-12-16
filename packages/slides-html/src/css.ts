@@ -9,6 +9,7 @@ const fields = new Set(
   ),
 );
 const sides = ["top", "right", "bottom", "left"];
+const fontFields = ["font-weight", "font-size", "line-height", "font-family"];
 export function fail(message: string): never {
   throw new KumuError(message);
 }
@@ -122,17 +123,21 @@ export function cascade(doc: ReturnType<typeof readHtml>, defaults: Styles) {
     for (const [k, v] of local) vars[k] = v;
     const raw: Styles = Object.create(null),
       values: Styles = Object.create(null);
-    for (const [k, v] of entries) {
+    // 一括指定は個別のプロパティが一つでも採用される場合だけ展開する。
+    for (const [k, v] of entries.reverse()) {
       if (k.startsWith("--")) continue;
+      const keys = k === "margin" || k === "padding" ? sides.map(side => k + "-" + side) : k === "font" ? fontFields : [k];
+      if (keys.every(key => Object.hasOwn(values, key))) continue;
       const val = resolve(v, vars);
       if (k === "margin" || k === "padding") {
         const a = val.split(/\s+/);
         if (a.length > 4) fail("Use one to four pixel lengths for " + k + ".");
-        sides.forEach((side, i) => (values[k + "-" + side] = a[i] ?? a[i % 2] ?? a[0]!));
+        keys.forEach((key, i) => (values[key] ??= a[i] ?? a[i % 2] ?? a[0]!));
       } else if (k === "font") {
         const f = /^(?:(bold|normal|400|700)\s+)?([\d.]+px)(?:\/([\d.]+(?:px)?))?\s+(.+)$/.exec(val);
         if (!f) fail("Use font: 24px/1.2 var(--font-body).");
-        Object.assign(values, { "font-weight": f[1] ?? "400", "font-size": f[2], "line-height": f[3] ?? "1.2", "font-family": f[4] });
+        const parts = [f[1] ?? "400", f[2], f[3] ?? "1.2", f[4]];
+        keys.forEach((key, i) => (values[key] ??= parts[i]!));
       } else {
         raw[k] = v;
         values[k] = val;

@@ -672,3 +672,22 @@ test("条件つき CSS のエラーは未対応の規則を勧めない", () => 
   expect(() => readHtml("/a.html", memoryFs({ "/a.html": '<style media="screen">p{color:red}</style>' + page("<p>Test</p>") })))
     .toThrow(/unconditional CSS/);
 });
+
+test("優先順位で負けた宣言の変数は解決せず、一部が残る一括指定は検証する", async () => {
+  const load = (css: string) => prepareInput("/a.html", { ...options, files: {
+    "/a.html": `<style>${css}</style>` + page('<p class="title" style="padding-left:4px">Text</p>'),
+  } });
+  const d = await load(`
+    .title { padding: 8px; margin: var(--missing); font: var(--missing); }
+    p { color: var(--missing); padding: var(--missing); }
+    p { color: var(--accent); }
+    .title { margin-left:0; margin-right:0; margin-top:0; margin-bottom:0;
+      font-size:24px; font-weight:400; font-family:var(--font-body); line-height:1.2; }
+  `);
+  const p = d.scene.pages[0]!.nodes[0]!;
+  if (p.kind !== "text") throw Error("本文がない");
+  expect(p.paragraphs[0]!.runs[0]!.color.role).toBe("HYPERLINK");
+  expect(d.htmlPages![0]!.root.children[0]).toMatchObject({ style: { "padding-left": "4px", "padding-top": "8px" } });
+  await expect(load("p { padding:var(--missing); padding-top:0 }")).rejects.toThrow(/Missing or cyclic/);
+  await expect(load("p { color:red; color:var(--missing) }")).rejects.toThrow(/Missing or cyclic/);
+});

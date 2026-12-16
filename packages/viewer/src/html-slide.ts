@@ -32,7 +32,7 @@ function build(p: HtmlPart): HTMLElement {
     )
       continue;
     if (!/^[a-zA-Z0-9#.,%() +_-]+$/.test(value) || /(?:url|image|var|attr|paint|element)\s*\(/i.test(value) || (key === "position" && !["relative", "absolute", "static"].includes(value))) continue;
-    e.style.setProperty(key, value);
+    e.style.setProperty(key, key === "font-family" ? `"${value}"` : value);
   }
   if (p.tag === "a" && p.href && /^(#p\d+$|https?:\/\/|mailto:)/i.test(p.href)) {
     e.setAttribute("href", p.href);

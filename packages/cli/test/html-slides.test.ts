@@ -182,3 +182,24 @@ test.skipIf(!existsSync(CHROME))(
   },
   30000,
 );
+
+test.skipIf(!existsSync(CHROME))("数字を含む書体名を単一の CSS 文字列として表示する", async () => {
+  const { toHtml } = await import("@kumu/render/html");
+  const { prepareInput } = await import("@kumu/slides-google/prepare-deck");
+  const dir = mkdtempSync(join(tmpdir(), "kumu-font-"));
+  const chrome = await openChrome(join(dir, "profile"));
+  try {
+    const { scene } = await prepareInput("/a.html", { files: { "/a.html": '<section data-slide id="s"><p>Text</p></section>' }, logWarnings: false });
+    const viewer = join(dir, "index.html");
+    writeFileSync(viewer, toHtml(scene, { fonts: [], htmlPages: [{
+      lang: "en", root: { tag: "section", style: { "font-family": "M PLUS 2" }, children: ["Text"] },
+    }] }));
+    await chrome.open(new URL("file://" + viewer).href);
+    const root = 'document.querySelector(".kumu-html-page")?.shadowRoot?.querySelector("section")';
+    await chrome.until("!!" + root, "HTML の本文が見えない");
+    expect(await chrome.evaluate(`getComputedStyle(${root}).fontFamily`)).toBe('"M PLUS 2"');
+  } finally {
+    await chrome.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 30000);

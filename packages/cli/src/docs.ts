@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { paginateDocument } from "@kumu/docs-core/paginate";
 import { resolveImageSizes } from "@kumu/docs-core/images";
@@ -29,7 +29,7 @@ import { docSections } from "@kumu/docs-core/sections";
 import { lintDocReferences, lintDocument, RULES, suppressDocDiagnostics, type Diagnostic, type SuppressedDiagnostic } from "@kumu/docs-core/lint";
 import { refsDump } from "@kumu/core/refs-dump";
 import { compileDocument, compileDocumentWithManifest, type CompileDocumentOptions } from "@kumu/docs-core/compile-document";
-import { documentSource } from "@kumu/docs-core/frontmatter";
+import { discoverDocument, documentSource } from "@kumu/docs-core/frontmatter";
 import { documentSchema, documentBrief } from "@kumu/docs-core/schema";
 import { formatOrigin } from "@kumu/core/origin";
 import { API_VERSION, DEFAULT_NOTE, readDocTheme, STANDARD, themeIndex } from "@kumu/docs-core/theme";
@@ -183,10 +183,28 @@ async function sourceChecks(a: Args, doc: any, d: Doc | null, client: GoogleClie
   return result;
 }
 
+function checkOutputs(out: string, source: string, template: string | undefined, phase: "initial" | "pdf") {
+  const pages = existsSync(out) ? readdirSync(out).filter(f => /^p-\d+\.png$/.test(f)) : [];
+  const inputs = [source, template].map(file => file && statSync(file, { bigint: true, throwIfNoEntry: false }));
+  const files = phase === "initial" ? ["document.json", "text.md", "doc.pdf"] : ["doc.pdf"];
+  for (const name of [...files, ...pages]) {
+    const path = join(out, name);
+    const target = statSync(path, { bigint: true, throwIfNoEntry: false });
+    // 同じ実体へのハードリンクも書き込み前に検出する。
+    if (!target) continue;
+    if (inputs.some(input => input && input.dev === target.dev && input.ino === target.ino) ||
+        (name === "text.md" && discoverDocument(readFileSync(path, "utf8"), path)))
+      throw new KumuError(`check would overwrite an input file at ${path}. Choose a separate --out directory.`);
+  }
+  return pages;
+}
+
 async function check(a: Args, src: string, mdPath: string, client: GoogleClient): Promise<number> {
   const did = fileId(src);
   const doc = await client.request("GET", `${DOCS}/${did}`);
   const out = one(a, "--out") ?? join(tmpdir(), `docs_${did.slice(0, 8)}`);
+  const template = one(a, "--template");
+  checkOutputs(out, mdPath, template, "initial");
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "document.json"), JSON.stringify(doc));
   writeFileSync(join(out, "text.md"), textOf(doc));
@@ -195,8 +213,9 @@ async function check(a: Args, src: string, mdPath: string, client: GoogleClient)
   const [font, mono] = await builtFonts(did, [FONT, MONO_DEFAULT], client); // 書体は組んだときのもの（doc.md のテーマではない）
   const comparisons = await sourceChecks(a, doc, md, client);
   const hard = lint(a, doc, comparisons.manifest, font, mono, comparisons) > 0;
-  for (const f of readdirSync(out)) if (/^p-\d+\.png$/.test(f)) rmSync(join(out, f));
-  writeFileSync(join(out, "doc.pdf"), await exportDoc(did, "pdf", client));
+  const pdf = await exportDoc(did, "pdf", client);
+  for (const f of checkOutputs(out, mdPath, template, "pdf")) rmSync(join(out, f));
+  writeFileSync(join(out, "doc.pdf"), pdf);
   let pages = 0;
   if (has("pdftoppm")) { // Google が描いたページ（A4 で 910 × 1286）
     spawnSync("pdftoppm", ["-png", "-r", "110", join(out, "doc.pdf"), join(out, "p")], { stdio: "inherit" });

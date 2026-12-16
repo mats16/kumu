@@ -122,3 +122,12 @@ test("保存時に閉じ区切りへ変わる YAML の開始記号は読み込�
     body: "本文\n---\n続き",
   });
 });
+
+test("説明内の Unicode 改行で囲まれた --- は保存後も本文の区切りにならない", () => {
+  const remote = { google: { fileId: "original" } };
+  for (const sep of ["\u2028", "\u2029"]) {
+    const description = `要旨${sep}---${sep}補足`;
+    const saved = frontmatter(manifest({ description: "旧", remote }), "doc.md").update({ description });
+    expect(frontmatter(saved, "doc.md")).toMatchObject({ data: { description, remote }, body: "本文" });
+  }
+});

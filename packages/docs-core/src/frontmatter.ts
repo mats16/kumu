@@ -14,8 +14,8 @@ export function discoverDocument(raw: string, file: string) {
 }
 
 function parseFrontmatter(raw: string, file: string, discover: boolean) {
-  const match = /^(\uFEFF?---[ \t]*\r?\n)([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m.exec(raw);
-  if (!match || match.index !== 0) {
+  const match = /^(\uFEFF?---[ \t]*\r?\n)([\s\S]*?)(?<=\n)---[ \t]*(?:\r?\n|$)/.exec(raw);
+  if (!match) {
     if (discover && (!/^\uFEFF?---[ \t]*\r?\n/.test(raw) || parseDocument(raw).get("apiVersion") !== "docs/v1")) return;
     throw new KumuError(`${file}: Start the Markdown document with YAML front matter between --- lines (apiVersion: docs/v1, kind: document, name: ...).`, { file, pointer: "", line: 1 });
   }

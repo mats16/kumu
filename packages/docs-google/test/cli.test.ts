@@ -2,7 +2,7 @@ import { documentSource, frontmatter } from "@kumu/docs-core/frontmatter";
 // 文書の入口・引数・Google 書き込み前の検証。
 import { afterEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { main as kumu } from "@kumu/cli";
@@ -382,6 +382,31 @@ test.each(["check", "file", "api"].flatMap((mode) => [true, false].map((cached) 
     expect(readFileSync(image)).toEqual(png);
     expect(cached ? existsSync(log) : readFileSync(log, "utf8")).toBe(cached ? false : "rendered\n");
   } finally { process.env.PATH = old; }
+});
+
+test.each(["source", "template", "link", "other"])("check は出力と重なる原稿を上書きしない（%s）", async mode => {
+  const out = work(), file = join(out, mode === "link" ? "report.md" : "text.md");
+  writeDocument(file, { name: "題" }, "未公開の原稿");
+  const original = readFileSync(file, "utf8");
+  if (mode === "link") linkSync(file, join(out, "document.json"));
+  const api = fakeApi({ get: () => ({ title: "題", body: { content: [] } }) });
+  const input = mode === "template" ? ["--template", file] : mode === "other" ? [] : [file];
+  await expect(kumu(["check", "id", ...input, "--out", out], api.client)).rejects.toThrow("Choose a separate --out directory");
+  expect(readFileSync(file, "utf8")).toBe(original);
+  expect(existsSync(join(out, "document.json"))).toBe(mode === "link");
+});
+
+test("check は PDF 取得中にできた原稿へのリンクも書き込み前に検出する", async () => {
+  const out = work(), file = join(out, "doc.md");
+  writeDocument(file, { name: "題" }, "未公開の原稿");
+  const original = readFileSync(file, "utf8");
+  const api = fakeApi({ get: (url) => {
+    if (url.includes("/export?")) { linkSync(file, join(out, "doc.pdf")); return "%PDF"; }
+    if (url.includes("appProperties")) return { appProperties: {} };
+    return { title: "別の文書", documentStyle: { pageSize: { width: { magnitude: 595.28 }, height: { magnitude: 841.89 } } }, body: { content: [] } };
+  } });
+  await expect(quiet(() => main(["check", "id", file, "--out", out], api.client))).rejects.toThrow("Choose a separate --out directory");
+  expect(readFileSync(file, "utf8")).toBe(original);
 });
 
 test("check の API ダンプは document.json として書く", async () => {

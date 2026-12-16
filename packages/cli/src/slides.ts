@@ -26,7 +26,7 @@ import { thumbnails } from "@kumu/slides-google/google/thumbnails";
 import { compare } from "@kumu/slides-google/compare/compare";
 import { googleReference } from "@kumu/slides-google/google/reference";
 import { readReference } from "@kumu/slides-google/compare/reference";
-import { sceneFonts as fontsFor, imageResolver } from "@kumu/render/html";
+import { sceneFonts, imageResolver } from "@kumu/render/html";
 import { htmlLoaded, loadedViewerInput } from "@kumu/slides-google/html-deck";
 import { renderChanged, renderImages } from "@kumu/render/raster";
 import { refsSchema } from "@kumu/core/references";
@@ -41,7 +41,11 @@ import { listPages } from "./slide-pages.ts";
 import { lintSlides } from "./slide-lint.ts";
 import { publishSlides } from "./slide-publish.ts";
 
-const sceneFonts = (scene: SceneDeck, selection?: number[]) => fontsFor(fontsCacheDir(), scene, selection);
+async function sceneAssets(scene: SceneDeck, selection?: number[]) {
+  const selected = selection ? new Set(selection) : undefined;
+  const source = selected ? { ...scene, pages: scene.pages.filter((_, i) => selected.has(i + 1)) } : scene;
+  return { fonts: await sceneFonts(fontsCacheDir(), source), resolveImage: await imageResolver(source) };
+}
 
 export async function main(argv = process.argv.slice(2), providedClient?: GoogleClient, o: PreviewStartOptions & { iconsCacheFile?: string } = {}): Promise<void> {
   if (argv[0] === "--version") return out(version);
@@ -88,7 +92,7 @@ export async function main(argv = process.argv.slice(2), providedClient?: Google
       const { scene, htmlPages } = await prepareInput(a.pos[1]!, slideLoadOptions(a), undefined, undefined, size(a) === "large" ? 2 : 1);
       const selected = pages(a);
       const warnings: string[] = [];
-      const o = { size: size(a), pages: selected, fonts: await sceneFonts(scene, selected), resolveImage: await imageResolver(scene), warnings: htmlPages ? warnings : undefined };
+      const o = { size: size(a), pages: selected, ...await sceneAssets(scene, selected), warnings: htmlPages ? warnings : undefined };
       const result = a.bools.has("--base64")
         ? await renderImages(scene, o)
         : await renderChanged(scene, { ...o, out: outDir(a), version: htmlPages ? version + "/html" : version, all: !a.bools.has("--changed") });
@@ -134,7 +138,7 @@ export async function main(argv = process.argv.slice(2), providedClient?: Google
       const ref = saved ? readReference(saved, pages(a)) : await googleReference(fileId(pid!), { size: size(a), pages: pages(a), out: join(dir, "google", size(a)), client });
       const tol = one(a, "--tolerance");
       if (tol !== undefined && !(Number(tol) >= 0 && Number(tol) < 1)) throw new KumuError(`--tolerance must be a fraction of page width or height in [0, 1). Received: ${tol}`);
-      return out(await compare({ scene, presentation: p }, ref, { fonts: await sceneFonts(scene, ref.images.map((r) => r.page)), resolveImage: await imageResolver(scene), tolerance: tol === undefined ? undefined : Number(tol), browser: one(a, "--browser"), out: dir, text: a.bools.has("--text") }));
+      return out(await compare({ scene, presentation: p }, ref, { ...await sceneAssets(scene, ref.images.map((r) => r.page)), tolerance: tol === undefined ? undefined : Number(tol), browser: one(a, "--browser"), out: dir, text: a.bools.has("--text") }));
     }
     case "update":
       if (a.pos.length > 1) throw new KumuError(`update takes no arguments (received ${a.pos.slice(1).join(" ")}). To install a specific version, pass KUMU_VERSION to install.sh`);

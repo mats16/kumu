@@ -62,6 +62,17 @@ Start with [navy](../examples/html/navy.css), [blue](../examples/html/blue.css) 
 - Headings, paragraphs, unordered lists, bold, italic, underline, strikethrough, code and links stay editable. Use inline content inside `li`. Set explicit sizes for headings. Set line height on the paragraph or cell. Inline formatting takes individual font properties such as `font-size` and `font-weight`. A unitless line height scales with the font. With a fixed pixel line height, split lines of different maximum font sizes into separate paragraphs. Use `br` for a hard break and `aside data-notes` for notes. The layout engine uses font metrics and BudouX for Japanese. Wrap bare text in a paragraph when mixing it with blocks. Links can point to a slide ID, HTTPS, HTTP or mailto.
 - Use rectangular tables with equal columns and unmerged cells. Row groups, rows and cells accept solid fills. Extra table height is shared equally between rows. Cells use fixed insets and do not accept custom padding or borders. Other blocks accept solid fills, uniform solid borders and a single corner radius. Put local PNG or JPEG files below the HTML directory. Give images and SVG explicit dimensions. Simple SVG geometry and two-color linear gradients at multiples of 90 degrees export as PNG. Keep text outside SVG so it stays editable. Scripts, event handlers, remote images and arbitrary subtree rasterization are unsupported.
 
+## Icons
+
+Use an [Iconify](https://icon-sets.iconify.design/) name in `data-icon` on a block image. Omit `src`. Set width and height as for other images. Single-color icons inherit CSS `color`. Use `alt=""` for decoration. Without `alt`, the icon name becomes the alternative text.
+
+```html
+<img data-icon="tabler:database" alt="Database"
+     style="position:absolute;left:64px;top:180px;width:48px;height:48px;color:var(--accent)">
+```
+
+Live loads SVG from Iconify in the browser. WebP and standalone HTML use cached PNGs from wsrv.nl and need network access on a cache miss. If an icon cannot be fetched, WebP rendering warns on stderr and draws a placeholder. Standalone HTML export stops on a missing icon and embeds all icons for offline viewing. Google Slides imports each icon as an image.
+
 ## Google Slides
 
 A standalone HTML file is enough for local checks, Live and publishing. The optional head below sets the deck name, Drive description and theme. Omit the description to preserve an existing one. The optional `kumu-theme` selects a built-in palette. Use a stylesheet link for CSS. The older `kumu-theme-file` takes a JSON theme path.

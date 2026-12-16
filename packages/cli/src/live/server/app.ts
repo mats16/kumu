@@ -13,7 +13,7 @@ import * as bundled from "../web.gen.ts";
 export type LiveWeb = { readonly LIVE_JS: string; readonly LIVE_CSS: string; readonly revision?: string };
 
 /** live の画面の CSP。画面は /assets から読み、書体は Google Fonts から読む（Canvas の画像の書き出しは書体を fetch する）。 */
-export const CSP = "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://fonts.gstatic.com";
+export const CSP = "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://api.iconify.design; connect-src 'self' https://fonts.gstatic.com";
 
 /** 同じ API を外部 Agent と両言語のタブが使うため、応答時に表示言語を選ぶ。 */
 export function liveError(en: string, ja: string, Type = KumuError) {

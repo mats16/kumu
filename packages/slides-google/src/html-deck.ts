@@ -1,11 +1,13 @@
 // 組んだデッキ（JSON → SceneDeck）を index.html にする入口のうち、組む・lint を使う部分（CLI と Node 向けの入口だけが使う）。
 // 描く部品（toHtml・書体・画像）は html.ts にある。
+import { iconify } from "@kumu/core/icons";
+import { KumuError } from "@kumu/core/errors";
 import { fontsCacheDir } from "@kumu/core/home";
 import type { CompileOptions } from "@kumu/slides-core/compile-deck";
 import type { DeckInput } from "@kumu/slides-core/layout/compile-scene";
 import { prepareInput, type LoadedDeck, type PreparedDeck, encodePreparedDeck } from "./prepare-deck.ts";
 import { sceneFonts, imageResolver, toHtml, viewerInput } from "@kumu/render/html";
-import type { ViewerInput } from "@kumu/render/viewer-input";
+import type { HtmlPart, ViewerInput } from "@kumu/render/viewer-input";
 import { fontMetrics, type FontFile } from "@kumu/render/raster";
 import { sceneDiagnostics } from "./lint-deck.ts";
 
@@ -32,5 +34,19 @@ export async function loadedViewerInput(input: LoadedDeck | PreparedDeck, o: Htm
 /** 組んだデッキ l の index.html の中身（serve は読み込んだファイルを見張るので、組むのと分ける） */
 export async function htmlLoaded(input: LoadedDeck | PreparedDeck, o: HtmlOptions = {}): Promise<string> {
   const { input: v, fonts, title } = await loadedViewerInput(input, o);
-  return toHtml(v.deck, { htmlPages:v.htmlPages, fonts, title, resolveImage: (u) => v.images?.[u] ?? null, diagnostics: v.diagnostics, suppressed: v.suppressed, webFonts: o.webFonts });
+  if (v.htmlPages) {
+    const resolve = await imageResolver(v.deck, undefined, undefined, { iconsDir: o.iconsDir, iconsOnly: true });
+    function embed(part: HtmlPart): HtmlPart {
+      if (part.icon) {
+        const { icon, ...image } = part;
+        const src = resolve(iconify(icon.name, icon.color));
+        if (!src?.startsWith("data:image/png;base64,"))
+          throw new KumuError(`Could not embed icon ${icon.name}. Check the Iconify name and network connection.`);
+        return { ...image, src };
+      }
+      return { ...part, children: part.children.map(c => typeof c === "string" ? c : embed(c)) };
+    }
+    v.htmlPages = v.htmlPages.map(page => ({ ...page, root: embed(page.root) }));
+  }
+  return toHtml(v.deck, { htmlPages: v.htmlPages, fonts, title, resolveImage: (u) => v.images?.[u] ?? null, diagnostics: v.diagnostics, suppressed: v.suppressed, webFonts: o.webFonts });
 }

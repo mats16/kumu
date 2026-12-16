@@ -8,17 +8,18 @@ Save this as `slides.html` in UTF-8.
 <!doctype html>
 <html lang="en">
 <style>
-  :root { --accent: #006657; --corner-radius: 16px }
+  :root { --inverse-accent: #B8F5E5; --corner-radius: 16px }
+  section { background: var(--inverse); color: var(--ON_INVERSE); font-size: 36px }
   section > * { position: absolute; left: 64px; width: 1152px; min-height: 80px }
-  h1 { top: 64px; color: var(--accent); font-size: 44px }
-  article { top: 192px; width: 560px; padding: 32px; background: var(--panel); border-radius: var(--corner-radius) }
-  h2 { font-size: 32px; margin-bottom: 16px }
+  h1 { top: 64px; color: var(--inverse-accent); font-size: 56px }
+  article { top: 244px; width: 560px; padding: 48px; background: var(--inverse-block); border-radius: var(--corner-radius) }
+  h2 { font-size: 48px; margin-bottom: 16px }
   #next { left: 656px }
 </style>
 <section data-slide id="coverage">
   <h1>Service coverage</h1>
   <article id="today"><h2>Today</h2><p>Four regions</p></article>
-  <article id="next"><h2>June</h2><p>Two <strong>more</strong> regions</p></article>
+  <article id="next"><h2>June</h2><p><strong>Six</strong> regions</p></article>
   <aside data-notes>Explain the definition of a region.</aside>
 </section>
 </html>
@@ -36,7 +37,7 @@ Live displays the HTML and reloads saved edits. Click a block, image or table ce
 
 ## CSS themes
 
-The [two-page example](../examples/html/slides.html) uses [layout.css](../examples/html/layout.css) for spacing, headings, cards and dark pages. Put the files together in the HTML directory. Stylesheets and inline styles apply in document order. Live watches the linked files. Local UTF-8 files below that directory are supported. External URLs, CSS resource URLs, imports and web font declarations are unsupported.
+The [two-page example](../examples/html/slides.html) illustrates [visual hierarchy](visual-design.md#visual-hierarchy) and uses [layout.css](../examples/html/layout.css) for spacing, headings, cards and dark pages. Put the files together in the HTML directory. Stylesheets and inline styles apply in document order. Live watches the linked files. Local UTF-8 files below that directory are supported. External URLs, CSS resource URLs, imports and web font declarations are unsupported.
 
 ```html
 <link rel="stylesheet" href="theme.css">

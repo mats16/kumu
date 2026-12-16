@@ -4,10 +4,22 @@ What a visual choice on a page does and what it costs, for the choices lint cann
 
 ## Contents
 
+- [Visual hierarchy](#visual-hierarchy)
 - [Text sizes](#text-sizes)
 - [Numbers](#numbers)
 - [Kickers, takeaway bands and labels](#kickers-takeaway-bands-and-labels)
 - [Alignment and boxes](#alignment-and-boxes)
+
+## Visual hierarchy
+
+The [two-page example](../examples/html/slides.html) shows how the same theme can express two different relationships.
+
+- **One result with context.** On the coverage page, “Six regions” gets the largest type. The smaller line directly below gives the baseline. Putting each in an equal panel would make the reader compare them to find the result. The large type costs line length, so the unit stays with the number and the explanation has its own line.
+- **Two dates of equal importance.** On the schedule page, matching panels give each date the same weight. Matching left insets and heading margins put the route names on the same line across panels. If one heading wraps, the panels can still align while the names drift apart.
+- **A visible hierarchy without decoration.** Imagine removing the fills, borders and icons from the rendered page. Which words still belong together? A small gap within a group and a larger gap between groups can replace a box. Keep a boundary that resolves ambiguity, such as which route belongs to which date.
+- **Color with a purpose.** On the dark page, the result and the link share the theme’s inverse accent. Size distinguishes the result and the underline identifies the link. At thumbnail size, check whether a repeated badge or colored panel attracts attention before the result. Reducing its area can preserve text contrast while making it quieter.
+
+These are visual judgments. A clean lint result cannot tell whether two items deserve equal weight.
 
 ## Text sizes
 

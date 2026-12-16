@@ -2,7 +2,7 @@
  "apiVersion": "slides/v1",
  "kind": "page",
  "title": "文書の本文は Markdown で書く",
- "lead": "文書名と本文ファイルの順番を doc.json に書き、文章は body.md で編集する。",
+ "lead": "先頭の YAML に文書名と表題を指定し、その下に本文を書く。",
  "body": [
   {
    "type": "row",
@@ -10,13 +10,13 @@
    "items": [
     {
      "type": "code",
-     "title": "doc.json",
-     "code": "{\n  \"apiVersion\": \"docs/v1\",\n  \"kind\": \"document\",\n  \"name\": \"Orders\",\n  \"title\": \"注文処理\",\n  \"body\": [\"body.md\"]\n}",
+     "title": "doc.md (1/2)",
+     "code": "---\napiVersion: docs/v1\nkind: document\nname: Orders\ntitle: 注文処理\n---",
      "fontSize": 14
     },
     {
      "type": "code",
-     "title": "body.md",
+     "title": "doc.md (2/2)",
      "code": "# 注文の確認\n\n出荷前に注文内容を確認する。\n\n- 住所の確認\n- 在庫の確認",
      "fontSize": 14
     }

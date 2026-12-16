@@ -1,3 +1,4 @@
+import { documentSource } from "../src/frontmatter.ts";
 import { lintDocument, lintParagraphs } from "../src/lint.ts";
 import { expect, test } from "bun:test";
 import type { SceneDeck } from "@kumu/core/scene";
@@ -33,9 +34,9 @@ test("図の題は文書の言語に従い、幅の指摘は同じ規則 ID と�
 });
 
 test("テンプレート照合は環境非依存の原稿だけで動く", () => {
-  const source = (body: string) => compileDocument("doc.json", { fs: memoryFs({ "doc.json": JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] }), "body.md": body }) });
+  const source = (body: string) => compileDocument("doc.md", { fs: memoryFs({ "doc.md": documentSource({ apiVersion: "docs/v1", kind: "document", name: "題" }, body) }) });
   const tpl = source("# 要旨\n\n# 対応\n\n本文\n");
-  expect(conform(source("# 要旨\n\n本文\n"), tpl)[0]).toContain('Missing template section "対応". To intentionally omit it, list it in omit in doc.json.');
+  expect(conform(source("# 要旨\n\n本文\n"), tpl)[0]).toContain('Missing template section "対応". To intentionally omit it, list it in omit in doc.md.');
 });
 
 test("省略する節と表の列は、比較用の符号化や書式を除いた表示文字で照合する", () => {
@@ -43,7 +44,7 @@ test("省略する節と表の列は、比較用の符号化や書式を除い�
     const source = new Doc("原稿", { theme: defaultTheme() }), template = new Doc("型", { theme: defaultTheme() });
     template.h1(heading!);
     source.meta.omit = [name!];
-    expect(conform(source, template)).toEqual([[], [`Missing template section "${name}" (listed in omit in doc.json)`]]);
+    expect(conform(source, template)).toEqual([[], [`Missing template section "${name}" (listed in omit in doc.md)`]]);
   }
   const source = new Doc("原稿", { theme: defaultTheme() }), template = new Doc("型", { theme: defaultTheme() });
   template.h1("**節**"); template.table([["[会社名]"]]);
@@ -62,7 +63,7 @@ test("札と書き手への注記は表示文字で検出し、リンク内の�
 });
 
 test("表の見出しの札は改行を含む空でない値に合い、固定部分は一致させる", () => {
-  const source = (header: string) => compileDocument("doc.json", { fs: memoryFs({ "doc.json": JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["body.md"] }), "body.md": `# 節\n\n| ${header} |\n|---|\n` }) });
+  const source = (header: string) => compileDocument("doc.md", { fs: memoryFs({ "doc.md": documentSource({ apiVersion: "docs/v1", kind: "document", name: "題" }, `# 節\n\n| ${header} |\n|---|\n`) }) });
   for (const [template, header, matches] of [
     ["[Company]", "Acme<br>Japan", true],
     ["Company ([Company]).", "Company (Acme<br>Japan).", true],

@@ -90,7 +90,7 @@ Copy this checklist and check off each step as you go.
   | Sources, facts, `verifiedAt`, `kumu refs-dump` and `kumu refs-merge` | [kumu-core ledgers](../kumu-core/references/ledger.md) |
   | Find earlier sources with `kumu search --kind refs` | [kumu-core search](../kumu-core/references/search.md#ledger-results) |
   | `refs` in deck.json, `factIds` and `citation` on a page, `--external` | [authoring.md](references/authoring.md#sources-and-facts-refs-factids-citation) |
-  | `refs` in doc.json, `<!-- facts: … -->` under a heading | the kumu-docs skill |
+  | `refs` in doc.md, `<!-- facts: … -->` under a heading | the kumu-docs skill |
 
 ### 2. Write the JSON
 

@@ -8,9 +8,9 @@ import { BRAND_FLAGS } from "./config.ts";
 export const USAGE = `usage: kumu <command> [arguments] [options]
 
 Create slides, documents and canvas boards from local files.
-The manifest's apiVersion selects the format: slides/v1, docs/v1, canvas/v1 or refs/v1.
+The apiVersion in JSON or Markdown front matter selects the format: slides/v1, docs/v1, canvas/v1 or refs/v1.
 Run kumu <command> --help for options. Shared commands default to slide help.
-Include an existing manifest for its format, e.g. kumu render doc.json --help.
+Include an existing source file for its format, e.g. kumu render doc.md --help.
 
 Author and preview
   schema       Print the JSON schema for slides (default), docs, canvas or refs.
@@ -57,7 +57,7 @@ Examples
   kumu lint deck.json --brief
   kumu render deck.json --pages 1,3 --out preview
   kumu live canvas.json --no-open --feedback
-  kumu html doc.json --out preview
+  kumu html doc.md --out preview
 
 Read results and lint findings on stdout. Check stderr for warnings, errors and lint summaries even on exit 0.
 Exit codes: 0 success, 1 check failed, 2 command could not run.`;
@@ -77,7 +77,7 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       Releases and SHA256SUMS. npm, Bun, uv, pipx and virtualenv pip run their own updater. Temporary runners
       and project dependencies get instructions instead.
 
-    copy-template <template-doc.json> --out <dir>
+    copy-template <template-doc.md> --out <dir>
       Copy a document template, Markdown and local images without the Google destination. Never overwrite files.
     schema [slides|docs|canvas|refs] [--brief] [--composer <name|path>]
       Print JSON Schema for the selected format. Slides (default) and docs support --brief.
@@ -91,7 +91,7 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       Use --brief for one line per finding. Exit 1 for reported errors. Use --external for an external audience
       and --no-suppress to ignore suppressions. A refs/v1 ledger alone checks all facts, including unused ones.
       ${LINT_HOOK_HELP}
-    refs-dump <deck.json|doc.json|ledger> [--pages 3,5]
+    refs-dump <deck.json|doc.md|ledger> [--pages 3,5]
       Print Markdown for reviewing facts, evidence, sources and page JSON (including notes) or document sections.
       Includes ledger-only ref/* checks. It does not judge whether sources support claims. No Google requests,
       fonts or diagrams. Docs checks local images. A ledger alone omits pages. For slides, --pages limits the
@@ -125,7 +125,7 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
     variants <deck.json> ([--target <file#pointer>] [--candidates <JSON|->] --out <dir> | --apply <manifest.json> --variant <ID>)
       Write a comparison HTML file and manifest.json. Supply candidates as JSON or use - for stdin.
       Without candidates, generate up to three alternatives. Apply a variant by ID or restore the original with ID original.
-    live [slides.html|deck.json|canvas.json|doc.json | --root-dir <dir>] [--port <number>] [--no-open] [--claude | --feedback]
+    live [slides.html|deck.json|canvas.json|doc.md | --root-dir <dir>] [--port <number>] [--no-open] [--claude | --feedback]
       Open slides with live reload, element selection in chat and windowed or full-screen slideshows.
       Omit the file to browse, search or create files at /. New slides use a single slides.html file.
       JSON decks also support variant comparison and undo. HTML opens in preview mode with --feedback.
@@ -133,7 +133,7 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       Only the picker uses --root-dir. It creates the specified folder if missing.
       Without the flag, it uses KUMU_ROOT_DIR or the current folder.
       Open picker links in separate tabs. Paths such as /slides/team/slides.html are relative to the picker root.
-      Choose Document to create doc.json and a Markdown body file with an outline and chat.
+      Choose Document to create doc.md with YAML front matter and open it with an outline and chat.
       Use --no-open to print the URL without launching a browser. Only /slides and /canvas support --feedback.
       By default, --claude uses the Claude Agent SDK to edit files directly and run tools with your permissions.
       With --feedback, run in the background and follow the next command in stdout JSON to receive instructions,
@@ -235,8 +235,8 @@ export function helpOf(cmd: string): string {
 function unknownCommand(cmd: string): KumuError {
   if (cmd === "refs-search") return new KumuError("Use kumu search --kind refs <query> [dir|ledger]... instead of refs-search");
   if (cmd === "build") return new KumuError("Replace kumu build with kumu apply and keep the same arguments.");
-  if (cmd === "init") return new KumuError("Use kumu configure for user settings or kumu copy-template <doc.json> --out <dir> to copy a document template.");
-  if (cmd === "check") return new KumuError("check requires a doc.json with apiVersion: docs/v1. Run kumu check <document> doc.json");
+  if (cmd === "init") return new KumuError("Use kumu configure for user settings or kumu copy-template <doc.md> --out <dir> to copy a document template.");
+  if (cmd === "check") return new KumuError("check requires a doc.md with apiVersion: docs/v1. Run kumu check <document> doc.md");
   const names = Object.keys(UNIFIED_COMMANDS);
   const near = cmd === "serve" ? "live" : nearKey(cmd, names);
   return new KumuError(`Unknown command: ${cmd}${near ? ` (did you mean ${near}?)` : ""}. Available commands: ${names.join(", ")} (kumu --help)`);

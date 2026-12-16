@@ -19,7 +19,7 @@ kumu new FOLDER_ID "注文処理の説明" deck.json --copyright "© Example"
 ```
 
 ```sh
-kumu new FOLDER_ID "注文確認の手順" doc.json --copyright "© Example"
+kumu new FOLDER_ID "注文確認の手順" doc.md --copyright "© Example"
 ```
 
 ## スライドを更新する
@@ -37,11 +37,11 @@ kumu thumbnails SLIDES_URL --out google-images
 
 ## 文書を更新する
 
-`apply` は本文全体を置き換える場合があります。オンラインでの変更を先に Markdown に取り込み、`doc.json` の更新先を確認します。`DOC_URL` は作成時の URL に置き換えます。
+`apply` は本文全体を置き換える場合があります。オンラインでの変更を先に Markdown に取り込み、`doc.md` の更新先を確認します。`DOC_URL` は作成時の URL に置き換えます。
 
 ```sh
-kumu apply doc.json --copyright "© Example"
-kumu check DOC_URL doc.json --out google-check
+kumu apply doc.md --copyright "© Example"
+kumu check DOC_URL doc.md --out google-check
 ```
 
 PDF で改ページを確認します。検査や復旧については英語の [Google スライド](../../kumu-slides/references/google-slides.md)と[文書ガイド](../../kumu-docs/SKILL.md)に詳細があります。

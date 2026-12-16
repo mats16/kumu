@@ -20,13 +20,13 @@ const NSTYLES = Object.keys(T.styles).length;
 const run = (t: string, st: object = {}) => ({ textRun: { content: t, textStyle: st } });
 const para = (els: object[], ps: object = {}) => ({ paragraph: { elements: els, paragraphStyle: { namedStyleType: "NORMAL_TEXT", ...ps } } });
 
-describe("doc.json と組んだ文書の照合", () => {
+describe("doc.md と組んだ文書の照合", () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-docs-check-"));
-  const md = join(dir, "doc.json");
+  const md = join(dir, "doc.md");
   writeDocument(md, {"name":"試し｜Internal Only","template":"t","apiVersion":"docs/v1","kind":"document"}, "<!-- 覚え書き -->\n# 1. 要旨\n\n一文目です。\n二文目は **太字** と [リンク](https://a.b/c) と <mark>赤</mark> です。\n\nUnity\nCatalog\n\n- 一つ目\n  - 二段目\n    の続き\n\n1. 番号\n\n> 引用<br>二行目\n\n表: 比べる {widths: 1 3}\n| 項目 | 中身 \\| 縦線 |\n|---|---|\n| a<br>b |  |\n\n出典: [docs](https://d)\n\n![構成](https://x/y.png){width=100}\n\n```\na = 1\n```\n\n\\newpage\n");
   const d = compileDocument(md, { fs: nodeFs() });
 
-  test("doc.json の塊", () => {
+  test("doc.md の塊", () => {
     expect(d.blocks.map((b) => b.kind)).toEqual(["heading", "paragraph", "paragraph", "list", "list", "quote", "table", "citation", "image", "code", "pageBreak"]);
     expect(d.blocks[2]).toHaveProperty("runs", [["Unity Catalog", {}]]);
     const list = d.blocks[3];
@@ -115,7 +115,7 @@ describe("doc.json と組んだ文書の照合", () => {
     expect(soft).toEqual([]);
     d2.meta.omit = ["2. 範囲"];
     d2.blocks = d2.blocks.slice(0, 2);
-    expect(conform(d2, t)).toEqual([[], ['Missing template section "2. 範囲" (listed in omit in doc.json)']]);
+    expect(conform(d2, t)).toEqual([[], ['Missing template section "2. 範囲" (listed in omit in doc.md)']]);
   });
 
   test("文字の強調タグと強調の書式を照合で区別する", () => {

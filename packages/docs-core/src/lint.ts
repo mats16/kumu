@@ -87,7 +87,7 @@ export type LintResult = {
   perLine: number;
 };
 export type LintOptions = {
-  /** テンプレートから書いた文書（doc.json の template: か original:）。節の順はテンプレートが決めるので、冒頭の要旨を見ない */
+  /** テンプレートから書いた文書（doc.md の template: か original:）。節の順はテンプレートが決めるので、冒頭の要旨を見ない */
   template?: boolean;
   /** 組んだときの本文と等幅の書体（build が残したもの） */
   font?: string;
@@ -228,7 +228,7 @@ export function lintParagraphs(paras: readonly LintParagraph[], width: number, s
   return { diagnostics: out, outline: firsts, bodyChars: body, perLine };
 }
 
-/** 台帳（doc.json の refs）と節の紐付けで決まる ref/* の規則。Slides のページと同じ判定（@kumu/core/reference-lint）を節ごとに使う */
+/** 台帳（doc.md の refs）と節の紐付けで決まる ref/* の規則。Slides のページと同じ判定（@kumu/core/reference-lint）を節ごとに使う */
 export function lintDocReferences(doc: DocumentIR, o: { external?: boolean; today?: string } = {}): Diagnostic[] {
   if (!doc.refs) return [];
   return docSections(doc).flatMap((sec) => lintReferences({ scope: doc.refs!, ...(sec.factIds ? { factIds: sec.factIds } : {}) }, sec.text, { ...o, links: sec.links, bind: "the section's <!-- facts: … -->" })
@@ -264,7 +264,7 @@ export function lintDocument(doc: DocumentIR, o: { external?: boolean; today?: s
 const LAYOUT_RULES = new Set(["layout/page-heading", "layout/page-overflow", "layout/page-gap"]);
 const SOURCE_RULES = new Set(["build/warning", "build/diagram-unrendered", "layout/image-unavailable"]);
 
-/** doc.json の suppress を指摘へ適用し、残す指摘（未使用 suppress の警告を含む）と抑制した指摘に分ける。 */
+/** doc.md の suppress を指摘へ適用し、残す指摘（未使用 suppress の警告を含む）と抑制した指摘に分ける。 */
 export function suppressDocDiagnostics(
   diagnostics: readonly Diagnostic[],
   suppressions: readonly Suppression[] | undefined,
@@ -272,7 +272,7 @@ export function suppressDocDiagnostics(
 ): { diagnostics: Diagnostic[]; suppressed: SuppressedDiagnostic[] } {
   const list = suppressions ?? [];
   if (!list.length) return { diagnostics: [...diagnostics], suppressed: [] };
-  const file = opts.file ?? "doc.json";
+  const file = opts.file ?? "doc.md";
   const entries: SuppressionEntry[] = list.map((s, idx) => ({
     ...s,
     scope: "document",

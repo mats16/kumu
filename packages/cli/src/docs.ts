@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { paginateDocument } from "@kumu/docs-core/paginate";
 import { resolveImageSizes } from "@kumu/docs-core/images";
@@ -29,6 +29,7 @@ import { docSections } from "@kumu/docs-core/sections";
 import { lintDocReferences, lintDocument, RULES, suppressDocDiagnostics, type Diagnostic, type SuppressedDiagnostic } from "@kumu/docs-core/lint";
 import { refsDump } from "@kumu/core/refs-dump";
 import { compileDocument, compileDocumentWithManifest, type CompileDocumentOptions } from "@kumu/docs-core/compile-document";
+import { discoverDocument, documentSource } from "@kumu/docs-core/frontmatter";
 import { documentSchema, documentBrief } from "@kumu/docs-core/schema";
 import { formatOrigin } from "@kumu/core/origin";
 import { API_VERSION, DEFAULT_NOTE, readDocTheme, STANDARD, themeIndex } from "@kumu/docs-core/theme";
@@ -61,20 +62,19 @@ function themes(a: Args): void {
 function needTheme(a: Args, d: Doc): void {
   if (d.meta.theme || one(a, "--default-theme") || !Object.keys(themeIndex(a.flags.get("--theme-file") ?? [])).some((n) => n !== STANDARD)) return;
   themes(a);
-  throw new KumuError(`Choose a theme for the document and audience using the descriptions above. Set "theme": "<name>" in doc.json, or "theme": "${STANDARD}" for the default.`);
+  throw new KumuError(`Choose a theme for the document and audience using the descriptions above. Set "theme": "<name>" in doc.md, or "theme": "${STANDARD}" for the default.`);
 }
 
 /** 全ファイルの競合を先に確認してから、依存する原稿と画像を写す。 */
 export function copyTemplate(path: string, out: string, a: Args): void {
   // 既定ロゴは組むときに補う値なので、テンプレート内の依存ファイルには含めない。
   const options = { ...mdOpts(a), logo: undefined, applyTheme: false };
-  const { document: d, manifest: root } = compileDocumentWithManifest(path, options), base = d.base;
+  const { document: d, manifest: root, body } = compileDocumentWithManifest(path, options), base = d.base;
   out = canonicalFile(out);
   const inside = (file: string) => { const p = relative(base, file); return p !== "" && p !== ".." && !p.startsWith(".." + sep) && !isAbsolute(p); };
   const manifests = new Set([resolve(path), d.fs.realpath(path)]);
   const copies = d.readFiles.filter((file) => inside(file) && !manifests.has(file)).map((file) => ({ from: file, to: join(out, relative(base, file)) }));
-  for (const name of root.body) if (!inside(resolve(base, name))) throw new KumuError(`copy-template cannot copy a source outside the template: ${name}. Move it under the doc.json directory.`);
-  const manifest = join(out, "doc.json");
+  const manifest = join(out, "doc.md");
   for (const file of [manifest, ...copies.map((c) => c.to)]) if (existsSync(file)) throw new KumuError(`${file} already exists. Choose an empty --out directory.`);
   // remote を写すと、新しい文書の apply がテンプレートの文書を書き換える
   const { original, skeletonOk, suppress, remote, ...meta } = root;
@@ -84,7 +84,7 @@ export function copyTemplate(path: string, out: string, a: Args): void {
   const shared = ledger !== undefined && !inside(ledger) ? ledger : undefined;
   if (ledger) meta.refs = shared ? relative(resolve(out), ledger) : relative(base, ledger);
   const files: Record<string, string | Uint8Array> = Object.fromEntries(copies.map((c) => [resolve(c.to), readFileSync(c.from)]));
-  files[resolve(manifest)] = JSON.stringify(meta, null, 2) + "\n";
+  files[resolve(manifest)] = documentSource(meta, body);
   const absent = (file: string): never => { throw new KumuError(`Missing from the files to copy: ${file}`); };
   // 共有台帳はテキスト読み込みだけを許す。画像の存在確認には公開しない。
   const sharedText = shared ? readFileSync(shared, "utf8") : undefined;
@@ -132,7 +132,7 @@ function lint(a: Args, doc: any, md: Doc | null, font = FONT, mono = MONO_DEFAUL
   const r = lintDoc(doc, { template: !!(md && (md.meta.template || md.meta.original)), font, mono, themePages: themePages(a) });
   // Google の文書には <!-- facts: … --> が残らず節と事実の対応を戻せないので、事実の検査は照合に使った原稿から行う
   const refs = md ? lintDocReferences(md, { today: today() }) : [];
-  if (!md) say("\n== Facts unchecked. No comparison with the source doc.json. Run kumu lint doc.json to check facts. ==");
+  if (!md) say("\n== Facts unchecked. No comparison with the source doc.md. Run kumu lint doc.md to check facts. ==");
   const { diagnostics, suppressed } = suppressDocDiagnostics([...r.diagnostics, ...comparisons.diagnostics, ...refs], md?.suppress, { file: md?.manifestFile, hasLayout: false, hasSource: false, hasTemplate: comparisons.hasTemplate, hasDocument: comparisons.hasDocument });
   say("== Headings and first sentences. Do the headings tell the story? Do the first sentences summarize it? ==");
   say(r.outline.join("\n") || "(No headings or body text)");
@@ -140,32 +140,34 @@ function lint(a: Args, doc: any, md: Doc | null, font = FONT, mono = MONO_DEFAUL
   return show(diagnostics, suppressed);
 }
 
-/** kumu が文書として組むファイルか（doc.json の頭の apiVersion が docs/v1）。 */
+/** 壊れた Markdown も文書の診断と Live の再読み込みに渡す。 */
 export const isDoc = (path: string) => {
-  if (/\.html$/i.test(path)) return false;
+  if (/\.md$/i.test(path)) return true;
+  if (!/\.json$/i.test(path) || !existsSync(path)) return false;
   const value = JSON.parse(readFileSync(path, "utf8"));
-  return value?.apiVersion === API_VERSION || !!value?.documentId || !!value?.body?.content;
+  if (value?.apiVersion === API_VERSION || value?.documentId || value?.body?.content) throw new KumuError(`${path}: Pass a Markdown file with docs/v1 YAML front matter. Use --document <file-or-URL> for a Google Docs API response.`);
+  return false;
 };
 
 const has = (cmd: string) => spawnSync(cmd, ["-v"], { stdio: "ignore" }).error === undefined;
 
-/** doc.json とテンプレート・元文書との照合を集め、本文 lint と一緒に suppress へ渡す。 */
+/** doc.md とテンプレート・元文書との照合を集め、本文 lint と一緒に suppress へ渡す。 */
 async function sourceChecks(a: Args, doc: any, d: Doc | null, client: GoogleClient) {
   const result = { manifest: null as Doc | null, diagnostics: [] as Diagnostic[], hasTemplate: false, hasDocument: false };
   const add = (rule: string, severity: "error" | "warn", message: string) => result.diagnostics.push({ rule, severity, label: RULES[rule]!.label, message });
   if (!d) {
-    say("\n== Comparison skipped. No doc.json found. Pass the source doc.json or run from its directory. ==");
+    say("\n== Comparison skipped. No docs/v1 source found. Pass the source doc.md or run from its directory. ==");
     return result;
   }
   if (!doc.title.includes(d.name.split("｜")[0])) {
-    say(`\nComparison skipped. The document title "${doc.title}" does not contain the name "${d.name}" from doc.json. Check the source file.`);
+    say(`\nComparison skipped. The document title "${doc.title}" does not contain the name "${d.name}" from doc.md. Check the source file.`);
     return result;
   }
   result.manifest = d;
   for (const message of fidelity(d, doc)) add("google/fidelity", "error", message);
   if (d.meta.template) {
     const tpl = one(a, "--template");
-    if (!tpl) say(`\n== Template comparison skipped. Pass the doc.json for template ${d.meta.template} with --template. ==`);
+    if (!tpl) say(`\n== Template comparison skipped. Pass the doc.md for template ${d.meta.template} with --template. ==`);
     else {
       const [hard, soft] = conform(d, compileDocument(tpl, { ...mdOpts(a), applyTheme: false }));
       result.hasTemplate = true;
@@ -181,20 +183,41 @@ async function sourceChecks(a: Args, doc: any, d: Doc | null, client: GoogleClie
   return result;
 }
 
-async function check(a: Args, src: string, mdPath: string, client: GoogleClient): Promise<number> {
+function checkOutputs(out: string, source: string, template: string | undefined, phase: "initial" | "pdf") {
+  const pages = existsSync(out) ? readdirSync(out).filter(f => /^p-\d+\.png$/.test(f)) : [];
+  const inputs = [source, template].map(file => file && statSync(file, { bigint: true, throwIfNoEntry: false }));
+  const files = phase === "initial" ? ["document.json", "text.md", "doc.pdf"] : ["doc.pdf"];
+  for (const name of [...files, ...pages]) {
+    const path = join(out, name);
+    const target = statSync(path, { bigint: true, throwIfNoEntry: false });
+    // 同じ実体へのハードリンクも書き込み前に検出する。
+    if (!target) continue;
+    if (inputs.some(input => input && input.dev === target.dev && input.ino === target.ino) ||
+        (name === "text.md" && discoverDocument(readFileSync(path, "utf8"), path)))
+      throw new KumuError(`check would overwrite an input file at ${path}. Choose a separate --out directory.`);
+  }
+  return pages;
+}
+
+async function check(a: Args, src: string, source: string | undefined, client: GoogleClient): Promise<number> {
+  const mdPath = resolve(source ?? "doc.md");
   const did = fileId(src);
   const doc = await client.request("GET", `${DOCS}/${did}`);
   const out = one(a, "--out") ?? join(tmpdir(), `docs_${did.slice(0, 8)}`);
+  const template = one(a, "--template");
+  checkOutputs(out, mdPath, template, "initial");
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, "document.json"), JSON.stringify(doc));
   writeFileSync(join(out, "text.md"), textOf(doc));
   say(doc.title + "\n");
-  const md = existsSync(mdPath) ? compileDocument(mdPath, renderedOpts(a, mdPath)) : null;
-  const [font, mono] = await builtFonts(did, [FONT, MONO_DEFAULT], client); // 書体は組んだときのもの（doc.json のテーマではない）
+  const compare = source !== undefined || (nodeFs().exists(mdPath) && discoverDocument(readFileSync(mdPath, "utf8"), mdPath));
+  const md = compare ? compileDocument(mdPath, renderedOpts(a, mdPath)) : null;
+  const [font, mono] = await builtFonts(did, [FONT, MONO_DEFAULT], client); // 書体は組んだときのもの（doc.md のテーマではない）
   const comparisons = await sourceChecks(a, doc, md, client);
   const hard = lint(a, doc, comparisons.manifest, font, mono, comparisons) > 0;
-  for (const f of readdirSync(out)) if (/^p-\d+\.png$/.test(f)) rmSync(join(out, f));
-  writeFileSync(join(out, "doc.pdf"), await exportDoc(did, "pdf", client));
+  const pdf = await exportDoc(did, "pdf", client);
+  for (const f of checkOutputs(out, mdPath, template, "pdf")) rmSync(join(out, f));
+  writeFileSync(join(out, "doc.pdf"), pdf);
   let pages = 0;
   if (has("pdftoppm")) { // Google が描いたページ（A4 で 910 × 1286）
     spawnSync("pdftoppm", ["-png", "-r", "110", join(out, "doc.pdf"), join(out, "p")], { stdio: "inherit" });
@@ -224,9 +247,9 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
   if (assets && start.cwd) a.flags.set("--assets", assets.map(dir => resolve(start.cwd!, dir)));
   const [cmd, ...pos] = a.pos;
   if (a.bools.has("--version")) return say(version), 0;
-  const mdPath = (i: number) => resolve(pos[i] ?? "doc.json");
+  const mdPath = (i: number) => resolve(pos[i] ?? "doc.md");
   const loadForPublish = (p: string) => {
-    if (!existsSync(p)) throw new KumuError(`${p} not found. Pass doc.json or run from its directory. To copy a template, run kumu copy-template <template-doc.json> --out <dir>`);
+    if (!existsSync(p)) throw new KumuError(`${p} not found. Pass doc.md or run from its directory. To copy a template, run kumu copy-template <template-doc.md> --out <dir>`);
     const loaded = compileDocumentWithManifest(p, renderedOpts(a, p));
     warn(loaded.document);
     return loaded;
@@ -259,26 +282,25 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
       ? { diagnostics: r.diagnostics, suppressed: [] }
       : suppressDocDiagnostics(r.diagnostics, d.suppress, { file: d.manifestFile, hasLayout: true, hasTemplate: !!tpl, hasDocument: !!document && !!d.meta.original });
     if (a.bools.has("--brief")) {
-      for (const x of applied.diagnostics) say(`${x.origin ? formatOrigin(x.origin) : "doc.json"}\t${x.severity}\t${x.rule}\t${x.message}`);
+      for (const x of applied.diagnostics) say(`${x.origin ? formatOrigin(x.origin) : "doc.md"}\t${x.severity}\t${x.rule}\t${x.message}`);
       if (applied.suppressed.length) {
         say(`\n-- Suppressed: ${applied.suppressed.length} --`);
-        for (const x of applied.suppressed) say(`${x.origin ? formatOrigin(x.origin) : "doc.json"}\tsuppressed\t${x.rule}\tReason: ${x.reason} (${x.message})`);
+        for (const x of applied.suppressed) say(`${x.origin ? formatOrigin(x.origin) : "doc.md"}\tsuppressed\t${x.rule}\tReason: ${x.reason} (${x.message})`);
       }
     } else say(JSON.stringify({ ...r, diagnostics: applied.diagnostics, suppressed: applied.suppressed }, null, 2));
     return applied.diagnostics.some((x) => x.severity === "error") ? 1 : 0;
   }
   if (cmd === "refs-dump" && pos.length === 1) {
     // 照合に読むだけなので、テーマは解かず図も描かない（独自テーマの文書でもテーマのファイルなしで出せる）
-    const d = compileDocument(pos[0]!, { ...mdOpts(a), resolveTheme: false });
+    const { document: d, markdown } = compileDocumentWithManifest(pos[0]!, { ...mdOpts(a), resolveTheme: false });
     if (!d.refs) throw new KumuError(`${pos[0]} has no refs ledger path. To inspect a ledger directly, run kumu refs-dump <ledger>`);
     // 節の本文は、書いた Markdown の行をそのまま出す（照合する人が原稿と同じ形で読めるように）
-    const sections = docSections(d), base = d.base, lines = new Map<string, string[]>();
-    const text = (file: string) => lines.get(file) ?? lines.set(file, readFileSync(resolve(base, file), "utf8").replace(/\r\n?/g, "\n").split("\n")).get(file)!;
+    const sections = docSections(d), lines = markdown.split("\n");
     const units = sections.map((sec, i) => {
-      const file = sec.origin?.file, next = sections[i + 1], from = d.blocks[sec.start]!.kind === "heading" ? sec.origin?.line ?? 1 : 1;
-      const to = next?.origin?.file === file && d.blocks[next!.start]!.kind === "heading" ? (next!.origin?.line ?? 1) - 1 : undefined;
+      const next = sections[i + 1], from = d.blocks[sec.start]!.kind === "heading" ? sec.origin?.line ?? 1 : 1;
+      const to = next && d.blocks[next!.start]!.kind === "heading" ? (next!.origin?.line ?? 1) - 1 : undefined;
       return { name: `§${i + 1}`, title: `${sec.title}${sec.origin ? `, ${formatOrigin(sec.origin)}` : ""}`, factIds: sec.factIds ?? [],
-        parts: [{ lang: "markdown", text: file ? text(file).slice(from - 1, to).join("\n").trim() : "" }] };
+        parts: [{ lang: "markdown", text: lines.slice(from - 1, to).join("\n").trim() }] };
     });
     return say(refsDump(units, { file: pos[0]!, today: today(), unit: "sections", ledgers: [{ scope: d.refs }] })), 0;
   }
@@ -328,18 +350,19 @@ export async function main(argv: string[], client: GoogleClient = new GoogleClie
     writeFileSync(pos[1]!, await exportDoc(fileId(pos[0]!), kind, client));
     return say(pos[1]!), 0;
   }
-  if (cmd === "check" && (pos.length === 1 || pos.length === 2)) return check(a, pos[0]!, mdPath(1), client);
+  if (cmd === "check" && (pos.length === 1 || pos.length === 2)) return check(a, pos[0]!, pos[1], client);
   if (cmd === "apply") {
-    const old = pos.find((x) => !/\.json$/i.test(x));
-    if (old !== undefined) throw oldTarget(old, pos.find((x) => /\.json$/i.test(x)) ?? "doc.json", "kumu-docs apply");
-    if (pos.length > 1) throw new KumuError(`apply accepts only doc.json as a positional argument (received ${pos.join(" ")})`);
+    if (pos.some(x => /\.json$/i.test(x))) throw new KumuError("Pass a Markdown file with docs/v1 YAML front matter to kumu-docs apply.");
+    const old = pos.find((x) => !/\.md$/i.test(x));
+    if (old !== undefined) throw oldTarget(old, pos.find((x) => /\.md$/i.test(x)) ?? "doc.md", "kumu-docs apply");
+    if (pos.length > 1) throw new KumuError(`apply accepts only doc.md as a positional argument (received ${pos.join(" ")})`);
     const file = mdPath(0), { document: d, manifest } = loadForPublish(file);
     const did = requireRemoteFileId(file, manifest, "document", `kumu-docs new <Drive-folder> <YYYYMMDD_name> ${file}`);
     return say(JSON.stringify(await build(did, d, { copyright: copyright(a), force: a.bools.has("--force"), client }))), 0;
   }
   if (cmd === "new" && (pos.length === 2 || pos.length === 3)) {
     const file = mdPath(2);
-    if (!/\.json$/i.test(file)) throw new KumuError(`new requires a .json input file: ${file}`);
+    if (!/\.md$/i.test(file)) throw new KumuError(`new requires a .md input file: ${file}`);
     const { document: d, manifest } = loadForPublish(file);
     refuseNew(file, manifest, `kumu-docs apply ${file}`);
     needBrand(copyright(a)); // 作る前に止める（build でも止まる）

@@ -106,7 +106,7 @@ type LintArgs = (file: string) => string[] | undefined;
 const lint = (skill: Skill, args: LintArgs, env: NodeJS.ProcessEnv): HookCallback => async (input, _, { signal }) => {
   if (input.hook_event_name !== "PostToolUse" || !isDict(input.tool_input)) return {};
   const file = input.tool_input.file_path;
-  // 文書のリンク先はマニフェストや本文と拡張子が異なることがある。
+  // 原稿や CSS のリンク先は拡張子が異なることがある。
   if (typeof file !== "string" || (skill === "kumu-canvas" && !/\.json$/i.test(file))) return {};
   try {
     const target = args(resolve(input.cwd, file));
@@ -125,9 +125,9 @@ async function claude(skill: Skill, path: string, prompt: string, images: Return
   }
   const { query } = await import("@anthropic-ai/claude-agent-sdk");
   const docsGuide = skill === "kumu-docs"
-    ? " The file is the document manifest. selection.sources identifies the source locations for the visible page. To edit the document body, edit the Markdown files listed in the manifest's body field."
+    ? " The file is Markdown with YAML front matter. Edit the body below the closing --- in the same file. selection.sources identifies the source locations for the visible page."
     : "";
-  const lintTarget = skill === "kumu-docs" ? "the manifest or Markdown files" : skill === "kumu-slides" ? "the slide source or linked CSS" : "JSON files";
+  const lintTarget = skill === "kumu-docs" ? "the document" : skill === "kumu-slides" ? "the slide source or linked CSS" : "JSON files";
   const messages = query({
     prompt: input(),
     options: {

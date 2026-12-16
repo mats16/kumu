@@ -1,11 +1,10 @@
 import type { SourceOrigin } from "@kumu/core/origin";
 import type { DocumentIR, Run } from "./doc.ts";
 
-/** 本文の節（見出しか本文ファイルの先頭から、次の見出しか次のファイルの手前まで）。子の見出しは親の facts を引き継がない。
+/** 本文の節（見出しか本文の先頭から、次の見出しの手前まで）。子の見出しは親の facts を引き継がない。
  *  title は節の名前、text は数字を照らす本文（出典の行・コード・図表の題は除く）、links は節のリンク */
 export function docSections(doc: DocumentIR): { title: string; start: number; end: number; origin?: SourceOrigin; factIds?: string[]; text: string; links: string[] }[] {
-  const first = doc.fileStarts[0] ?? doc.blocks.length;
-  const starts = [...new Set([...doc.fileStarts, ...doc.blocks.flatMap((b, i) => b.kind === "heading" && i >= first ? [i] : [])])].sort((a, b) => a - b).filter((i) => i < doc.blocks.length);
+  const starts = doc.blocks.flatMap((b, i) => i === doc.bodyStart || (i > doc.bodyStart && b.kind === "heading") ? [i] : []);
   const plain = (runs: Run[]) => runs.map(([t]) => t).join("");
   return starts.map((start, k) => {
     const end = starts[k + 1] ?? doc.blocks.length, blocks = doc.blocks.slice(start, end), head = blocks[0]!;

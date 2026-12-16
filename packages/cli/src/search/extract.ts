@@ -16,8 +16,7 @@ export type Metadata = { title: string } & (
   | (DeckLinks & { kind: "slides" })
   | (PageLinks & { kind: "slides"; factIds: string[] })
   | { kind: "canvas"; type: "canvas"; nodeCount: number }
-  | { kind: "docs"; type: "document"; body: string[]; refs?: string; subtitle: string }
-  | { kind: "docs"; type: "markdown"; factIds: string[] }
+  | { kind: "docs"; type: "document"; factIds: string[]; refs?: string; subtitle: string }
   | { kind: "refs"; type: "ledger"; scope: ReferenceScope }
 );
 export type Kind = Metadata["kind"];
@@ -37,9 +36,17 @@ export function slideLinks(v: unknown): DeckLinks | PageLinks | undefined {
     return { type: "page", base: v.type === "spotlight" ? string(v.base) : undefined };
 }
 
-type JsonMetadata = Exclude<Metadata, { type: "ledger" | "markdown" | "html" }>;
+type DocumentMetadata = Extract<Metadata, { type: "document" }>;
 
-export function jsonMetadata(v: unknown): JsonMetadata | undefined {
+export function documentMetadata(v: Record<string, unknown>): DocumentMetadata | undefined {
+  if (v.apiVersion !== "docs/v1" || v.kind !== "document") return;
+  return {
+    kind: "docs", type: "document", title: string(v.title) || string(v.name), subtitle: string(v.subtitle),
+    refs: string(v.refs) || undefined, factIds: [],
+  };
+}
+
+export function jsonMetadata(v: unknown): Exclude<Metadata, { type: "document" | "ledger" | "html" }> | undefined {
   if (!isDict(v)) return;
   const title = string(v.title) || string(v.name);
   const links = slideLinks(v);
@@ -48,8 +55,6 @@ export function jsonMetadata(v: unknown): JsonMetadata | undefined {
       : { kind: "slides", title, ...links, factIds: strings(v.factIds) };
   } else if (v.apiVersion === "canvas/v1" && v.kind === "canvas") {
     return { kind: "canvas", type: "canvas", title, nodeCount: Array.isArray(v.nodes) ? v.nodes.length : 0 };
-  } else if (v.apiVersion === "docs/v1" && v.kind === "document") {
-    return { kind: "docs", type: "document", title, subtitle: string(v.subtitle), body: strings(v.body), refs: string(v.refs) || undefined };
   }
 }
 
@@ -79,17 +84,20 @@ export function jsonSource(v: unknown, file: string): Extracted | undefined {
   return { meta, entries: [{ fields }] };
 }
 
-export function markdownSource(text: string, file: string): Extracted {
+export function markdownSource(text: string, file: string, data: Record<string, unknown>): Extracted | undefined {
+  const meta = documentMetadata(data);
+  if (!meta) return;
   // 原稿の索引に画像の実体は不要。図を描画せず題だけを読む。
   const d = new Doc(file, { theme: defaultTheme(), fs: { ...defaultFs, exists: () => true } });
   const blocks: Field[][] = [];
-  parseMarkdown(d, text.replace(/\r\n?/g, "\n"), file, (block, line, raw, literal, starts) => {
+  parseMarkdown(d, text, file, (block, line, raw, literal, starts) => {
     if (!raw) return;
     const fields = blocks[block] ??= [];
     if (literal) fields.push({ line, text: raw });
     else fields.push(...inlineFields(raw, "docs", { line }, starts));
   });
   const sections = docSections(d);
-  const entries = sections.map(({ start, end }) => ({ fields: blocks.slice(start, end).flat() }));
-  return { meta: { kind: "docs", type: "markdown", title: "", factIds: sections.flatMap((e) => e.factIds ?? []) }, entries };
+  const entries: Entry[] = sections.map(({ start, end }) => ({ fields: blocks.slice(start, end).flat() }));
+  const factIds = sections.flatMap((e) => e.factIds ?? []);
+  return { meta: { ...meta, factIds }, entries: [{ fields: jsonFields(data, "document") }, ...entries] };
 }

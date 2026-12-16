@@ -1,6 +1,6 @@
 import { writeDocument } from "./source.ts";
 import { nodeFs } from "@kumu/core/fs-node";
-// doc.json の読み取りと組む要求を、期待値（fixtures/docs/expected。KUMU_WRITE_FIXTURES=1 bun test で書き直す）と比べる。
+// doc.md の読み取りと組む要求を、期待値（fixtures/docs/expected。KUMU_WRITE_FIXTURES=1 bun test で書き直す）と比べる。
 import { afterEach, describe, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,12 +35,12 @@ describe("見本", () => {
       const file = join(ROOT, "fixtures", "docs", "expected", `${name}.json`);
       const dir = tmp();
       cpSync(SAMPLES, dir, { recursive: true });
-      const d = read(join(dir, `${name}.json`));
+      const d = read(join(dir, `${name}.md`));
       const images = new Set(d.blocks.filter((b) => b.kind === "image" && !/^https?:/.test(b.src)).flatMap((b) => b.kind === "image" ? [b.src] : [])).size;
       const api = fakeApi({ images });
       const r = await build("doc1", d, { copyright: "© Example", force: true, client: api.client });
       const got = plain({ meta: d.meta, blocks: d.blocks, warnings: d.warnings, batches: api.batches });
-      for (const b of got.blocks) if (b.origin?.file?.startsWith(dir)) b.origin.file = b.origin.file.slice(dir.length + 1);
+      for (const b of [...got.blocks, ...got.warnings]) if (b.origin?.file?.startsWith(dir)) b.origin.file = b.origin.file.slice(dir.length + 1);
       if (process.env.KUMU_WRITE_FIXTURES) writeFileSync(file, JSON.stringify(got, null, 1) + "\n");
       const want = JSON.parse(readFileSync(file, "utf8"));
       expect(got.meta).toEqual(want.meta);
@@ -205,9 +205,9 @@ describe("Doc", () => {
   });
 });
 
-describe("doc.json の読み取り", () => {
+describe("doc.md の読み取り", () => {
   test("幅属性の省略・空白区切り・カンマ区切りを読み分ける", () => {
-    const dir = tmp(), md = join(dir, "doc.json");
+    const dir = tmp(), md = join(dir, "doc.md");
     writeDocument(md, {"name":"図表","apiVersion":"docs/v1","kind":"document"}, "![図](https://x/y.png)\n\n表: 比較 {width: 1, 2}\n|a|b|\n|---|---|\n\n図: 流れ {width=+100}\n```mermaid\nflowchart LR; A --> B\n```\n");
     const d = compileDocument(md, { fs: nodeFs(), renderDiagram: fakeMermaid(dir) });
     expect(d.blocks[0]).toHaveProperty("widthMm", 120);
@@ -216,7 +216,7 @@ describe("doc.json の読み取り", () => {
   });
 
   test("区切りを省いた幅属性も同じ値で読む", () => {
-    const dir = tmp(), md = join(dir, "doc.json");
+    const dir = tmp(), md = join(dir, "doc.md");
     for (const value of ["100", ".5"]) {
       writeDocument(md, {"name":"図表","apiVersion":"docs/v1","kind":"document"}, `![図](https://x/y.png){width${value}}\n\n図: 流れ {width${value}}\n\x60\x60\x60mermaid\nflowchart LR; A --> B\n\x60\x60\x60\n`);
       const d = compileDocument(md, { fs: nodeFs(), renderDiagram: fakeMermaid(dir) });
@@ -232,7 +232,7 @@ describe("doc.json の読み取り", () => {
   });
 
   test("幅に似た識別子を題に残し、後続の幅属性を読む", () => {
-    const dir = tmp(), md = join(dir, "doc.json");
+    const dir = tmp(), md = join(dir, "doc.md");
     for (const key of ["widthPx", "widthsize", "widthsExtra", "width_value"]) {
       const caption = `CSS option \x60{${key}}\x60`;
       for (const explicit of [false, true]) {
@@ -247,22 +247,22 @@ describe("doc.json の読み取り", () => {
   });
 
   test("テンプレート照合でも Mermaid の不正な幅を描く前に拒否する", () => {
-    const dir = tmp(), md = join(dir, "doc.json");
+    const dir = tmp(), md = join(dir, "doc.md");
     writeDocument(md, {"name":"図","apiVersion":"docs/v1","kind":"document"}, "図: 流れ {width: -10}\n```mermaid\nflowchart LR; A --> B\n```\n");
     expect(() => compileDocument(md, { fs: nodeFs(), applyTheme: false, renderDiagram: () => { throw new Error("描いた"); } })).toThrow(KumuError);
   });
 
   test("mermaid の幅と、浮いた題・英語の題", () => {
     const dir = tmp();
-    const md = join(dir, "doc.json");
+    const md = join(dir, "doc.md");
     writeDocument(md, {"name":"図","apiVersion":"docs/v1","kind":"document"}, "図: 流れ {width: 100}\n\n```mermaid\nflowchart LR\n  A --> B\n```\n\n```mermaid\nflowchart TB\n  A\n```\n\n図: 浮いた題\n\n本文\n");
     const d = compileDocument(md, { fs: nodeFs(), renderDiagram: fakeMermaid(dir) }); // 文字を本文の大きさで描くと 80 mm の図
     expect(d.blocks.map((b) => b.kind)).toEqual(["image", "image", "paragraph", "paragraph"]);
     expect(d.blocks[0]).toMatchObject({ caption: "図 1　流れ", widthMm: 100 });
     expect(d.blocks[1]).toMatchObject({ caption: null, widthMm: 80 });
     expect(d.warnings).toEqual([]);
-    writeDocument(join(dir, "en.json"), {"name":"e","apiVersion":"docs/v1","kind":"document"}, "Table: x\n\n| a |\n|---|\n| b |\n\nTable: not a caption\n");
-    expect(compileDocument(join(dir, "en.json"), { fs: nodeFs() }).blocks.map((b) => b.kind)).toEqual(["table", "paragraph"]); // 次が表でない「Table: 」は本文の行のまま
+    writeDocument(join(dir, "en.md"), {"name":"e","apiVersion":"docs/v1","kind":"document"}, "Table: x\n\n| a |\n|---|\n| b |\n\nTable: not a caption\n");
+    expect(compileDocument(join(dir, "en.md"), { fs: nodeFs() }).blocks.map((b) => b.kind)).toEqual(["table", "paragraph"]); // 次が表でない「Table: 」は本文の行のまま
     expect(compileDocument(md, { fs: nodeFs(), applyTheme: false, renderDiagram: () => { throw new Error("描いた"); } }).blocks.map((b) => b.kind)).toEqual(["paragraph", "paragraph"]); // 照合に読むときは描かない
   });
 
@@ -276,22 +276,19 @@ describe("doc.json の読み取り", () => {
 
   test("name がなければ止める・テーマがなければ止める", () => {
     const dir = tmp();
-    writeDocument(join(dir, "a.json"), {}, "# x\n");
-    const missing = JSON.parse(readFileSync(join(dir, "a.json"), "utf8"));
-    delete missing.name;
-    writeFileSync(join(dir, "a.json"), JSON.stringify(missing));
-    expect(() => compileDocument(join(dir, "a.json"), { fs: nodeFs() })).toThrow("Missing required key name");
-    writeDocument(join(dir, "b.json"), {"name":"b","theme":"nope","apiVersion":"docs/v1","kind":"document"}, "");
-    expect(() => compileDocument(join(dir, "b.json"), { fs: nodeFs() })).toThrow("Theme nope not found");
-    writeDocument(join(dir, "c.json"), {"name":"c","theme":"standard","apiVersion":"docs/v1","kind":"document"}, "本文\n");
-    expect(compileDocument(join(dir, "c.json"), { fs: nodeFs() }).theme).toEqual(defaultTheme());
+    writeDocument(join(dir, "a.md"), {}, "# x\n");
+    expect(() => compileDocument(join(dir, "a.md"), { fs: nodeFs() })).toThrow("Missing required key name");
+    writeDocument(join(dir, "b.md"), {"name":"b","theme":"nope","apiVersion":"docs/v1","kind":"document"}, "");
+    expect(() => compileDocument(join(dir, "b.md"), { fs: nodeFs() })).toThrow("Theme nope not found");
+    writeDocument(join(dir, "c.md"), {"name":"c","theme":"standard","apiVersion":"docs/v1","kind":"document"}, "本文\n");
+    expect(compileDocument(join(dir, "c.md"), { fs: nodeFs() }).theme).toEqual(defaultTheme());
     expect(() => themeNamed("../x", {})).toThrow("letters, digits");
   });
 
-  test("CRLF の doc.json も同じに読む", () => {
+  test("CRLF の doc.md も同じに読む", () => {
     const dir = tmp();
-    writeDocument(join(dir, "a.json"), { name: "a" }, "# 見出し\r\n\r\n本文\r\n");
-    expect(compileDocument(join(dir, "a.json"), { fs: nodeFs() }).blocks.map((b) => "runs" in b && b.runs[0]![0])).toEqual(["見出し", "本文"]);
+    writeDocument(join(dir, "a.md"), { name: "a" }, "# 見出し\r\n\r\n本文\r\n");
+    expect(compileDocument(join(dir, "a.md"), { fs: nodeFs() }).blocks.map((b) => "runs" in b && b.runs[0]![0])).toEqual(["見出し", "本文"]);
   });
 });
 

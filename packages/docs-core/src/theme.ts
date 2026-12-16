@@ -48,7 +48,7 @@ export const defaultTheme = (): Theme => ({
   },
 });
 
-export const STANDARD = "standard"; // 組み込みのテーマ（既定の値）。doc.json に "theme": "standard" とも書ける
+export const STANDARD = "standard"; // 組み込みのテーマ（既定の値）。doc.md に "theme": "standard" とも書ける
 export const DEFAULT_NOTE = "Default. A4, 10.5pt body text, navy headings and navy table header backgrounds (deck-design → docs).";
 export const API_VERSION = "docs/v1";
 export const COLOR_ROLES: Record<string, string> = {

@@ -2,7 +2,7 @@
  "apiVersion": "slides/v1",
  "kind": "page",
  "title": "Check the source and the result",
- "lead": "Replace deck.json with doc.json or canvas.json for the other formats.",
+ "lead": "Replace deck.json with doc.md or canvas.json for the other formats.",
  "body": [
   {
    "type": "row",

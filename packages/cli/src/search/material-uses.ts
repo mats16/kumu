@@ -91,9 +91,8 @@ export function createMaterialLookup(files: Map<string, Metadata>) {
       if (meta.type === "deck") walkDeck(file, mark);
       if (meta.type === "canvas" || meta.type === "html") add(file, { file });
       if (meta.type === "document") {
-        add(file, { file });
         const refs = meta.refs && target(file, meta.refs);
-        for (const name of meta.body) mark(target(file, name), { file }, refs);
+        mark(file, { file }, refs);
       }
     }
     resolved.add(kind);

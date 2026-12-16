@@ -36,11 +36,11 @@ For slides, read the two design references required by `kumu-slides` before plan
 
 ## 3. Draft from the reviewed outline
 
-For slides with repeated layouts, render representative body pages first, including a demanding example. Fix problems that would spread and record shared conventions in the outline. For a short deck of distinct pages, draft them together. Use `kumu-slides` to write `deck.json` and page files. For a document use `kumu-docs` to write `doc.json` and its Markdown body. Link the ledger and bind each claim to the relevant page or section using the supported placements in `kumu-core`.
+For slides with repeated layouts, render representative body pages first, including a demanding example. Fix problems that would spread and record shared conventions in the outline. For a short deck of distinct pages, draft them together. Use `kumu-slides` to write `deck.json` and page files. For a document use `kumu-docs` to write `doc.md` with YAML front matter. Link the ledger and bind each claim to the relevant page or section using the supported placements in `kumu-core`.
 
 ## 4. Check what the reader gets
 
-Use the current `deck.json` or `doc.json` in place of `<manifest>`. Keep the same build settings through delivery. For review only, use the available brief and supporting files, report proposed fixes without editing, and stop after this step.
+Use the current `deck.json` or `doc.md` in place of `<manifest>`. Keep the same build settings through delivery. For review only, use the available brief and supporting files, report proposed fixes without editing, and stop after this step.
 
 - **Evidence.** With a linked ledger, compare `kumu refs-dump <manifest>` with the originals. For existing work without a ledger, compare the Markdown or page JSON directly with available sources and flag unverifiable claims. Check the wording, units and qualifiers, including claims without numbers. Reverify changed facts with `kumu-core`. Remove or qualify unsupported claims. Check that readers can distinguish an inference from a fact on the page itself, without seeing private notes.
 - **Argument.** Read `kumu pages deck.json --brief` for slides, or the headings and opening sentences for a document. Compare with the reviewed outline if available. Does each conclusion follow? Can the reader answer the question and take the next step?

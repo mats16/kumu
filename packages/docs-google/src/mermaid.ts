@@ -10,7 +10,7 @@ import { MERMAID_SCALE } from "@kumu/docs-core/doc";
 import type { Theme } from "@kumu/docs-core/theme";
 
 export const MERMAID_CLI = "@mermaid-js/mermaid-cli@11.17.0"; // 版を固定する（版が変わると描き方が変わりうる。PNG の指紋に入れる）。手元の mmdc は版が分からないので使わない
-export const MERMAID_DIR = "mermaid"; // 描いた PNG を置く doc.json のフォルダの中のフォルダ（名前が指紋）
+export const MERMAID_DIR = "mermaid"; // 描いた PNG を置く doc.md のフォルダの中のフォルダ（名前が指紋）
 const WHITE = "FFFFFF";
 
 /** テーマの色と書体。base のテーマの色だけを替える。文字は本文の大きさ（sequenceDiagram は fontSize を見ないので別に書く）。 */

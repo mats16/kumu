@@ -1,4 +1,4 @@
-// 書き出し先（deck.json・doc.json の remote）。種類ごとに 1 つだけ持つので、配列ではなく種類を名前にしたオブジェクトにする。
+// 書き出し先（deck.json・doc.md の remote）。種類ごとに 1 つだけ持つので、配列ではなく種類を名前にしたオブジェクトにする。
 import { nearKey, showValue, type SchemaType } from "./schema.ts";
 
 /** Google Slides・Docs の URL（…/d/<ID>/…）から file ID を取り出す。URL でなければそのまま返す。 */
@@ -30,7 +30,7 @@ function problem(v: unknown): string | undefined {
 
 export const remoteType: SchemaType<Remote> = {
   name: "remote",
-  label: 'destination {"google": {"fileId": "<ID>"}} for Google Slides (deck.json) or Docs (doc.json)',
+  label: 'destination {"google": {"fileId": "<ID>"}} for Google Slides (deck.json) or Docs (doc.md)',
   check: (v): v is Remote => problem(v) === undefined,
   explain: problem,
   jsonSchema: () => ({

@@ -1,3 +1,4 @@
+import { documentSource } from "@kumu/docs-core/frontmatter";
 import { expect, test } from "bun:test";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,14 +13,14 @@ import { defaultTheme } from "@kumu/docs-core/theme";
 import { writeDocument } from "./source.ts";
 
 test("オフライン lint は Google 形式を経由せず、本文のファイルと行を返す", () => {
-  const fs = memoryFs({ "doc.json": JSON.stringify({ apiVersion: "docs/v1", kind: "document", name: "題", body: ["chapter.md"] }), "chapter.md": "<!-- 注記\n続き -->\n# 要旨。\n\nTODO を書く。\n" });
-  const r = lintDocument(compileDocument("doc.json", { fs }));
-  expect(r.diagnostics.find((x) => x.rule === "structure/head-period")?.origin).toEqual({ file: "chapter.md", pointer: "", line: 3 });
-  expect(r.diagnostics.find((x) => x.rule === "text/leftover" && x.severity === "error")?.origin?.line).toBe(5);
+  const fs = memoryFs({ "doc.md": documentSource({ apiVersion: "docs/v1", kind: "document", name: "題" }, "<!-- 注記\n続き -->\n# 要旨。\n\nTODO を書く。\n") });
+  const r = lintDocument(compileDocument("doc.md", { fs }));
+  expect(r.diagnostics.find((x) => x.rule === "structure/head-period")?.origin).toEqual({ file: "doc.md", pointer: "", line: 8 });
+  expect(r.diagnostics.find((x) => x.rule === "text/leftover" && x.severity === "error")?.origin?.line).toBe(10);
 });
 
 test("lint は Mermaid を起動せず、キャッシュなしは warn、ありなら文字寸法を点検する", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-lint-source-")), file = join(dir, "doc.json"), code = "flowchart LR; A --> B";
+  const dir = mkdtempSync(join(tmpdir(), "kumu-lint-source-")), file = join(dir, "doc.md"), code = "flowchart LR; A --> B";
   const output: string[] = [], write = process.stdout.write, path = process.env.PATH;
   process.stdout.write = ((s: string) => { output.push(s); return true; }) as typeof write;
   process.env.PATH = "";
@@ -43,8 +44,8 @@ test("lint は Mermaid を起動せず、キャッシュなしは warn、あり�
   } finally { process.stdout.write = write; process.env.PATH = path; rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("lint は doc.json の refs で節の事実を点検し、--external で公開でない出典へのリンクを止める。refs-dump は節の原稿を並べる", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-refs-")), file = join(dir, "doc.json");
+test("lint は doc.md の refs で節の事実を点検し、--external で公開でない出典へのリンクを止める。refs-dump は節の原稿を並べる", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-docs-refs-")), file = join(dir, "doc.md");
   const output: string[] = [], write = process.stdout.write;
   process.stdout.write = ((s: string) => { output.push(s); return true; }) as typeof write;
   const run = async (...args: string[]) => { output.length = 0; const code = await main(args); return { code, out: output.join("") }; };
@@ -72,6 +73,8 @@ test("lint は doc.json の refs で節の事実を点検し、--external で公
     writeDocument(file, { name: "題", refs: "refs.json", theme: "custom" }, "<!-- facts: F1 -->\n\n```mermaid\nflowchart LR; A --> B\n```\n");
     const diagram = await run("refs-dump", file);
     expect(diagram.code).toBe(0);
+    expect(diagram.out).not.toContain("apiVersion: docs/v1");
+    expect(diagram.out).toContain("<!-- facts: F1 -->");
     expect(diagram.out).toContain(", sections: §1");
     expect(diagram.out).toContain("flowchart LR; A --> B");
     writeDocument(file, { name: "題", refs: "refs.json", theme: "custom" }, "```mermaid\nflowchart LR; C --> D\n```\n");
@@ -79,6 +82,6 @@ test("lint は doc.json の refs で節の事実を点検し、--external で公
     writeDocument(file, { name: "題", refs: "refs.json", theme: "custom" }, "<!-- facts: F1 -->\n\n```mermaid\nflowchart LR; A --> B\n```\n");
     const copied = join(dir, "copy");
     await kumu(["copy-template", file, "--out", copied]);
-    expect((await run("refs-dump", join(copied, "doc.json"))).out).toContain("flowchart LR; A --> B");
+    expect((await run("refs-dump", join(copied, "doc.md"))).out).toContain("flowchart LR; A --> B");
   } finally { process.stdout.write = write; rmSync(dir, { recursive: true, force: true }); }
 });

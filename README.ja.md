@@ -4,7 +4,7 @@
 
 オフィス文書（スライドと文書）を宣言的に作る。
 
-ホワイトボードは `canvas/v1` JSON、スライドは `slides/v1` JSON、文書は `docs/v1` の `doc.json` と Markdown で書く。入力を型付きの中間表現（`CanvasScene` / `SceneDeck` / `DocumentIR`）へ組み、SVG・WebP・単一 HTML Viewer に描くか、Google Slides・Google Docs に組む。
+ホワイトボードは `canvas/v1` JSON、スライドは `slides/v1` JSON、文書は `docs/v1` の YAML フロントマター付き Markdown で書く。入力を型付きの中間表現（`CanvasScene` / `SceneDeck` / `DocumentIR`）へ組み、SVG・WebP・単一 HTML Viewer に描くか、Google Slides・Google Docs に組む。
 
 | 公開入口 | 中身 |
 |---|---|
@@ -49,7 +49,7 @@ PyPI の wheel は macOS arm64・Linux x64・arm64（glibc）向け。rc は Tes
 
 kumu を使うのは主に AI エージェント（Claude Code など）。書き方・確かめ方・Google への反映手順は、エージェントに入れるスキルに書いてある。人が読んでもよい。`kumu skills` で同梱スキルを検出したエージェント（`claude`・`codex`・`cursor`・`copilot`・`gemini`・`agents`）へ配置でき、`kumu doctor --brief` で環境（スキル・書体キャッシュ・Google 認証・composer・テーマ・npx・poppler・Chrome）をまとめて診断できる。
 
-スキルはプラグインとしても入れられる。Claude Code 版には JSON の編集後に[自動で lint するフック](skills/kumu-slides/references/lint.md#lint-in-a-file-hook)も含まれる。指摘があっても編集は止まらない。フックには Node.js と `lint --hook` 対応の `kumu` CLI が PATH 上に必要。
+スキルはプラグインとしても入れられる。Claude Code 版には JSON と Markdown の編集後に[自動で lint するフック](skills/kumu-slides/references/lint.md#lint-in-a-file-hook)も含まれる。指摘があっても編集は止まらない。フックには Node.js と `lint --hook` 対応の `kumu` CLI が PATH 上に必要。
 
 ```sh
 claude plugin marketplace add mats16/kumu && claude plugin install kumu@kumu   # Claude Code（セッションの中では /plugin install kumu --marketplace mats16/kumu）
@@ -65,7 +65,7 @@ pi のスキルは 0.5.1 の次の npm リリースから利用できる（0.5.1
 | [skills/kumu-core](skills/kumu-core/SKILL.md) | Canvas・Slides・Docs で画像を共有し、過去の資料を探す。調査中に出典と主張を台帳（`refs.json`）に記録し、検証・統合する |
 | [skills/kumu-slides](skills/kumu-slides/SKILL.md) | スライドを JSON で書き、lint と WebP の画像で確かめ、頼まれたら Google Slides に反映する。部品・テーマ・lint の規則・Web ページへの埋め込みも [references](skills/kumu-slides/references) にある |
 | [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | `default`・`sharp` を継ぎ、チームの既定・会社の部品を型付きの `composer.ts` に書いて見本のデッキで確かめる |
-| [skills/kumu-docs](skills/kumu-docs/SKILL.md) | doc.json と Markdown を書き、lint・render・html・live で手元を確かめ、Google Docs に組んで check で照合する |
+| [skills/kumu-docs](skills/kumu-docs/SKILL.md) | フロントマター付き Markdown を書き、lint・render・html・live で手元を確かめ、Google Docs に組んで check で照合する |
 | [skills/kumu-flow-builder](skills/kumu-flow-builder/SKILL.md) | [ローカルワークフローの進捗管理](skills/kumu-flow-builder/references/runs.md)に対応。構成・試作・承認・分担を対話で決め、プロジェクト用のスキルを作る。[deck-workflow の kumu 版](skills/kumu-flow-builder/examples/deck-workflow.md)と[短い例](skills/kumu-flow-builder/examples/research-to-delivery.md)、[レシピの組み合わせ方](skills/kumu-flow-builder/references/recipes.md)、[修正の振り返り](skills/kumu-flow-builder/examples/review-feedback.md)、[変更前後の比較方法](skills/kumu-flow-builder/references/comparing-workflows.md)を同梱 |
 
 「四半期報告の作成手順をスキルにしたい。試作するページと承認のタイミングを相談したい」のように依頼すると、ビルダーが自動選択の候補になる。Codex では `$kumu-flow-builder`、pi では `/skill:kumu-flow-builder`、Claude Code では `/kumu-flow-builder`（プラグイン版は `/kumu:kumu-flow-builder`）でも呼び出せる。新しく作るスキルには既定で `kumu-flow-` を付け、`.agents/skills/kumu-flow-quarterly-review/SKILL.md` などに保存する。生成したスキルの起動方法は、利用するエージェントの機能に合わせて選べる。同梱の見本自体は自動起動しない。
@@ -76,8 +76,8 @@ kumu lint deck.json --copyright "© 2026 Example, Inc."               # JSON と
 kumu render deck.json --copyright "© 2026 Example, Inc." --out render   # p-01.webp …（800×450）
 kumu plan deck.json --copyright "© 2026 Example, Inc."               # Google Slides に書き込まず、更新先と差分を確認
 kumu apply deck.json --copyright "© 2026 Example, Inc."              # remote.google.fileId が指すデッキに反映
-kumu lint doc.json                                                   # 文書の構造・テンプレート・配置の点検
-kumu apply doc.json --copyright "© 2026 Example, Inc."               # 既存の Google Docs の本文を置き換える
+kumu lint doc.md                                                   # 文書の構造・テンプレート・配置の点検
+kumu apply doc.md --copyright "© 2026 Example, Inc."               # 既存の Google Docs の本文を置き換える
 kumu schema --brief                                                   # JSON（slides/v1）の早見表
 ```
 

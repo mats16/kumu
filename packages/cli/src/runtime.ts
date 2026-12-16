@@ -1,4 +1,5 @@
 import { KumuError } from "@kumu/core/errors";
+import { discoverDocument } from "@kumu/docs-core/frontmatter";
 import { readJson } from "@kumu/core/fs";
 import { nodeFs } from "@kumu/core/fs-node";
 import { ApiError } from "@kumu/google";
@@ -9,7 +10,7 @@ export const say = (s: string) => process.stdout.write(s + "\n");
 
 export const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
-export const LINT_HOOK_HELP = "--hook skips unrelated JSON silently and always exits 0, including on execution errors.";
+export const LINT_HOOK_HELP = "--hook skips unrelated files silently and always exits 0, including on execution errors.";
 
 // lint の指摘（1）と実行エラー（2）は、フックのときだけ出力を残して 0 にする。
 export async function runCli(main: (argv: string[]) => Promise<number | void>): Promise<void> {
@@ -18,10 +19,13 @@ export async function runCli(main: (argv: string[]) => Promise<number | void>): 
   try {
     if (hook && askedHelp(argv) === null) {
       const { pos } = parseArgs(argv);
-      if (pos.length !== 2) throw new KumuError("Pass one file at a time to lint");
-      if (!/\.html$/i.test(pos[1]!)) {
-        // 設定や composer を読む前に対象を絞る。未対応の版や旧台帳には直し方を伝える。
-        const input = readJson(pos[1]!, nodeFs()), version = input?.apiVersion;
+      if (pos.length !== 2) throw new KumuError("Pass one source file at a time to lint");
+      // 設定や composer を読む前に対象を絞る。未対応の版や旧台帳には直し方を伝える。
+      const file = pos[1]!, fs = nodeFs();
+      if (/\.md$/i.test(file)) {
+        if (!discoverDocument(fs.readText(file), file)) return;
+      } else if (!/\.html$/i.test(file)) {
+        const input = readJson(file, fs), version = input?.apiVersion;
         if (typeof version !== "string" || !/^(slides|docs|canvas|refs|references)\//.test(version)) return;
         if (input.kind === "theme" && (version === "slides/v1" || version === "docs/v1")) return;
       }

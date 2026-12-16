@@ -1,4 +1,4 @@
-// kumu 統合 CLI。JSON の apiVersion とコマンドで各形式の処理へ振り分ける。
+// kumu 統合 CLI。原稿の apiVersion とコマンドで各形式の処理へ振り分ける。
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import type { LiveWeb } from "./live/server/app.ts";
@@ -36,7 +36,7 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
     if (!a) return out(`usage: kumu ${usageOf(cmd).trimStart()}\n${DOC_BUILD_SETTINGS}`);
     checkCommand(a);
     const dir = one(a, "--out");
-    if (a.pos.length !== 2 || !dir) throw new KumuError("Specify a template and destination: kumu copy-template <doc.json> --out <dir>");
+    if (a.pos.length !== 2 || !dir) throw new KumuError("Specify a template and destination: kumu copy-template <doc.md> --out <dir>");
     applySettings(a, resolveSettings(a, COPY_TEMPLATE_FLAGS));
     return copyTemplate(a.pos[1]!, resolve(dir), a);
   }
@@ -84,8 +84,8 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
   if (live?.flags.has("--root-dir")) throw new KumuError("--root-dir is for kumu live without a file. Omit it when opening a file directly.");
   if ((argv[0] === "schema" && argv[1] === "canvas") || argv.some((x) => /\.json$/i.test(x) && existsSync(resolve(x)) && isCanvas(resolve(x)))) return canvasMain(argv, start);
   if (!a) {
-    const input = argv.find((x) => /\.json$/i.test(x) && existsSync(resolve(x)));
-    if ((help && Object.hasOwn(DOCS_COMMANDS, help) && !Object.hasOwn(COMMANDS, help)) || (help === "schema" && argv.includes("docs")) || (input && isDoc(resolve(input)))) {
+    const input = argv.find((x) => /\.md$/i.test(x));
+    if ((help && Object.hasOwn(DOCS_COMMANDS, help) && !Object.hasOwn(COMMANDS, help)) || (help === "schema" && argv.includes("docs")) || input) {
       process.exitCode = await docsMain(argv.filter((x) => !(argv[0] === "schema" && x === "docs")), client);
       return;
     }
@@ -100,11 +100,10 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
   let input: string | undefined;
   if (["lint", "render", "html", "variants", "live", "refs-dump"].includes(cmd ?? "")) input = a.pos[1];
   else if (cmd === "new") input = a.pos[3];
-  else if (cmd === "apply" || cmd === "plan") input = a.pos.slice(1).find((x) => /\.(?:json|md)$/i.test(x)); // 旧形（ID・URL が先）でも、渡した JSON の種類で振り分けて止め方を出す
+  else if (cmd === "apply" || cmd === "plan") input = a.pos.slice(1).find((x) => /\.(?:json|md)$/i.test(x)); // 旧形（ID・URL が先）でも、渡した原稿の種類で振り分けて止め方を出す
   else if (cmd === "check") input = a.pos[2];
   if (input && ["new", "plan", "apply"].includes(cmd ?? "")) input = resolve(input);
-  if (input?.endsWith(".md")) throw new KumuError(`${input}: Legacy doc.md is unsupported. Split it into a docs/v1 doc.json manifest and Markdown files listed in body.`);
-  if (["themes", "export", "check"].includes(cmd ?? "") || (input && existsSync(input) && isDoc(input))) {
+  if (["themes", "export", "check"].includes(cmd ?? "") || (input && isDoc(input))) {
     if (cmd === "variants") throw new KumuError(`variants requires slides/v1. Preview this docs/v1 document with kumu live ${input}`);
     process.exitCode = await docsMain(argv, client, start); return;
   }

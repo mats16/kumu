@@ -23,8 +23,8 @@ For `~/.kumu/assets/acme/logo-color.png`, write the path **inside** the assets f
 | Slide element | `{"type":"image","src":"asset:acme/logo-color.png","alt":"Acme logo","w":2}` |
 | Canvas node | `{"id":"logo","type":"image","src":"asset:acme/logo-color.png","alt":"Acme logo","w":2}` |
 | Docs Markdown | `![Acme logo](acme/logo-color.png)` |
-| Docs cover in `doc.json` | `"logo":"acme/logo-color.png"` inside `cover` |
+| Docs cover in `doc.md` | `"logo":"acme/logo-color.png"` inside `cover` |
 
-Slides and Canvas also use `asset:` for a card's `image`. Docs takes a plain path and checks beside the Markdown file (or `doc.json` for the cover) first. All three then search `--assets` directories in order, followed by `KUMU_ASSETS`, then the shared folder. The first match wins. Check for a same-named file earlier in that order if the wrong image appears.
+Slides and Canvas also use `asset:` for a card's `image`. Docs takes a plain path and checks beside the Markdown file (or `doc.md` for the cover) first. All three then search `--assets` directories in order, followed by `KUMU_ASSETS`, then the shared folder. The first match wins. Check for a same-named file earlier in that order if the wrong image appears.
 
-Sharing only the source files leaves out the shared images. For a self-contained handoff or a [Docs template](../../kumu-docs/references/doc-json.md#templates), copy the needed files into the project and use source-relative paths. Iconify names stay in `icon` fields. Rendered previews and Google thumbnails are outputs, separate from these inputs.
+Sharing only the source files leaves out the shared images. For a self-contained handoff or a [Docs template](../../kumu-docs/references/document.md#templates), copy the needed files into the project and use source-relative paths. Iconify names stay in `icon` fields. Rendered previews and Google thumbnails are outputs, separate from these inputs.

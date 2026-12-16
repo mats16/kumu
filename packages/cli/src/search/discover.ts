@@ -2,17 +2,18 @@ import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "no
 import { dirname, join, resolve } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { htmlSummary } from "@kumu/slides-html/source";
+import { discoverDocument, frontmatter } from "@kumu/docs-core/frontmatter";
 import { isRefsFile } from "@kumu/core/references";
-import { slideLinks, htmlSource, jsonMetadata, jsonSource, markdownSource, type Extracted, type Kind, type Metadata } from "./extract.ts";
+import { slideLinks, htmlSource, documentMetadata, jsonMetadata, jsonSource, markdownSource, type Extracted, type Kind, type Metadata } from "./extract.ts";
 
 export type Target = { type: "directory" | "ledger"; path: string };
 export type Issue = { file: string; message: string; kind?: Kind };
 
 export function discover(target: Target, errors: Issue[]) {
-  const sources: string[] = [], markdown = new Set<string>();
-  if (target.type === "ledger") sources.push(target.path);
-  else walk(target.path, sources, markdown, errors);
-  return { sources: sources.sort(), markdown };
+  const paths: string[] = [];
+  if (target.type === "ledger") paths.push(target.path);
+  else walk(target.path, paths, errors);
+  return paths.sort();
 }
 
 const isJson = (path: string) => /\.json$/i.test(path);
@@ -20,16 +21,15 @@ const isHtml = (path: string) => /\.html$/i.test(path);
 const isMarkdown = (path: string) => /\.md$/i.test(path);
 const excluded = (name: string) => name.startsWith(".") || name === "node_modules";
 
-function walk(dir: string, sources: string[], markdown: Set<string>, errors: Issue[]) {
+function walk(dir: string, paths: string[], errors: Issue[]) {
   let items;
   try { items = readdirSync(dir, { withFileTypes: true }); }
   catch (e) { errors.push({ file: dir, message: `Cannot read directory (${(e as Error).message})` }); return; }
   for (const item of items) {
     if (excluded(item.name)) continue;
     const path = join(dir, item.name);
-    if (item.isDirectory()) walk(path, sources, markdown, errors);
-    else if (item.isFile() && (isJson(path) || isHtml(path))) sources.push(path);
-    else if (item.isFile() && isMarkdown(path)) markdown.add(path);
+    if (item.isDirectory()) walk(path, paths, errors);
+    else if (item.isFile() && (isJson(path) || isHtml(path) || isMarkdown(path))) paths.push(path);
   }
 }
 
@@ -37,7 +37,7 @@ function walk(dir: string, sources: string[], markdown: Set<string>, errors: Iss
 export function readFolderMetadata(dir: string) {
   const files = new Map<string, Metadata>();
   const names = readdirSync(dir, { withFileTypes: true })
-    .filter((item) => item.isFile() && !excluded(item.name) && (isJson(item.name) || isHtml(item.name))).map((item) => item.name).sort();
+    .filter((item) => item.isFile() && !excluded(item.name) && (isJson(item.name) || isHtml(item.name) || isMarkdown(item.name))).map((item) => item.name).sort();
   for (const name of names) {
     const path = join(dir, name);
     try {
@@ -46,7 +46,7 @@ export function readFolderMetadata(dir: string) {
         const doc = htmlSummary(text);
         if (doc) files.set(path, { type: "html", kind: "slides", title: doc.title, pageCount: doc.pageCount });
       } else {
-        const meta = jsonMetadata(JSON.parse(text));
+        const meta = isMarkdown(path) ? documentMetadata(frontmatter(text, path).data) : jsonMetadata(JSON.parse(text));
         if (meta) files.set(path, meta);
       }
     } catch { continue; }
@@ -61,8 +61,11 @@ export function readSource(path: string, type: Target["type"], errors: Issue[]):
   catch (e) { errors.push({ file: path, kind: markdown ? "docs" : undefined, message: `Cannot read file (${(e as Error).message})` }); return; }
   if (type === "directory" && isHtml(path)) return htmlSource(text);
   if (markdown) {
-    try { return markdownSource(text, path); }
-    catch (e) { errors.push({ file: path, kind: "docs", message: (e as Error).message }); return; }
+    try {
+      const doc = discoverDocument(text, path);
+      if (doc) return markdownSource(doc.markdown, path, doc.data);
+      return;
+    } catch (e) { errors.push({ file: path, kind: "docs", message: (e as Error).message }); return; }
   }
   let value: unknown;
   try {
@@ -92,11 +95,6 @@ function actualPath(path: string) {
   return path;
 }
 
-// 親の同期後に子だけが改名されることもある。表記が近いだけの別ファイルを除く。
-export function referencedBodies(paths: string[], markdown: Set<string>) {
-  return new Set(paths.map((path) => markdown.has(path) ? path : actualPath(path)).filter((path) => markdown.has(path)));
-}
-
 function regularFile(path: string) {
   const st = lstatSync(path, { bigint: true });
   if (!st.isFile() || realpathSync.native(path) !== path) throw new Error("Not a regular file");
@@ -106,7 +104,7 @@ function regularFile(path: string) {
 export function fileStamp(path: string, type: Target["type"], dictionary: string | null, errors: Issue[]) {
   try {
     const st = regularFile(path);
-    return `14:${type === "directory" && isMarkdown(path) ? "md" : isHtml(path) ? "html2" : "json"}:${dictionary}:${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
+    return `16:${type === "directory" && isMarkdown(path) ? "md" : isHtml(path) ? "html2" : "json"}:${dictionary}:${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
   } catch (e) { errors.push({ file: path, message: `Cannot read file (${(e as Error).message})` }); }
 }
 

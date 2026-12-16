@@ -23,7 +23,7 @@ function* texts(d: DocumentIR): Generator<[boolean, Run[]]> {
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const cut = (s: string, n: number) => Array.from(s).slice(0, n).join("");
 
-/** doc.json をテンプレート t と比べる。戻り: [要修正, 要確認]。テンプレートの H1 の節があるか（外すなら doc.json の omit に書く）と順、節の中の表の列（[会社名] などの札は何にでも合う）、
+/** doc.md をテンプレート t と比べる。戻り: [要修正, 要確認]。テンプレートの H1 の節があるか（外すなら doc.md の omit に書く）と順、節の中の表の列（[会社名] などの札は何にでも合う）、
  * 表紙とテーマ、残った書き手への注記（> <担当: …>）とテンプレートの札（リンクでない [ ]）。 */
 export function conform(d: DocumentIR, t: DocumentIR): [string[], string[]] {
   const hard: string[] = [], soft: string[] = [], omit = (d.meta.omit as string[] | undefined) || [];
@@ -31,7 +31,7 @@ export function conform(d: DocumentIR, t: DocumentIR): [string[], string[]] {
   const dn = ds.map(([x]) => x), tn = ts.map(([x]) => x);
   for (const [name, heads] of ts) {
     if (!dn.includes(name)) {
-      (omit.includes(name) ? soft : hard).push(`Missing template section "${name}"` + (omit.includes(name) ? " (listed in omit in doc.json)" : ". To intentionally omit it, list it in omit in doc.json."));
+      (omit.includes(name) ? soft : hard).push(`Missing template section "${name}"` + (omit.includes(name) ? " (listed in omit in doc.md)" : ". To intentionally omit it, list it in omit in doc.md."));
       continue;
     }
     const mine = Object.fromEntries(ds)[name]!; // 同じ名前の節が 2 つなら、後ろのもの

@@ -41,7 +41,7 @@ export function newInputs(dir: string): NewCandidate[] {
   return [
     { create: {}, kind: "slides", file: unused("slides", ".html"), title: "" },
     { create: {}, kind: "canvas", file: unused("canvas"), title: "" },
-    { create: { body: unused("body", ".md") }, kind: "docs", file: unused("doc"), title: "" },
+    { create: {}, kind: "docs", file: unused("doc", ".md"), title: "" },
   ];
 }
 

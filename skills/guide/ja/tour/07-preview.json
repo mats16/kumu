@@ -2,7 +2,7 @@
  "apiVersion": "slides/v1",
  "kind": "page",
  "title": "原稿と見た目を確認する",
- "lead": "文書なら doc.json、ボードなら canvas.json に置き換える。",
+ "lead": "文書なら doc.md、ボードなら canvas.json に置き換える。",
  "body": [
   {
    "type": "row",

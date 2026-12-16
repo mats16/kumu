@@ -53,7 +53,7 @@ Separate findings into deck-wide conventions, rules for a particular form, and o
 
 ## 7. Write and integrate
 
-Use the format skill. Link facts to the slide pages or document sections that support fact IDs, following `kumu-core`. For documents one writer owns `doc.json` and the Markdown body. For slides write one JSON file per page.
+Use the format skill. Link facts to the slide pages or document sections that support fact IDs, following `kumu-core`. For documents one writer owns `doc.md` with YAML front matter. For slides write one JSON file per page.
 
 When splitting is both useful and permitted, group the remaining pages by chapter or related diagrams. Keep one diagram family with one writer. Give each writer the request, outline version, shared conventions, fixed terms and values, relevant evidence, corrected examples and **exclusive filenames**. A writer's brief can read as follows.
 
@@ -63,7 +63,7 @@ Wait for all assignments. Reassign missing work or finish it locally. Check each
 
 ## 8. Check the whole version
 
-Use `deck.json` or `doc.json` for `<manifest>`. Check wording against the team's rules in the authored text. Run `kumu lint <manifest>` with the delivery settings and `--external` for an external audience. Fix errors and review each warning. Render with `kumu render <manifest> --out render` in this material's folder. Inspect the sequence for drift and open every page image. Read `kumu pages deck.json --brief` or the document's headings in order.
+Use `deck.json` or `doc.md` for `<manifest>`. Check wording against the team's rules in the authored text. Run `kumu lint <manifest>` with the delivery settings and `--external` for an external audience. Fix errors and review each warning. Render with `kumu render <manifest> --out render` in this material's folder. Inspect the sequence for drift and open every page image. Read `kumu pages deck.json --brief` or the document's headings in order.
 
 ## 9. Review and repair
 

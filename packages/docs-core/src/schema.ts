@@ -1,4 +1,4 @@
-// 文書マニフェストの単一スキーマと検証。
+// 文書のフロントマターの単一スキーマと検証。
 import { KumuError } from "@kumu/core/errors";
 import { attachOrigins, childOrigin, getOrigin } from "@kumu/core/origin";
 import { s, validateObject } from "@kumu/core/schema";
@@ -17,7 +17,6 @@ const objectSchema = (required: Record<string, { jsonSchema?: () => object }>, o
 });
 const REQUIRED = {
   apiVersion: s.enum([API_VERSION]), kind: s.enum(["document"]), name: s.nonEmptyString(),
-  body: s.array(s.nonEmptyString("relative .md path"), { min: 1 }),
 };
 const OPTIONAL = {
   description: s.string("Google Drive file description (string). Omit to preserve the current description or use an empty string to clear it."),
@@ -37,7 +36,7 @@ export const documentSchema = () => ({
 });
 export function documentBrief(): string {
   const fields: Record<keyof typeof REQUIRED | keyof typeof OPTIONAL, string> = {
-    apiVersion: API_VERSION, kind: "document", name: "nonempty string", body: "nonempty array of relative Markdown (.md) paths",
+    apiVersion: API_VERSION, kind: "document", name: "nonempty string",
     description: "Google Drive description. Omit to preserve it or set an empty string to clear it",
     theme: "nonempty string", lang: "nonempty string", cover: '{"lines": ["Title"], "left": "Recipient", "logo": "logo.png"}',
     title: "nonempty string", subtitle: "nonempty string", template: "nonempty string", original: "nonempty string",
@@ -47,9 +46,6 @@ export function documentBrief(): string {
   return Object.entries(fields).map(([k, v]) => `${k}${Object.hasOwn(REQUIRED, k) ? " (required)" : ""}: ${v}`).join("\n");
 }
 export function validateDocument(value: unknown, file: string) {
-  const raw = value as Record<string, any> | null;
-  if (raw?.apiVersion !== API_VERSION && (raw?.documentId || raw?.body?.content))
-    throw new KumuError("This is a Google Docs API response (documents.get). Pass the source doc.json and use --document <file-or-URL> to check the Google document.", { file, pointer: "" });
   attachOrigins(value, file);
   const v = validateObject(value, REQUIRED, OPTIONAL, { loc: file, synonyms: { publish: ["remote"], source: ["original"], references: ["refs"], references_file: ["refs"] } });
   if (v.cover !== undefined) validateObject(v.cover, COVER_REQUIRED, COVER_OPTIONAL, { loc: `${file}.cover`, origin: getOrigin(v.cover) });

@@ -67,7 +67,7 @@ test("長大段落とコードは行を落とさず分割し、箇条書きの�
   expect(nodes.filter((n) => n.kind === "text" && n.id.startsWith("list_")).map((n) => (n as TextNode).paragraphs[0]!.bulletLabel)).toEqual(["1.", "a.", "2."]);
 });
 
-test("画像のヘッダを読み、ローカル画像は doc.json 基準で解き、URL の失敗は警告と仮枠にする", async () => {
+test("画像のヘッダを読み、ローカル画像は doc.md 基準で解き、URL の失敗は警告と仮枠にする", async () => {
   const b = new Uint8Array(24); b.set([0x89, 80, 78, 71, 13, 10, 26, 10], 0); const v = new DataView(b.buffer); v.setUint32(16, 640); v.setUint32(20, 480);
   expect(imageSize(b)).toEqual({ w: 640, h: 480 });
   const fs = memoryFs({ "draft/images/a.png": b }), d = new Doc("題", { theme: defaultTheme(), fs, base: "/draft" });

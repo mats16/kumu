@@ -19,7 +19,7 @@ kumu new FOLDER_ID "Order presentation" deck.json --copyright "© Example"
 ```
 
 ```sh
-kumu new FOLDER_ID "Order checklist" doc.json --copyright "© Example"
+kumu new FOLDER_ID "Order checklist" doc.md --copyright "© Example"
 ```
 
 ## Update slides
@@ -37,11 +37,11 @@ kumu thumbnails SLIDES_URL --out google-images
 
 ## Update a document
 
-`apply` can replace the entire body. Copy online changes back to the Markdown first and confirm the destination in `doc.json`. Replace `DOC_URL` with the URL from creation.
+`apply` can replace the entire body. Copy online changes back to the Markdown first and confirm the destination in `doc.md`. Replace `DOC_URL` with the URL from creation.
 
 ```sh
-kumu apply doc.json --copyright "© Example"
-kumu check DOC_URL doc.json --out google-check
+kumu apply doc.md --copyright "© Example"
+kumu check DOC_URL doc.md --out google-check
 ```
 
 Inspect the PDF for page breaks. See [Google Slides](../kumu-slides/references/google-slides.md) and [Docs](../kumu-docs/SKILL.md) for checks and recovery.

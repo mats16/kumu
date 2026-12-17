@@ -1,6 +1,6 @@
 # Architecture
 
-A source file describes content and relationships. The compiler for each format decides what to measure and where to place it.
+A source file describes content and relationships. The compiler for each format decides what to measure and where to place it. The [package map](packages.md) lists the entry points and responsibilities of each module.
 
 ## Slides share geometry across outputs
 

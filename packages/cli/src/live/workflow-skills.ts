@@ -10,6 +10,11 @@ import { line } from "../workflow/definition.ts";
 import { loadWorkflow, workflowsDir } from "../workflow/run.ts";
 
 const mimeType = "text/markdown";
+const digest = (text: string) => "sha256:" + createHash("sha256").update(text).digest("hex");
+
+// JSON の引用だけでは YAML で禁止された文字が残る。
+const yamlString = (value: string) => JSON.stringify(value).replace(/[\x7f-\x9f\ufffe\uffff]/g,
+  c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
 
 function workflows() {
   const dir = workflowsDir();
@@ -26,7 +31,7 @@ function workflows() {
       const graph = loadWorkflow(name);
       if (!graph.steps.length) return [];
       const description = codePoints(line(graph.name + " — " + graph.description)).slice(0, 1024).join("");
-      return [{ uri: `skill://kumu/${name}/SKILL.md`, frontmatter: { name, description } }];
+      return [{ uri: `skill://kumu/${name}/SKILL.md`, frontmatter: { name, description }, graph }];
     } catch (e) {
       console.warn(`Skipping workflow ${file.name}: ${e}`);
       return [];
@@ -36,11 +41,13 @@ function workflows() {
 
 type Skill = ReturnType<typeof workflows>[number];
 
-function markdown({ frontmatter: { name, description } }: Skill) {
+function markdown({ frontmatter: { name, description }, graph }: Skill) {
   return `---
-name: ${JSON.stringify(name)}
-description: ${JSON.stringify(description)}
+name: ${yamlString(name)}
+description: ${yamlString(description)}
 ---
+
+<!-- Workflow ${digest(JSON.stringify(graph))} -->
 
 Use the kumu MCP tools. Call workflow_validate with name "${name}" and check that the steps fit the request.
 For new work, generate a UUID and call workflow_start with name "${name}" and that runId. Reuse it on retries.
@@ -53,8 +60,7 @@ Wait for requested decisions. Record chat answers with workflow_decide. Obtain e
 
 function entry(skill: Skill) {
   const text = markdown(skill);
-  const digest = "sha256:" + createHash("sha256").update(text).digest("hex");
-  return { uri: skill.uri, frontmatter: skill.frontmatter, resources: [{ uri: skill.uri, digest, size: Buffer.byteLength(text) }] };
+  return { uri: skill.uri, frontmatter: skill.frontmatter, resources: [{ uri: skill.uri, digest: digest(text), size: Buffer.byteLength(text) }] };
 }
 
 function lookup(uri: string) {

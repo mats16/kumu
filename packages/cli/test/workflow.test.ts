@@ -73,7 +73,8 @@ function install(home: string, definition: unknown = graph) {
 const name = "review";
 test("MCP スキルとリソースは同じ定義を公開し、再接続せず変更と削除を反映する", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "kumu-skills-")), home = japaneseHome(cwd);
-  const path = install(home, { ...graph, description: "原稿: #1\n---\n確認" });
+  const definition = { ...graph, description: "原稿: #1\n---\n確認\x7f\x80\x9f\ufffe\uffff" };
+  const path = install(home, definition);
   const dir = join(home, "workflows");
   symlinkSync(path, join(dir, "link.workflow.json"));
   writeFileSync(join(dir, "draft.workflow.json"), JSON.stringify({ name, description: "Draft" }));
@@ -83,11 +84,12 @@ test("MCP スキルとリソースは同じ定義を公開し、再接続せず�
     const uri = "skill://kumu/review/SKILL.md";
     expect(client.getServerCapabilities()?.extensions?.["io.modelcontextprotocol/skills"]).toEqual({});
     expect(client.getInstructions()).toContain(uri);
-    const frontmatter = { name: "review", description: "Check — 原稿: #1 --- 確認" };
+    const frontmatter = { name: "review", description: "Check — 原稿: #1 --- 確認\x7f\x80\x9f\ufffe\uffff" };
     expect((await client.listResources()).resources).toEqual([{ uri, mimeType: "text/markdown", ...frontmatter }]);
     const content = (await client.readResource({ uri })).contents[0]!;
     if (!("text" in content)) throw Error("スキル本文がない");
     const { text } = content;
+    expect(text).not.toMatch(/[\x7f-\x9f\ufffe\uffff]/);
     expect(Bun.YAML.parse(text.split("---\n")[1]!)).toEqual(frontmatter);
     expect(text).toContain('workflow_start with name "review"');
     const digest = "sha256:" + new Bun.CryptoHasher("sha256").update(text).digest("hex");
@@ -105,6 +107,13 @@ test("MCP スキルとリソースは同じ定義を公開し、再接続せず�
     const get = () => client.request({ method: "skills/get", params: { uri, _meta } }, cached.extend({ skill: z.unknown() }));
     expect(await list()).toMatchObject({ skills: [skill] });
     expect(await get()).toMatchObject({ skill });
+    install(home, { ...definition, steps: definition.steps.map(s => s.id === "review" ? { ...s, goal: "New goal" } : s) });
+    const changed = (await client.readResource({ uri })).contents[0]!;
+    if (!("text" in changed)) throw Error("更新後のスキル本文がない");
+    const nextDigest = "sha256:" + new Bun.CryptoHasher("sha256").update(changed.text).digest("hex");
+    expect(nextDigest).not.toBe(digest);
+    expect(await get()).toMatchObject({ skill: { frontmatter, resources: [{ digest: nextDigest }] } });
+    expect(await list()).toMatchObject({ skills: [(await get()).skill] });
     expect((await client.listTools()).tools.some(t => t.name === name)).toBe(false);
     install(home);
     expect((await client.readResource({ uri })).contents[0]).toMatchObject({ text: expect.stringContaining(graph.description) });

@@ -38,7 +38,7 @@ Regenerate affected assets before verification. Never edit generated viewer, Liv
 - Review unexpected differences before rewriting expected values. For intentional changes, run `KUMU_WRITE_FIXTURES=1 bun test`, inspect the diff, rerun `bun test` and explain why in the PR. Slide schema and hashes are pinned in `fixtures/slides/schema.json` and `fixtures/slides/parity.json`.
 - Never rewrite `fixtures/python/` or preserve quirks solely for Python parity. Tune line breaks with [fit specimens](docs/rendering.md) in `fixtures/fit/`. Reserve `fixtures/corpus/` for [holdout evaluation](docs/compare.md).
 - Before 1.0, skip compatibility aliases and migrations solely for older behavior. Document user-visible breaking changes in the [release notes](docs/release.md).
-- Change page hashes or Drive `appProperties` keys only deliberately and document the impact in release notes. Changes to `indexPageRequests` normalization or released composer defaults can rebuild pages and detach comments. Renaming `kumu_slide_revision`, `kumu_doc_body`, `kumu_doc_fonts` or `kumu_slide_composer` can bypass the next on-screen edit check. Do not read old keys.
+- Change page hashes or Drive `appProperties` keys only deliberately and document the impact in release notes. Changes to `indexPageRequests` normalization or released composer defaults can rebuild pages and detach comments. Renaming `kumu_slide_revision` or `kumu_doc_body` can bypass the next manual edit check. Without `kumu_doc_fonts`, Docs checks use the default fonts. Without `kumu_slide_composer`, Slides assumes the previous composer was `default`. Do not read old keys.
 
 ## Git
 

@@ -119,7 +119,9 @@ export async function openChrome(profile: string) {
   try {
     const portFile = join(profile, "DevToolsActivePort");
     let port: string | undefined;
-    for (let i = 0; i < 400 && chrome.exitCode === null; i++) {
+    // CI の初回起動では DevTools のポートが書き出されるまで 10 秒を超えることがある。
+    const deadline = performance.now() + 20_000;
+    while (chrome.exitCode === null && performance.now() < deadline) {
       if (existsSync(portFile)) port = /^(\d+)\r?\n/.exec(readFileSync(portFile, "utf8"))?.[1];
       if (port) break;
       await Bun.sleep(25);

@@ -324,10 +324,10 @@ test("並行委任を合流し、失敗分だけを再委任する。別接続�
   } finally { await other.client.close(); await close(); }
 });
 
-test("資料作成は試作の修正と全体の再点検を工程内で記録できる", async () => {
+test.each(["deck-flow", "autonomous-deck"])("%s は試作の修正と全体の再点検を工程内で記録できる", async name => {
   const { home, call, runId, start, status, close } = await session();
   try {
-    install(home, await Bun.file(join(ROOT, "skills/kumu-flow-builder/examples/deck-flow.workflow.json")).json());
+    install(home, await Bun.file(join(ROOT, `skills/kumu-flow-builder/examples/${name}.workflow.json`)).json());
     let run = await start();
     for (const step of ["prepare", "outline", "samples", "write", "inspect", "review", "deliver", "record"]) {
       expect(run.ready).toEqual([step]);

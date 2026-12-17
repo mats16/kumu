@@ -4,6 +4,8 @@ The Kumu JSON loader and the experimental Omnigent YAML client share one validat
 
 The validator follows the normalization rules in `omnigent/entities/session_journal.py`. It checks Unicode, IDs, unique dependencies, the complete graph and normalized plan size. A draft can be saved and validated. Starting requires a nonempty graph. Forward references and multiple terminal nodes are valid. Omnigent also applies deployment-specific storage limits when saving a description.
 
+See [autonomous slide production](autonomous-deck.md) for the AI approval policy and trial results.
+
 ## Discovery
 
 `live/workflow-skills.ts` exposes reviewed, runnable definitions through the MCP Skills extension and ordinary Markdown resources. Both use the same generated text for `skill://kumu/<name>/SKILL.md`. The server advertises URIs at connection time and rereads installed definitions for list and read requests. The client chooses when to read a skill. Reading one creates no run. See the [filename rules and connection instructions](../skills/kumu-flow-builder/references/runs.md#start-a-run).

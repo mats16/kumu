@@ -445,9 +445,11 @@ test.skipIf(!existsSync(CHROME))("Live で前方参照を表示し、対象フ�
     await unselected();
     expect(await chrome.evaluate('document.querySelector(".workflow-graph").clientHeight')).toBeGreaterThan(0);
     await chrome.click(".workflow-map summary");
+    const pageOverflow = () => chrome.evaluate("document.documentElement.scrollHeight - document.documentElement.clientHeight");
     const before = await bounds();
     await chrome.click('g[data-step="check"]');
     await chrome.until('document.querySelector(".workflow-info section h2").textContent === "Check"', "選択が変わらない");
+    expect(await pageOverflow()).toBe(0);
     expect(await bounds()).toEqual(before);
     expect(await chrome.evaluate('document.querySelector(".workflow-history").hidden')).toBe(true);
     await chrome.click(".workflow-close");
@@ -478,6 +480,7 @@ test.skipIf(!existsSync(CHROME))("Live で前方参照を表示し、対象フ�
     expect(await chrome.evaluate('document.querySelector(".workflow-job .workflow-id").textContent')).toBe("表の点検");
     await chrome.click(".workflow-job rect");
     await chrome.until('document.querySelector(".workflow-info section h2").textContent === "表の点検"', "委任の詳細が開かない");
+    expect(await pageOverflow()).toBe(0);
     expect(await chrome.evaluate('document.querySelector(".workflow-info section").textContent')).toContain("Check totals");
     expect(await chrome.evaluate('document.querySelector(".workflow-info section").textContent')).not.toContain("Page 3 saved");
     expect(await chrome.evaluate('document.querySelectorAll(".workflow-graph [aria-pressed=true]").length')).toBe(1);

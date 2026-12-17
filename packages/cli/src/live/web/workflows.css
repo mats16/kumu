@@ -28,7 +28,7 @@
 .workflow-map progress { margin-left: auto; width: min(24%, 140px); height: 7px; accent-color: var(--canvas); }
 .workflow-history, .workflow-info { height: 100%; overflow: auto; }
 .workflows .workflow-close { float: right; position: sticky; top: 0; margin-left: 10px; padding: 4px; }
-.workflow-info { padding: 22px; }
+.workflow-info { box-sizing: border-box; padding: 22px; }
 .workflow-info h2 { font-size: 18px; }
 .workflow-info .pick-meta { margin: 8px 0 14px; }
 .workflows summary { cursor: pointer; }

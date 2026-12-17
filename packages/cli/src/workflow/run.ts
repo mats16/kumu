@@ -9,9 +9,11 @@ import { line, parseGraph, strip } from "./definition.ts";
 import { current, newRun, type Run } from "./graph.ts";
 import { readRun, saveRun, stale, updateRun } from "./store.ts";
 
+export const workflowsDir = () => join(kumuHome(), "workflows");
+
 export function loadWorkflow(name: string) {
   if (!/^[a-zA-Z0-9_-]+$/.test(name)) throw new KumuError("Use a workflow name without a path or extension.");
-  const file = join(kumuHome(), "workflows", name + ".workflow.json");
+  const file = join(workflowsDir(), name + ".workflow.json");
   if (!lstatSync(file, { throwIfNoEntry: false })?.isFile())
     throw new KumuError("Install a reviewed JSON workflow as a regular file at " + file + ".");
   return inputFile(file, () => parseGraph(parseJson(readFileSync(file, "utf8"), { rejectDuplicateKeys: true })));

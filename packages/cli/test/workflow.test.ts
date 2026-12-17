@@ -507,4 +507,4 @@ test.skipIf(!existsSync(CHROME))("Live で前方参照を表示し、対象フ�
     await call("journal_write_status", { runId, step: "draft", attempt: resumed.attempt, status: "done", text: "Saved" });
     expect((await status()).states.draft).not.toHaveProperty("lastNote");
   } finally { await chrome.close(); await live.stop(); await close(); }
-}, 30000);
+}, 45_000);

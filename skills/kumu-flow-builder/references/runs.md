@@ -1,92 +1,79 @@
-# Local JSON workflows
+# Saved workflows
 
-Manage runs through the local kumu MCP server. Clients with the same KUMU_HOME share saved runs. Open Workflows in the Live picker or a preview to see the dependency graph, details and history for runs in that folder and below. A person can approve or reject a gate and allow a retry there. Live cannot start runs, claim work or execute commands.
+A local `<name>.workflow.json` contains the JSON body of Omnigent's `POST /v1/workflows`. The same definition can run locally through kumu MCP without an Omnigent account. Clients sharing KUMU_HOME share stored runs.
 
-## Start a run
-
-A trusted definition is a regular file named `<name>.workflow.json` in `$KUMU_HOME/workflows` (default `~/.kumu/workflows`). Use letters, numbers, hyphens and underscores for the name. From the installed kumu-flow-builder folder, copy a reviewed [release notes example](../examples/release-notes.workflow.json), [slide example](../examples/slides.workflow.json) or [deck-flow](../examples/deck-flow.workflow.json) there. For the slide example also copy [its instructions directory](../examples/instructions/review-slides.md) alongside the definition, preserving the relative path.
-
-Call `workflow_schema` with `{}` for the JSON Schema. Use `workflow_validate` with `{"name":"deck-flow"}` to check the installed definition, its dependencies and its Markdown instructions. Validation returns the expanded graph without creating a run or executing commands. Review the instructions, command arguments and working directory. Commands run with the local host's privileges when claimed. Arguments and output appear in history, so keep secrets out of both.
-
-Call `workflow_start` with the installed name and material directory.
-
-```json
-{ "name": "deck-flow", "directory": "/work/material" }
-```
-
-The directory defaults to the client working directory. The run saves the validated graph. Edits to JSON and referenced Markdown apply only to future starts. Executables, input files and scripts called by commands can still change during a run.
-
-## Work on ready steps
-
-- `workflow_list` accepts an optional `directory`. `workflow_status` takes `runId`. Read `graph.steps`, `states`, `ready` and `history`.
-- `workflow_claim` takes `runId` and `step`. Separate workers can claim different ready steps. For agent work, keep the returned `claim`, follow the prompt using the CLI, then submit `workflow_complete` with `runId`, `step`, `claim`, `result`, optional `output` object and optional `note`. Stale claims cannot submit. Coordinate file edits separately.
-- Claiming a command immediately executes its fixed argument array in the run directory without a shell. The program name `kumu` selects this installation. Exit zero yields `success`. Errors, timeout (30 seconds), output overflow (1 MiB per stream) or failed verification yield `failure`. Only the direct process is killed on timeout. Descendants can keep writing after failure or revision. Use commands that wait for their workers and check for remaining work before retrying side effects. No scheduler starts commands automatically.
-- `workflow_decide` takes `runId`, `step`, current `revision`, `action` and a nonempty `note`. At an approval step wait for a decision in Live or ask the user in conversation and record their explicit decision with `approve` or `reject`. Check the latest status before submitting. Include their reason in the note. The tool records the decision and cannot independently authenticate the speaker.
-- Use `retry` to allow one more attempt on a failed or paused step. For an abandoned claim, stop the worker and inspect partial writes before using `release`. Release does not terminate processes.
-
-## Write a workflow
-
-Use a JSON object with a name and steps. Choose an array for an ordered sequence or an object keyed by step ID for a DAG in any order. No slides, Google account or Live session are required.
-
-### Ordered steps
+## Define the work
 
 ```json
 {
-  "name": "Change review",
+  "name": "Review a proposal",
+  "description": "Compare the proposal with its evidence and ask the owner for a decision.",
   "steps": [
-    {
-      "group": "Preparation",
-      "steps": [
-        {"id": "Draft change", "agent": "Write the change.", "files": ["change.md"]},
-        {"parallel": [
-          {"id": "Run tests", "command": ["npm", "test"], "on": {"failure": {"revise": "Draft change"}}},
-          {"id": "Assess risk", "agent": "Assess risk.", "results": ["low", "high"]}
-        ]}
-      ]
-    },
-    {
-      "id": "Sign off",
-      "when": {"Assess risk": "high"},
-      "approval": "Accept this change?",
-      "on": {"reject": {"revise": "Draft change"}}
-    }
+    {"id": "draft", "name": "Write the proposal", "goal": "Summarize the options and costs."},
+    {"id": "evidence", "name": "Check evidence", "goal": "Verify the estimates independently."},
+    {"id": "review", "name": "Review", "depends_on": ["draft", "evidence"],
+     "goal": "Have an independent AI reader check the proposal. Apply local corrections here. Show the final version to the owner and wait for their decision via needs_input."}
   ]
 }
 ```
 
-- An array runs in order. `parallel` takes independent branches. A branch can be a step, a sequence, a conditional, a named group or another parallel block. The next step waits for all branches to complete or be skipped.
-- Use `group` to name a sequence in Live. Groups have no independent execution state. The graph counts completed steps out of applicable steps. Expand or collapse the group to inspect its steps. Nested names appear as a path.
-- A step's `when` applies only to that step. A skipped predecessor satisfies ordering. To guard all effects, use a conditional such as `{"when":{"Assess risk":"high"},"then":[{"id":"Audit","agent":"Audit the change."}]}`. An optional `else` accepts a step, a sequence or a nested branch. The sequence resumes after either branch.
-- Each condition reads an ancestor's successful result by ID or a typed output by `"ID.field"`. All fields must match. Use an exact value, a list of alternatives, `{"gt":20}` or `{"lte":10}`. A missing output does not match.
+- Use only `name`, `description` and `steps`. Names are single lines up to 80 characters. A nonempty description can contain up to 2,000 characters. Omnigent may apply a smaller storage limit. Empty or omitted steps describe a draft. A runnable plan has 1–100 steps and fits in 32 KiB after normalization.
+- Each step has a unique `id` and a display `name`. IDs start with a lowercase ASCII letter or digit and use lowercase letters, digits, hyphens and underscores, up to 64 characters. Display names can use Japanese.
+- `depends_on` lists prerequisite IDs and defaults to an empty array. Only these edges determine order. Independent steps can run in parallel. Forward references and multiple final steps work. Duplicate dependencies, missing IDs and cycles fail validation.
+- `goal` is optional Markdown and can be null. Describe actions, conditions, expected files, commands, independent reviews, human decisions and reasons to reopen earlier work here. When a condition does not apply, explain why in the completion text. Set model and effort in the execution environment.
+- One agent manages the run and writes the journal. Reviewers advise it. Kumu does not execute commands or check artifacts automatically. A goal alone cannot require or prove human approval. Keep authorization for external actions in the execution environment and obtain explicit permission before publishing.
 
-### Dependencies in any order
+## Start a run
+
+Install a reviewed regular file under `$KUMU_HOME/workflows` (default `~/.kumu/workflows`). The filename stem uses letters, digits, hyphens and underscores. Examples include [release notes](../examples/release-notes.workflow.json), [slide review](../examples/slides.workflow.json) and [deck production](../examples/deck-flow.workflow.json).
+
+Call `workflow_schema` with `{}` for the JSON Schema. Inspect the installed definition with `workflow_validate` and `{"name":"release-notes"}`. Generate a fresh UUID once per logical run with a UUID generator such as `crypto.randomUUID()`. Save it before calling `workflow_start`.
 
 ```json
-{
-  "name": "Independent checks",
-  "steps": {
-    "Accept notes": {
-      "approval": "Accept the notes?",
-      "dependsOn": ["Write notes", "Verify issues"],
-      "on": {"reject": {"revise": "Write notes"}}
-    },
-    "Write notes": {"group": "Preparation", "agent": "Write the notes.", "files": ["changes.md"]},
-    "Verify issues": {"group": "Preparation", "agent": "Verify the issues."}
-  }
-}
+{"name":"release-notes","runId":"019b45aa-8b32-7d47-9c26-bd5392d20082"}
 ```
 
-The keys are IDs. Steps without dependencies start ready. Here a rejection reopens `Write notes` and `Accept notes` while `Verify issues` stays complete. Specify dependencies for all data read by a step. Return to a common ancestor to repeat both branches. In this form set `group` on individual steps. See [release notes](../examples/release-notes.workflow.json) for an executable check.
+Reuse your UUID on retries, including after a lost response. Repeating the same start returns the saved state with `reused: true`, even after completion or cancellation. A changed workflow, working directory or resolved definition conflicts. Use `workflow_status` to resume the saved snapshot after definition edits.
 
-### Step contracts
+Optional `directory` selects an existing working directory and defaults to the client's working directory. Independent runs may share it. Files are shared too. Use separate locations for concurrent writers targeting the same filenames.
 
-- Step IDs and group names begin with a letter, including Japanese. Use up to 64 letters, combining marks, digits, hyphens, underscores and single spaces between words. Match case and spaces exactly. Periods separate IDs and fields. Result names and output keys start with an ASCII letter and use ASCII letters, digits, underscores and hyphens only (64 characters maximum). Avoid Object prototype names.
-- Choose exactly one of `agent` (instruction), `approval` (human question) and `command` (nonempty argument array). `files` requires regular files inside the run directory when a step succeeds.
-- Use inline text or `"agent": {"instruction": "instructions/review-slides.md"}`. A Markdown path is relative to the workflow file. Keep it inside the workflows directory. An instruction file must be nonempty. See [slides](../examples/slides.workflow.json).
-- Agent success defaults to `done`. Set `results` to replace it with named successes. Use `"output": {"pageCount":"number"}` for typed values returned with success, such as `{"pageCount":22}`. Types are `string`, `number` and `boolean`.
-- `on` maps exceptions to `{"revise":"Ancestor ID"}`, `"retry"`, `"pause"` or `"fail"`. For agents, keep these names distinct from success results. Commands succeed with `success` and handle `failure`. Approvals succeed with `approve` and handle `reject`. Unhandled failures and rejections stop that branch.
-- Revision clears the target and all its descendants, including outputs and agent claims. It waits for the affected direct processes to finish. Returning to a skipped step pauses with a diagnostic. A retry repeats its own step. `maxVisits` defaults to three attempts per step across returns. Further attempts pause for a decision.
+## Run and revise
 
-## Desk Tools slide example
+- `workflow_list` lists runs in an optional directory and below, including ready steps and steps needing attention. `workflow_status` takes `runId` and returns the graph, revision and current states. Use `journal_read` for history. Live shows the same runs under Workflows.
+- Use `journal_write_status` with `runId`, `step` and `status`. Omit `step` only for a single-step run. Choose a ready step from `workflow_start` or `workflow_status`. The same agent can start independent branches.
+- `started` returns the task, an integer `attempt`, prior decision or reason in `text`, latest working note and prerequisite results in `dependencies`. Optional start text describes the work.
+- From any MCP connection sharing the same KUMU_HOME, send that `attempt` and nonblank `text` with `done`, `needs_input` or `failed`. Record the outcome and file locations, a question or a concrete blocker. Only `done` unlocks dependents. The receipt includes `next`, all currently ready IDs. An empty list can mean active work or a wait. Check `workflow_status`.
+- Correct ordinary findings in the active step. Only reopen when a completed premise or result needs to change and downstream work must be invalidated. Stop affected work and release each started descendant with workflow_decide before reopening. Send `started` on the done step with current `revision` and the reason in `text`. Descendant results and questions remain in history. Files and independent branches stay in place. Recheck affected work. If reopening returns `failed` without an attempt, inspect the loop and resolve its cause before explicit retry.
+- For `needs_input`, show the question and relevant version and wait for an explicit response through Live or chat. Continue independent work. For chat, record the response using `workflow_decide` with `action` set to `answer`. If the answer requires earlier changes, reopen the affected step before resuming. Otherwise send `started` on the newly ready step to resume with the answer. A reply does not complete the step.
+- `workflow_decide` takes `runId`, `step`, current `revision`, `action` and nonempty `text`. Other actions are `retry` after failure and `release` after interrupted work has stopped. Live also accepts answers, retries and releases after confirmation.
+- `workflow_cancel` takes `runId`, current `revision` and a reason in `text`. Stop and release active steps before cancelling. Files and history remain. When no step is ready, inspect the current states and wait for outstanding work or input. Stop at completion or cancellation.
 
-[deck-flow](../examples/deck-flow.workflow.json) adapts the slide path of the [Desk Tools process](../examples/deck-workflow.md). Choose `new` at `Classify request` for a new deck. Start another run for a question or revision. At `Count slides`, submit `done` with the total `pageCount` including dividers. Use a short plan through ten slides, trials above twenty unless still valid, and optional split writing above thirty. Outline and full-deck reviews each run alongside a source check. No step automatically delegates, publishes or replies to comments.
+## Coordinate reviews and recover interrupted work
+
+- Resume with the saved run ID. Check `attention`, `ready` and `active` in `workflow_status`. Match active IDs to goals in `graph.steps`, then check `states` for reasons, notes and dependency results. For a started step, `visits` is the current attempt number. Reconnect and continue the same work without releasing it. Keep the original attempt on delayed reports.
+- Give independent readers the same version and request without the author conversation. They return findings only. Verify their suggestions, record decisions and check fixes in place. State what warrants another round and how to stop. A suggestion alone never requires a new attempt. Use `failed` for an actual blocker and `needs_input` for a necessary human decision.
+- For long tasks use step notes to record completed work, files, pending findings and the next safe action. While a step is started, `startedAt` and `updatedAt` show the current attempt start and latest reported activity in ISO 8601. Its most recent working note appears in `lastNote` with `at` and `body`. A note may come from any collaborator. Check the timestamp and journal before reusing it.
+- After a disconnect the agent may still be editing. Confirm it has stopped before using `release`. Include the reason and next action. A release invalidates the old attempt, leaves files in place and makes the step ready. The next `started` returns the decision in `text`, the latest working note if present and prerequisite results. Check the actual files before repeating work. For a lost response read the current state and journal first.
+
+## Delegate work inside an active step
+
+Connections sharing KUMU_HOME trust each other. Any of them can register assignments and report results for the current attempt. Kumu tracks results. The agent host launches the workers and controls permissions. Give parallel writers separate paths and merge their files yourself. Kumu does not lock files.
+
+1. Call `journal_write_dispatch` for each assignment with `runId`, `step`, `attempt`, a distinct `name` and a `task` describing the scope and outputs. Save the returned `id` as `dispatchId`. Launch each worker through the host. For direct reporting, pass the worker the original `runId`, `step`, `attempt` and `dispatchId`. Choose one reporter per assignment, either the worker or the coordinator. No graph edits are needed.
+2. Call `journal_write_dispatch_result` with the same run, step and attempt, the `dispatchId`, `status` and `text`. Report `done` for a returned result, including critical reviews. Report `failed` for a launch or execution failure. Name, task and result text each take 1–4096 UTF-8 bytes after trimming. For longer results save the report and send a summary with its path.
+3. Read `states[step].dispatches` in `workflow_status` after an interruption or a lost response. Retry a failed assignment by dispatching the same name and using its new ID. Successful siblings remain current. A new review round needs a distinct name.
+4. Verify outputs and summarize the merged result in the parent step. All registered assignments must succeed before `done` or `needs_input`. If blocked, stop outstanding workers before failing or releasing the step. This cancels pending records only. A new step attempt starts with no assignments. Prior entries remain in the journal.
+
+## Read and write the journal
+
+Final step reports return `{id, position, next}`. Notes return `{id, position}`. The ID identifies one journal entry. Positions start at zero for each run. Use `workflow_status` for a current revision before answering or reopening a step.
+
+- `journal_write_note` takes `runId`, a Markdown `body` and an optional `step` ID. Omit the step for a run-wide note. The trimmed body must contain 1–4096 UTF-8 bytes. Each call appends a separate entry without changing the attempt, step status or revision.
+- `journal_read` takes `runId`. Filter by `step` or `kind` (`plan`, `status`, `note`, `dispatch`, `dispatch_result`), or combine both. The newest page appears in chronological order. Set `limit` from 1 to 100 (default 50). Pass `page.next_cursor` as `cursor` to read older entries while `page.has_more` is true.
+- The initial plan records the saved definition. A status carries `{status, text}`. A note carries `{body}`. Answers, retries, releases and cancellations are notes with an `action` label. Reopening leaves earlier reports visible in history. Check current states before relying on them.
+
+For example, the agent can append this note to the release notes run with `journal_write_note`.
+
+```json
+{"runId":"019b45aa-8b32-7d47-9c26-bd5392d20082","step":"issues","body":"Release tag verified.\n\nSee changes.md for the two deferred fixes."}
+```

@@ -61,7 +61,7 @@ export async function lint(p: Dict, o: LintOptions = {}, matched = o.local ? loc
     }
     const { nums, hasSrc, referenceText, pageLinks } = elements;
     if (nums.length && !hasSrc) hit("ref/no-citation", i, `Number without a source: "${cut(nums[0]![0], 30)}". Add the source to the page's citation`, nums[0]![1]);
-    const referenceFindings = reference ? lintReferences(reference, referenceText.join("\n"), { external: o.external, today: o.today, links: pageLinks }) : [];
+    const referenceFindings = reference ? lintReferences(reference, referenceText.join("\n"), { external: o.external, today: o.today, bind: reference.origin && "range" in reference.origin ? "slide data-facts" : undefined, links: pageLinks }) : [];
     if (!reference && o.external) referenceFindings.push(...lintNonpublicLinks(referenceScopes, pageLinks));
     for (const d of referenceFindings) {
       hit(`ref/${d.rule}`, i, d.message);

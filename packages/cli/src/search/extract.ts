@@ -10,7 +10,7 @@ import { isDict } from "@kumu/elements/spec/schema";
 import { inlineFields, jsonFields, type Field } from "./source-text.ts";
 
 export type Metadata = { title: string } & (
-  | { kind: "slides"; type: "html"; pageCount: number }
+  | { kind: "slides"; type: "html"; pageCount: number; refs?: string; pageFacts?: string[][] }
   | { kind: "canvas"; type: "canvas"; nodeCount: number }
   | { kind: "docs"; type: "document"; factIds: string[]; refs?: string; subtitle: string }
   | { kind: "refs"; type: "ledger"; scope: ReferenceScope }
@@ -45,7 +45,7 @@ export function htmlSource(text: string): Extracted | undefined {
   const doc = htmlSummary(text);
   if (!doc) return;
   return {
-    meta: { kind: "slides", type: "html", title: doc.title, pageCount: doc.pageCount },
+    meta: { kind: "slides", type: "html", title: doc.title, pageCount: doc.pageCount, refs: doc.refs, pageFacts: doc.pageFacts },
     entries: [{ fields: ledgerFields(doc.title) }, ...doc.fields().map((page, i) => ({ key: String(i + 1), fields: page.map(text => ({ text })) }))],
   };
 }

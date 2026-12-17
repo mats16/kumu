@@ -2,7 +2,7 @@
 
 `kumu lint slides.html --brief` checks the compiled scene for layout, contrast and text issues. Omit `--brief` for structured output. Use `--pages 3,5` to filter findings after a full build. Exit 1 means errors were found and 2 means execution failed. Use `--external` for an external audience.
 
-Review warnings against the [rendered pages](visual-review.md). A structural suggestion can refer to a component such as a cover that HTML cannot declare. Judge its visual intent. HTML does not support suppressions or automatic ledger checks.
+Review warnings against the [rendered pages](visual-review.md). A structural suggestion can refer to a component such as a cover that HTML cannot declare. Judge its visual intent. HTML checks facts linked with `data-facts` and does not support suppressions.
 
 ## Lint in a file hook
 

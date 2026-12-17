@@ -21,7 +21,7 @@ Research can start before a file exists and continue while you sketch a board. I
 
 - **Canvas.** Keep the research in a separate `refs.json` while organizing ideas in [kumu-canvas](../kumu-canvas/SKILL.md). Canvas accepts neither `refs` nor `factIds`. Check the ledger independently with `kumu lint refs.json` and inspect it with `kumu refs-dump refs.json`.
 - **Handoff.** Keep the ledger path and relevant fact IDs with the findings. Compare the final claim with its evidence, including any qualifiers lost in short board labels. A working hypothesis on a board may still need verification. For a figure supporting a claim, record its original source so a reviewer can check it in context.
-- **Slides.** Keep the ledger beside `slides.html`. Check each claim against `kumu refs-dump refs.json` and write visible citations in the HTML. There is no automatic binding.
+- **Slides.** Keep the ledger beside `slides.html`. Link it with `kumu-refs` and bind slide sections with `data-facts`. Check `kumu refs-dump slides.html` and write visible citations in the HTML.
 - **Docs.** Set `refs: ../research/refs.json` in the YAML front matter and put `<!-- facts: F1 -->` under the relevant heading.
 
 If `kumu --version` is unavailable, see [installation](../kumu-slides/references/install.md).

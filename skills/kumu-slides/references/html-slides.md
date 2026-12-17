@@ -89,4 +89,8 @@ Check `kumu requests slides.html` locally. For authorized publication, `kumu new
 
 Use one HTML file per deck.
 
-[Local search](../../kumu-core/references/search.md) indexes slide titles and body text. Scene lint checks geometry, contrast and text. The browser compiler, composers, variants, automatic reference checks and lint suppressions are unavailable for HTML.
+[Local search](../../kumu-core/references/search.md) indexes slide titles and body text. Scene lint checks geometry, contrast and text. The browser compiler, composers, variants and lint suppressions are unavailable for HTML.
+
+## Link a research ledger
+
+Use `<meta name="kumu-refs" content="refs.json">` in the head to link one [ledger](../../kumu-core/references/ledger.md) inside the HTML directory. Set `data-facts="F1 F2"` on a slide section to bind distinct space-separated fact IDs. Omit the attribute on pages without claims. These bindings do not draw citations. Write the visible sources and links separately. `kumu lint slides.html` checks the linked claims. `kumu refs-dump slides.html` prints page text, notes and evidence for comparison.

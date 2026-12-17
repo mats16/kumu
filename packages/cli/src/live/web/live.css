@@ -4,6 +4,7 @@
 @import "./canvas/canvas.css";
 @import "./chat/chat.css";
 @import "./pick/picker.css";
+@import "./workflows.css";
 @import "./settings.css";
 
 html, body { margin: 0; height: 100%; }
@@ -34,30 +35,3 @@ button.live-title:hover, button.kumu-canvas-title:hover { background: #2030400d;
 .live-dialog :focus-visible { outline: 2px solid var(--kumu-focus); }
 .live-dialog [role=alert] { color: var(--kumu-error); white-space: pre-wrap; }
 .live-dialog footer { display: flex; justify-content: flex-end; gap: 8px; }
-
-.workflows .pick-content { overflow-wrap: anywhere; }
-.workflows .pick-card[aria-pressed=true] { background: var(--kumu-panel); border-radius: 10px; color: var(--slides); }
-.workflows .pick-badge { --c: var(--slides); }
-.workflows .completed { --c: var(--canvas); }
-.workflows .paused { --c: var(--docs); }
-.workflows section:first-of-type { background: var(--kumu-panel-2); border-radius: 12px; padding: 20px; }
-.workflows section p { white-space: pre-wrap; margin: 8px 0 0; }
-.workflows ol { padding-left: 28px; }
-.workflows li { border-top: 1px solid var(--kumu-line); padding: 12px 0; }
-.workflows time { margin-bottom: 4px; }
-.workflow-graph { overflow: auto; max-height: 46vh; }
-.workflow-graph svg { display: block; margin: auto; }
-.workflow-graph g { cursor: pointer; }
-.workflow-graph rect { fill: var(--kumu-panel-2); stroke: var(--c, var(--kumu-line)); }
-.workflow-graph text { fill: currentColor; text-anchor: middle; font-size: 13px; }
-.workflow-graph .ready, .workflow-graph .running { --c: var(--slides); }
-.workflow-graph .skipped { color: var(--kumu-sub); }
-.workflow-graph .failed { --c: #bf3927; }
-.workflow-graph g[aria-pressed=true] rect, .workflow-graph g:hover rect { stroke: currentColor; stroke-width: 3; }
-.workflows section button, .workflow-steps button { cursor: pointer; border: 1px solid var(--kumu-line); padding: 7px 12px; margin: 8px 6px 8px 0; background: var(--kumu-panel); color: inherit; border-radius: 8px; }
-.workflow-graph .group-frame { fill: var(--kumu-panel); }
-.workflow-group { display: flex; align-items: center; gap: 10px; width: 100%; height: 100%; padding: 0 14px; border: 0; border-radius: 9px; background: var(--kumu-panel-2); color: inherit; font: inherit; cursor: pointer; }
-.workflow-group b, .workflow-id { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.workflow-group span:last-child { margin-left: auto; white-space: nowrap; font-size: 12px; color: var(--kumu-sub); }
-.workflow-group:hover, .workflow-group:focus-visible { box-shadow: inset 0 0 0 2px var(--slides); }
-.workflow-id { font-size: 13px; line-height: 22px; text-align: center; }

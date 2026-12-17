@@ -1,3 +1,4 @@
+import { loadReferences, resolveReferences } from "@kumu/slides-core/spec/references";
 import { isIconifyName } from "@kumu/core/icons";
 import { imageSize } from "@kumu/core/image";
 import { relative, isAbsolute, sep } from "node:path";
@@ -60,10 +61,15 @@ function pageFields(page: Element) {
   return fields;
 }
 
+// BOM を空白に置き換え、原稿上の位置を保ったまま本文扱いを防ぐ。
+function parseHtml(text: string, sourceCodeLocationInfo = false) {
+  return parse(text.replace(/^\uFEFF/, " "), { sourceCodeLocationInfo });
+}
+
 // 一覧と検索では、リンク先の CSS や画像を開かない。
 function slideSections(text: string) {
   if (!/data-slide/i.test(text)) return;
-  const html = elements(parse(text))[0]!;
+  const html = elements(parseHtml(text))[0]!;
   const body = elements(html).find(e => e.tagName === "body");
   if (!body) return;
   const pages = elements(body).filter(e => e.tagName === "section" && attr(e, "data-slide") !== undefined);
@@ -81,13 +87,16 @@ export function htmlSummary(text: string) {
   const pages = doc.pages.filter(e => attr(e, "id"));
   if (!pages.length) return;
   const title = elements(html).flatMap(elements).find(e => e.tagName === "title");
-  return { title: title ? plain(title).trim() : "", pageCount: pages.length, fields: () => pages.map(pageFields) };
+  const meta = elements(html).find(e => e.tagName === "head");
+  const refs = meta && elements(meta).find(e => e.tagName === "meta" && attr(e, "name")?.toLowerCase() === "kumu-refs");
+  const ledger = refs && attr(refs, "content")?.trim();
+  const bindings = ledger ? { refs: ledger, pageFacts: pages.map(p => attr(p, "data-facts")?.trim().split(/\s+/) ?? []) } : {};
+  return { ...bindings, title: title ? plain(title).trim() : "", pageCount: pages.length, fields: () => pages.map(pageFields) };
 }
 
 function parseSlideHtml(file: string, fs: VirtualFS) {
   const raw = utf8(file, fs);
-  // BOM を空白に置き換え、原稿上の位置を保ったまま本文扱いを防ぐ。
-  const doc = parse(raw.replace(/^\uFEFF/, " "), { sourceCodeLocationInfo: true });
+  const doc = parseHtml(raw, true);
   const html = elements(doc)[0]!;
   const head = elements(html).find(e => e.tagName === "head")!;
   if (!elements(html).some(e => e.tagName === "body")) throw new KumuError(`${file}: Use a document body with slide sections.`);
@@ -107,12 +116,13 @@ function parseSlideHtml(file: string, fs: VirtualFS) {
       const value = attr(el, "content")?.trim();
       if (value === undefined || (!value && name !== "description")) throw fail(`Set content on <meta name="${name}">.`);
       if (name === "description") data.description = value;
+      else if (name === "kumu-refs") data.refs = value;
       else if (name === "kumu-theme") data.theme_name = value;
       else if (name === "kumu-theme-file") data.theme_file = value;
       else if (name === "kumu-google-file-id") {
         data.remote = { google: { fileId: value } };
         if (!remoteType.check(data.remote)) throw fail("Set kumu-google-file-id to the Google Slides file ID only.");
-      } else throw fail(`Unknown meta name "${name}". Use kumu-theme, kumu-theme-file or kumu-google-file-id.`);
+      } else throw fail(`Unknown meta name "${name}". Use kumu-refs, kumu-theme, kumu-theme-file or kumu-google-file-id.`);
     }
   checkThemeSelection(data, file);
   // 原稿全体の再シリアライズを避け、暗黙の head なら本文より前に差し込む。
@@ -155,6 +165,12 @@ export function readHtml(file: string, fs: VirtualFS) {
     if (/@import|@font-face|url\s*\(|image-set\s*\(/i.test(css))
       throw new KumuError(`${file}: Use local img elements and theme fonts instead of CSS resource URLs.`);
   };
+  if (typeof data.refs === "string") {
+    if (!/\.json$/i.test(data.refs) || /^(?:[a-z][a-z0-9+.-]*:|[/\\])/i.test(data.refs))
+      throw new KumuError(`${file}: Set kumu-refs to a relative local JSON ledger path.`);
+    localPath(data.refs);
+  }
+  const ledger = loadReferences(data, fs.dirname(file), fs, null);
   const attrs = [html, elements(html).find(e => e.tagName === "body")!].map(el =>
     Object.fromEntries(
       el.attrs.map(({ name, value }) => {
@@ -200,6 +216,12 @@ export function readHtml(file: string, fs: VirtualFS) {
         throw new KumuError(`${file}: Expected <section data-slide id="page-name"> with a unique ID.`);
       const origins: HtmlOrigin[] = [],
         named = new Map<string, number>();
+      const idsText = attr(child, "data-facts");
+      if (idsText !== undefined && !ledger.scope) throw new KumuError(`${file}: Set <meta name="kumu-refs" content="refs.json"> before using data-facts.`);
+      const factIds = idsText?.trim().split(/\s+/);
+      if (factIds && (!idsText?.trim() || new Set(factIds).size !== factIds.length))
+        throw new KumuError(`${file}: Use distinct space-separated fact IDs in data-facts on slide "${id}".`);
+      const { meta: reference } = resolveReferences({ factIds }, ledger);
       const notes = takeNotes(child);
       let title: string | null = null;
       function visit(el: Element) {
@@ -217,6 +239,7 @@ export function readHtml(file: string, fs: VirtualFS) {
           named.set(key, origins.length);
         }
         for (const a of el.attrs) {
+          if (a.name === "data-facts" && el !== child) throw error("Put data-facts on the slide section.");
           if (/^on|^data-kumu-index$|^srcset$|^is$/i.test(a.name)) throw error(`Remove unsupported attribute ${a.name}.`);
           if (a.name === "style") checkCss(a.value);
           if (a.name === "href" && a.value.startsWith("#")) links.set(a.value.slice(1), origin);
@@ -241,11 +264,13 @@ export function readHtml(file: string, fs: VirtualFS) {
         for (const item of elements(el)) visit(item);
       }
       visit(child);
-      pages.push({ id, title, named, origins, markup: serializeOuter(child), notes: notes.map(plain).join("\n").trim() });
+      if (reference) reference.origin = origins[0];
+      child.attrs = child.attrs.filter(a => a.name !== "data-facts");
+      pages.push({ id, title, named, origins, reference, fields: () => pageFields(child), markup: serializeOuter(child), notes: notes.map(plain).join("\n").trim() });
     }
   }
   if (!pages.length) throw new KumuError(`${file}: Add a <section data-slide id="page-name">.`);
   for (const [name, origin] of links)
     if (!pages.some(p => p.id === name)) throw new KumuError(`${file}:${origin.line}: Link target "#${name}" must name a slide.`, origin);
-  return { data, pages, inputs: [...inputs], css: styles.join("\n"), attrs };
+  return { data, ledger, pages, inputs: [...inputs], css: styles.join("\n"), attrs };
 }

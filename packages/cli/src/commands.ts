@@ -88,8 +88,8 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       Use --brief for one line per finding. Exit 1 for reported errors. Use --external for an external audience
       and --no-suppress to ignore suppressions. A refs/v1 ledger alone checks all facts, including unused ones.
       ${LINT_HOOK_HELP}
-    refs-dump <doc.md|ledger>
-      Print Markdown for reviewing facts, evidence, sources and document sections. For HTML slides pass the separate ledger.
+    refs-dump <slides.html|doc.md|ledger>
+      Print Markdown for reviewing facts, evidence, sources and linked slides or document sections.
     refs-merge <ledger>... --out <refs.json> [--facts <F1,F2>] [--rename-conflicts]
       Merge refs/v1 ledgers. Deduplicate identical IDs and values, warn about multiple IDs for a document and
       stop on conflicting IDs. Rebase relative locations. The atomic output may replace an input after validation.

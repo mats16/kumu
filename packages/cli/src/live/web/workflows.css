@@ -1,0 +1,87 @@
+.pick.workflows { display: grid; height: 100%; grid-template: auto minmax(0,1fr) / auto minmax(0,1fr) auto; background: var(--kumu-panel); overflow-wrap: anywhere; }
+.workflows header { padding: 12px 20px; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--kumu-line); }
+.workflows header [role=alert] { flex-basis: 100%; }
+.workflows strong { width: auto; }
+.workflows header h1 { font-size: 16px; }
+.workflows button { cursor: pointer; color: inherit; font: inherit; background: var(--kumu-panel); border: 1px solid var(--kumu-line); border-radius: 8px; padding: 7px 11px; }
+.workflows > :is(.pick-empty, [role=status]) { grid-column: 1 / -1; }
+.workflows .workflow-runs { display: block; width: clamp(216px, 17vw, 280px); overflow: auto; border-right: 1px solid var(--kumu-line); color: inherit; font-size: inherit; }
+.workflow-runs h2 { position: sticky; top: 0; background: var(--kumu-panel); padding: 15px 20px; border-bottom: 1px solid var(--kumu-line); }
+.workflow-runs .pick-card { padding: 13px 18px; border: 0; border-bottom: 1px solid var(--kumu-line); border-radius: 0; }
+.workflow-runs .pick-card[aria-current=true] { background: color-mix(in srgb, var(--slides) 7%, var(--kumu-panel)); box-shadow: inset 3px 0 var(--slides); }
+.workflow-runs .pick-card:focus-visible { outline-offset: -2px; }
+.workflow-runs .pick-body { gap: 5px; }
+.workflow-runs .pick-meta { font-size: 12px; margin: 0; }
+.workflow-runs .pick-meta span:first-child { color: var(--c); font-weight: 600; }
+.workflow-runs .pick-meta span:last-child { margin-left: auto; font-variant-numeric: tabular-nums; }
+.workflows button:hover { background: var(--kumu-panel-2); }
+.workflow-info section button { background: color-mix(in srgb, var(--slides) 9%, var(--kumu-panel)); border-color: color-mix(in srgb, var(--slides) 28%, transparent); color: var(--slides); }
+.workflow-map { display: grid; grid-template-rows: fit-content(38%) auto minmax(0, 1fr); min-height: 0; }
+.workflow-overview { overflow: auto; padding: 14px 20px 0; }
+.workflow-overview summary h2 { display: inline; color: var(--kumu-ink); font-size: 18px; }
+.workflow-overview .pick-badge { display: inline-flex; margin: 0 12px; }
+.workflow-overview .pick-meta { margin-top: 8px; }
+.workflow-heading { display: flex; align-items: center; gap: 12px; }
+.workflows h2 { margin: 0; font-size: 15px; color: inherit; }
+.workflow-map .workflow-heading, .workflow-history h2 { padding: 15px 20px; border-bottom: 1px solid var(--kumu-line); }
+.workflow-map .workflow-heading span, .workflows h3, .workflows summary { font-size: 13px; color: var(--kumu-sub); }
+.workflow-map progress { margin-left: auto; width: min(24%, 140px); height: 7px; accent-color: var(--canvas); }
+.workflow-history, .workflow-info { height: 100%; overflow: auto; }
+.workflows .workflow-close { float: right; position: sticky; top: 0; margin-left: 10px; padding: 4px; }
+.workflow-info { padding: 22px; }
+.workflow-info h2 { font-size: 18px; }
+.workflow-info .pick-meta { margin: 8px 0 14px; }
+.workflows summary { cursor: pointer; }
+.workflow-overview button, .workflow-info section button { margin: 12px 6px 0 0; }
+.workflows .workflow-attention { color: var(--kumu-error-ink); border-color: currentColor; }
+.workflows h3 { margin: 20px 0 6px; }
+.workflows p { white-space: pre-wrap; line-height: 1.65; margin: 6px 0; }
+.workflows aside { width: clamp(320px, 32vw, 500px); min-height: 0; border-left: 1px solid var(--kumu-line); }
+.workflow-history h2 { position: sticky; top: 0; z-index: 1; background: var(--kumu-panel); }
+.workflows ol { list-style: none; padding: 0; margin: 22px 22px 0 26px; }
+.workflows li { position: relative; border-left: 1px solid var(--kumu-line); padding: 0 0 12px 16px; }
+.workflows li::before { content: ""; position: absolute; left: -5px; top: 7px; width: 9px; height: 9px; background: var(--kumu-sub); border-radius: 50%; box-shadow: 0 0 0 4px var(--kumu-panel); }
+.workflows li:first-child::before { background: var(--slides); }
+.workflows li:last-child { border-color: transparent; }
+.workflows time { margin-bottom: 4px; font-size: 12px; }
+.workflow-history li > div, .workflow-history summary { display: flex; align-items: baseline; gap: 10px; color: inherit; font-size: 13px; line-height: 22px; }
+.workflow-history time { flex: none; margin: 0; font-variant-numeric: tabular-nums; }
+.workflow-history summary::-webkit-details-marker { display: none; }
+.workflow-history summary::after { content: ""; flex: none; margin-left: auto; width: 6px; height: 6px; border: solid var(--kumu-sub); border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); }
+.workflow-history details[open] summary::after { transform: rotate(225deg); }
+.workflow-history summary:hover { color: var(--slides); }
+.workflows li p { font-size: 13px; opacity: .88; }
+.workflow-history button { margin: 0 20px 20px; }
+.workflows .pick-badge, .workflows .ready, .workflows .started { --c: var(--slides); }
+.workflows .done, .workflows .completed { --c: var(--canvas); }
+.workflows .needs_input { --c: var(--docs); }
+.workflows .failed, .workflows [role=alert] { --c: var(--kumu-error-ink); color: var(--c); }
+.workflows .waiting, .workflows .cancelled { --c: var(--kumu-sub); }
+.workflow-graph { overflow: auto; background: radial-gradient(var(--kumu-line) 1px, transparent 1px) center / 18px 18px var(--kumu-panel-2); }
+.workflow-graph svg { display: block; margin: auto; }
+.workflow-graph g { cursor: pointer; }
+.workflow-graph rect { fill: var(--kumu-panel); stroke: color-mix(in srgb, var(--c) 40%, var(--kumu-line)); }
+.workflow-graph text { fill: var(--c); text-anchor: middle; font-size: 12px; }
+.workflow-job path { fill: none; stroke: var(--kumu-sub); stroke-dasharray: 3 2; pointer-events: none; }
+.workflow-job .workflow-id { text-align: left; font-size: 12px; }
+.workflow-job text { text-anchor: start; font-variant-numeric: tabular-nums; }
+.workflow-graph g:hover rect { stroke: var(--slides); }
+.workflow-graph g[aria-pressed=true] rect { fill: color-mix(in srgb, var(--slides) 7%, var(--kumu-panel)); stroke: var(--slides); stroke-width: 2; }
+.workflow-id { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 600; line-height: 22px; text-align: center; }
+@media (max-width: 999px) {
+  .pick.workflows:has(aside) { grid-template-rows: auto minmax(0, 1fr) 38%; }
+  .workflow-runs { grid-row: 2 / -1; }
+  .workflows aside { grid-column: 2; width: auto; border-top: 1px solid var(--kumu-line); border-left: 0; }
+  .workflow-info { padding: 16px; }
+}
+@media (max-width: 780px) {
+  .pick.workflows { grid-template: auto auto minmax(0,1fr) / minmax(0,1fr); }
+  .workflows .workflow-runs { display: flex; flex-wrap: nowrap; gap: 0; width: auto; border-right: 0; }
+  .workflow-runs h2 { display: none; }
+  .workflow-runs .pick-card { flex: 0 0 min(70vw, 228px); padding: 8px 14px; border-right: 1px solid var(--kumu-line); }
+  .workflow-runs .pick-body { gap: 2px; }
+  .workflows header { gap: 10px; padding: 10px 14px; }
+  .pick.workflows:has(aside) { grid-template-rows: auto auto minmax(0, 1fr) 38%; }
+  .workflow-runs { grid-row: auto; }
+  .workflows aside { width: auto; grid-column: 1 / -1; border-left: 0; }
+}

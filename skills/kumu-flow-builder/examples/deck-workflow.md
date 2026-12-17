@@ -34,26 +34,26 @@ Use a full outline at any size if the purpose is unclear. Give independent revie
 
 ## 5. Agree on the brief and review the plan
 
-Show the proposed **material type, audience, audience's question and what they should be able to do afterwards** together. Confirm the four with the user, even when inferred from a detailed request. Wait here unless already confirmed or the user waived the pause. Record language, theme, applicable team rules and plan reviewer. For slides read both design references required by `kumu-slides` before planning.
+Record the **material type, audience, audience's question and what they should be able to do afterwards** together. Resolve these from the request. Ask only for missing decisions essential to the result. Include the brief in the plan review. Record language, theme, applicable team rules and plan reviewer. For slides read both design references required by `kumu-slides` before planning.
 
 Write the plan from the table above. Each detailed row names the heading and main claim, how to show it, fact IDs and any uncertainty. Read the headings in order. Check the strongest alternative on the same criteria as the recommendation.
 
-- **Plan review at every size.** Choose one reviewer. By default a fresh AI reader compares the original request and plan, without the conversation or raw research. Ask for missing answers, unsupported jumps and unrequested detours. The lead verifies and incorporates findings. For human review, show the plan to the user instead and wait before any drafting. An outline-only task ends with the reviewed plan.
+- **Plan review at every size.** Review once and correct the plan in place. By default a fresh AI reader compares the original request and plan, without the conversation or raw research. Ask for missing answers, unsupported jumps and unrequested detours. The lead verifies and incorporates findings. For human review, show the plan to the user instead and wait before any drafting. An outline-only task ends with the reviewed plan.
 - **First source pass.** At the same time, have a separate reader check the ledger against originals. Record disagreements by fact ID. This check can overlap drafting. Apply verified corrections wherever the fact appears, including notes. Keep unresolved claims qualified or out of the material.
 
-After brief confirmation and any human plan approval, continue through delivery without additional human pauses by default. Collect discretionary changes to agreed claims, order or scope for the final report. If an approved premise fails, return to its decision before relying on it.
+After the plan check and any requested human approval, continue through delivery without additional human pauses by default. Collect discretionary changes to agreed claims, order or scope for the final report. If an approved premise fails, return to its decision before relying on it.
 
 ## 6. Test three pages when the workflow calls for it
 
 The lead picks three actual body pages with different risks, such as a diagram, a table and the densest explanation. Exclude covers and dividers. If fewer qualify, use all eligible pages and record why. If the user requires a particular count or form that the plan cannot supply, ask for a substitution or waiver at step 5 and wait. Write the trial sections in outline order in `slides.html` with the shared CSS. Keep the full plan in the outline. Lint, render and inspect those pages.
 
-Give a fresh reader the images and relevant evidence. Ask first for defects that would spread to other pages. By default the lead can prepare assignments or draft locally during review. If human approval is requested, hold all remaining drafting and assignments until the corrected images are accepted.
+Give a fresh reader the images and relevant evidence. Ask first for defects that would spread to other pages. The lead checks the report against the trial version. Use one trial review. Apply verified fixes without another trial review.
 
 Separate findings into deck-wide conventions, rules for a particular form, and one-page fixes. Record shared wording, units, sizes and exceptions in the outline. Apply shared fixes to the trial sections **before assigning pages**. Reuse those sections in the final deck. Verify changes in the full render. Copy the common frame without forcing every page into a trial layout.
 
 ## 7. Write and integrate
 
-Use kumu-docs for doc.md with YAML front matter and fact bindings. Use kumu-slides for slides.html, one section per page. Record the fact IDs per section in the outline and compare the wording against the separate ledger.
+Use kumu-docs for doc.md with YAML front matter and fact bindings. Use kumu-slides for slides.html, one section per page. Link the ledger with `kumu-refs`, bind each section with `data-facts` and record the same IDs in the outline.
 
 When splitting is both useful and permitted, group the remaining pages by chapter or related diagrams. Keep one diagram family with one writer. Give each writer the request, outline version, shared conventions, fixed terms and values, relevant evidence, corrected examples and **exclusive filenames**. A writer's brief can read as follows.
 
@@ -63,16 +63,16 @@ Wait for all assignments. Reassign missing work or finish it locally. Check each
 
 ## 8. Check the whole version
 
-Use `slides.html` or `doc.md` for `<source>`. Check wording against the team's rules in the authored text. Run `kumu lint <source>` with the delivery settings and `--external` for an external audience. Fix errors and review each warning. Render with `kumu render <source> --out render` in this material's folder. Inspect the sequence for drift and open every page image. Read `kumu pages slides.html --brief` or the document's headings in order.
+Use `slides.html` or `doc.md` for `<source>`. Check wording against the team's rules in the authored text. Run `kumu lint <source>` with the delivery settings and `--external` for an external audience. Fix errors and review each warning. Render with `kumu render <source> --out render` in this material's folder. Inspect the sequence for drift. Open every page image on the first pass and follow the revision scope below on later passes. Read `kumu pages slides.html --brief` or the document's headings in order.
 
 ## 9. Review and repair
 
-Start a whole-material review and the **second source pass** together on the same version. Keep review findings separate from edits.
+Start a whole-material review and the **second source pass** together on the same version. Record hashes of inputs and rendered pages. On revisions recheck changed pages, affected references, all uses of changed facts and unresolved findings. Shared styling changes require a full visual pass. Recheck the entire material when the story changes or coverage is uncertain. Verify the hashes again before delivery. Keep review findings separate from edits.
 
 - Give the reader the brief and images first. Ask what the reader would do, why and what is uncertain. Read arrows, table rows and highlights as sentences. Check whether a necessary condition looks like an automatic decision or an inference looks like a recorded fact. Check the visible material without relying on private notes.
-- Compare `kumu refs-dump refs.json` for slides or `kumu refs-dump doc.md` for documents against the originals, including claims missing from the ledger. For existing work without a ledger, compare the Markdown or slide HTML directly with available sources and flag unverifiable claims. Check units, dates, exceptions and derived numbers across pages. Resolve the first pass's open discrepancies.
+- Compare `kumu refs-dump slides.html` for slides or `kumu refs-dump doc.md` for documents against the originals, including claims missing from the ledger. For existing work without a ledger, compare the Markdown or slide HTML directly with available sources and flag unverifiable claims. Check units, dates, exceptions and derived numbers across pages. Resolve the first pass's open discrepancies.
 
-Verify findings before changing the source. Repeat the wording and lint checks, render again and inspect each fix. Check all pages again if pagination moved. Use a new reader for another round only when the story, order or meaning changed, the lead chose a different explanation, or a defect remains uncertain. Stop after three rounds by default. Undo a fix that made things worse. Report remaining defects and any pending checks. A round limit does not pass a failed gate.
+Verify findings before changing the source. Repeat the wording and lint checks, render again and inspect each fix. Check all pages again if pagination moved. Repeat with a fresh reader only for changes to order, page count, splits or moved content, a new heading, lead or form beyond the suggested fix, or substantive doubts. Stop after at most three whole-material rounds including the first. Record unresolved suggestions without requiring a clean verdict. Undo a fix that made things worse. Report remaining defects and any pending checks. A round limit does not pass a failed gate.
 
 ## 10–11. Deliver and close
 

@@ -1,262 +1,68 @@
 {
-  "name": "Slide production",
+  "name": "スライド作成",
+  "description": "One agent owns integration, decisions and the journal. For each reviewer or delegated writer, call journal_write_dispatch before launching the agent and journal_write_dispatch_result after collecting its response. Use distinct names including the review round. Record returned critiques as done even if they recommend fixes. Use fresh independent AI readers without author conversation for advice only. Keep corrections within the active step. Record why inapplicable work was skipped. Report unavailable required reviews or technical blockers honestly. Review is never publication permission.",
   "steps": [
     {
-      "group": "Intake",
-      "steps": [{
-        "id": "Classify request",
-        "agent": "Read the request and project rules. Classify the largest change using deck-workflow.md.",
-        "results": ["new", "question", "smallFix", "contentFix", "majorFix", "premiseChange"]
-      }]
+      "id": "prepare",
+      "name": "材料を集める",
+      "depends_on": [],
+      "goal": "Identify the material type, audience, their question and what they should be able to do from the request. Record these, the answer, scope, language, theme and destination in outline.md. Ask only for essential missing user decisions via needs_input. Protect existing edits. Check prior decisions, reusable slides (kumu search) and allowed original sources independently. Record relevant page origins and limits. Verify claims, dates, denominators and qualifiers against originals, distinguish proposals, update refs.json and run kumu lint refs.json."
     },
     {
-      "parallel": [
-        {
-          "when": {"Classify request": "question"},
-          "id": "Answer question",
-          "agent": "Answer from original sources without editing."
-        },
-        {
-          "when": {"Classify request": ["smallFix", "contentFix"]},
-          "then": {
-            "group": "Revision",
-            "steps": [
-              {
-                "when": {"Classify request": "smallFix"},
-                "then": {
-                  "id": "Fix formatting",
-                  "agent": "Fix wording or appearance across all uses. Lint and inspect changed renders."
-                },
-                "else": {
-                  "id": "Correct content",
-                  "agent": "Verify changed claims and all uses. Update the outline, lint, render and review affected slides."
-                }
-              },
-              {
-                "id": "Deliver revision",
-                "agent": "Return the revision with checks and open questions. Only update Google Slides with permission."
-              }
-            ]
-          }
-        },
-        {
-          "when": {"Classify request": ["new", "majorFix", "premiseChange"]},
-          "then": [
-            {
-              "group": "Research",
-              "steps": [
-                {
-                  "when": {"Classify request": "new"},
-                  "then": [
-                    {
-                      "id": "Check past decisions",
-                      "agent": "Record audience history and previous decisions in outline.md."
-                    },
-                    {
-                      "id": "Find past slides",
-                      "agent": "Use kumu search to find reusable slides and facts to recheck."
-                    }
-                  ]
-                },
-                {
-                  "id": "Verify sources",
-                  "agent": "Check originals, dates, units and calculations. Record evidence and uncertainties.",
-                  "files": ["refs.json"]
-                },
-                {
-                  "id": "Lint sources",
-                  "command": ["kumu", "lint", "refs.json", "--brief"],
-                  "on": {"failure": {"revise": "Verify sources"}},
-                  "maxVisits": 12
-                },
-                {
-                  "id": "Draft brief",
-                  "agent": "Record audience, question, outcome, language, theme and reviewer in outline.md.",
-                  "files": ["outline.md"],
-                  "results": ["ready"],
-                  "on": {"missingEvidence": {"revise": "Verify sources"}}
-                },
-                {
-                  "id": "Approve brief",
-                  "approval": "Confirm the slide brief in outline.md?",
-                  "on": {"reject": {"revise": "Draft brief"}}
-                }
-              ]
-            },
-            {
-              "group": "Planning",
-              "steps": [
-                {
-                  "id": "Count slides",
-                  "agent": "Read kumu-slides and its design guides. Count all slides including dividers.",
-                  "output": {"pageCount": "number"},
-                  "on": {"missingEvidence": {"revise": "Verify sources"}}
-                },
-                {
-                  "when": {"Count slides.pageCount": {"lte": 10}},
-                  "then": {
-                    "id": "Sketch outline",
-                    "agent": "Write the answer, sequence and supporting facts.",
-                    "files": ["outline.md"]
-                  },
-                  "else": {
-                    "id": "Outline each slide",
-                    "agent": "Plan each slide with its claim, form, fact IDs and uncertainties.",
-                    "files": ["outline.md"]
-                  }
-                },
-                {
-                  "parallel": [
-                    {
-                      "id": "Review outline",
-                      "agent": "Review against the request and strongest alternative. Check whether earlier trials still apply.",
-                      "results": ["accepted", "validTrials", "outlineOnly"],
-                      "on": {"revise": {"revise": "Count slides"}, "missingEvidence": {"revise": "Verify sources"}}
-                    },
-                    {
-                      "id": "Verify outline facts",
-                      "agent": "Check planned claims against originals by fact ID.",
-                      "results": ["clear"],
-                      "on": {"correct": {"revise": "Verify sources"}}
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "when": {"Review outline": "outlineOnly"},
-              "then": {"id": "Deliver outline", "agent": "Return the reviewed outline and open questions."},
-              "else": [
-                {
-                  "group": "Writing",
-                  "steps": [
-                    {
-                      "when": {"Count slides.pageCount": {"gt": 20}, "Review outline": "accepted"},
-                      "then": [
-                        {
-                          "id": "Draft samples",
-                          "agent": "Put three contrasting body slides in the trial deck.",
-                          "files": ["slides.html"]
-                        },
-                        {
-                          "id": "Lint samples",
-                          "command": ["kumu", "lint", "slides.html", "--brief"],
-                          "on": {"failure": {"revise": "Draft samples"}},
-                          "maxVisits": 12
-                        },
-                        {
-                          "id": "Review samples",
-                          "agent": "Render and inspect samples. Fix recurring issues and record conventions.",
-                          "files": ["outline.md", "slides.html"],
-                          "results": ["accepted"],
-                          "on": {"recheck": {"revise": "Lint samples"}, "replan": {"revise": "Count slides"}}
-                        }
-                      ]
-                    },
-                    {
-                      "id": "Choose writers",
-                      "when": {"Count slides.pageCount": {"gt": 30}},
-                      "agent": "Split only with permission and independent assignments.",
-                      "results": ["solo", "split"]
-                    },
-                    {
-                      "when": {"Choose writers": "split"},
-                      "then": {
-                        "id": "Write in teams",
-                        "agent": "Assign exclusive files. Share the outline, sources and trials. Collect linted slides."
-                      },
-                      "else": {
-                        "id": "Write slides",
-                        "agent": "Write remaining slides with kumu-slides. Reuse the sample CSS and record fact IDs in the outline."
-                      }
-                    },
-                    {
-                      "id": "Assemble deck",
-                      "agent": "Assemble in outline order. Fix errors across slides and notes.",
-                      "files": ["slides.html"],
-                      "maxVisits": 12
-                    },
-                    {
-                      "id": "Lint deck",
-                      "command": ["kumu", "lint", "slides.html", "--brief"],
-                      "on": {"failure": {"revise": "Assemble deck"}},
-                      "maxVisits": 12
-                    }
-                  ]
-                },
-                {
-                  "group": "Review",
-                  "steps": [
-                    {
-                      "id": "Inspect slides",
-                      "agent": "Check wording and delivery lint settings. Render and inspect every image.",
-                      "results": ["ready"],
-                      "maxVisits": 12,
-                      "on": {"slideDefect": {"revise": "Assemble deck"}}
-                    },
-                    {
-                      "parallel": [
-                        {
-                          "id": "Review slides",
-                          "agent": "Review images with a fresh reader when permitted. Verify and log findings by slide in review.md.",
-                          "results": ["clear", "fixes"],
-                          "on": {"replan": {"revise": "Count slides"}}
-                        },
-                        {
-                          "id": "Verify slide facts",
-                          "agent": "Compare rendered claims and refs-dump to originals. Reconcile both passes by fact ID.",
-                          "results": ["clear"],
-                          "on": {"correct": {"revise": "Verify sources"}}
-                        }
-                      ]
-                    },
-                    {
-                      "when": {"Review slides": "fixes"},
-                      "then": [
-                        {"id": "Apply feedback", "agent": "Fix affected slides and notes.", "maxVisits": 9},
-                        {
-                          "id": "Lint changes",
-                          "command": ["kumu", "lint", "slides.html", "--brief"],
-                          "on": {"failure": {"revise": "Apply feedback"}},
-                          "maxVisits": 12
-                        },
-                        {
-                          "id": "Verify fixes",
-                          "agent": "Render and verify fixes. Repeat review for changes to meaning, order or remaining uncertainty.",
-                          "results": ["verified"],
-                          "maxVisits": 9,
-                          "on": {"anotherRound": {"revise": "Inspect slides"}, "defect": {"revise": "Review slides"}}
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "group": "Delivery",
-                  "steps": [
-                    {
-                      "id": "Check delivery",
-                      "agent": "Confirm the review and both source passes are current. Reopen stale sources.",
-                      "results": ["ready"],
-                      "on": {"revise": {"revise": "Inspect slides"}, "premiseChanged": {"revise": "Draft brief"}}
-                    },
-                    {
-                      "id": "Deliver slides",
-                      "agent": "Deliver requested outputs only. Write to Google Slides only with permission and verify the saved result.",
-                      "results": ["delivered"],
-                      "on": {"mismatch": {"revise": "Inspect slides"}}
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "id": "Record version",
-              "agent": "Record the version and corrections. Retain editable slides, decisions and evidence."
-            }
-          ]
-        }
-      ]
+      "id": "outline",
+      "name": "構成案を作る",
+      "depends_on": [
+        "prepare"
+      ],
+      "goal": "Read kumu-slides design guidance. Count all pages including dividers. Sketch up to 10 pages, otherwise list each heading, message, form, fact IDs and caveats in outline.md. Check heading order and the strongest alternative. At every size get one independent AI plan review against the request and in parallel one independent AI source check against originals. No separate brief review. Verify findings, correct the plan and ledger directly, qualify or omit unsupported claims. Record decisions and optional suggestions. Do not seek another plan review."
+    },
+    {
+      "id": "samples",
+      "name": "代表3枚を試作する",
+      "depends_on": [
+        "outline"
+      ],
+      "goal": "Below 21 pages report done with the reason for skipping. Otherwise build three contrasting body sections including the densest in slides.html (all eligible if fewer). Link refs.json with kumu-refs and bind data-facts. Lint, render and open each image. Get one independent AI review of the images and evidence for problems that would spread. Apply warranted fixes directly and record reusable conventions and exceptions in outline.md. Reuse corrected sections and verify in the full render. Do not repeat the trial review."
+    },
+    {
+      "id": "write",
+      "name": "残りのページを書く",
+      "depends_on": [
+        "samples"
+      ],
+      "goal": "Link refs.json with kumu-refs in slides.html even if samples were skipped. Write the remaining sections in outline order with shared CSS, corrected trials, notes, sources and data-facts. Work alone through 30 pages. At 31 or more split only if useful and permitted, with separate files and common conventions. Reconcile wording, numbers, units, proposal labels and page references across sections. Check the language and read all headings in order."
+    },
+    {
+      "id": "inspect",
+      "name": "全体を組み立てて点検する",
+      "depends_on": [
+        "write"
+      ],
+      "goal": "Assemble slides.html. Run kumu lint on the ledger and deck, run kumu refs-dump slides.html and kumu render, and open every rendered page. Correct errors, overlap, clipping, readability, wording and evidence links. Recheck after changes and explain accepted warnings. Record the checked version and hashes of the source, ledger and renders in outline.md."
+    },
+    {
+      "id": "review",
+      "name": "全体をレビューする",
+      "depends_on": [
+        "inspect"
+      ],
+      "goal": "At most 3 rounds including the first. For each round record the version, round number and findings in a step note. Get an independent AI reader for the whole rendered deck against the brief. In round 1 also get an independent AI fact check of final wording and notes against originals in parallel. Assess findings yourself. Apply justified corrections here, recheck changed facts, lint, render, inspect affected pages and cross-page consistency, revert regressions. Repeat only for reordered, added, deleted, split or moved content, your own new headline, lead or form beyond the suggested fix, or substantive unresolved doubts. Stop at the cap, record residual issues and update hashes. No clean verdict required. Qualify or remove unsupported claims. Never deliver known material errors."
+    },
+    {
+      "id": "deliver",
+      "name": "資料を渡す",
+      "depends_on": [
+        "review"
+      ],
+      "goal": "Compare current source, evidence and renders to the reviewed hashes. Resolve any drift before delivery. For local HTML run kumu html slides.html --out view and verify page count and output. Only publish to Google with explicit authorization and verify the saved result. Return requested files, changes, evidence limits and remaining issues."
+    },
+    {
+      "id": "record",
+      "name": "版を記録して整理する",
+      "depends_on": [
+        "deliver"
+      ],
+      "goal": "Record the delivered version, hashes, decisions, unresolved findings and output paths in outline.md. Classify follow-up work and retain editable files, sources and review evidence. Clean up only disposable files created for this run."
     }
   ]
 }

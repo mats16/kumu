@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { createServer, type Socket } from "node:net";
 import { serve } from "@hono/node-server";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { LiveStdioTransport } from "./mcp-stdio.ts";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { createLocalApp } from "./server/app.ts";
 import { liveClient, sessions } from "./sessions.ts";
@@ -82,7 +82,7 @@ export async function host(token: string, requestedPort = "0") {
     if (mcp) {
       const server = liveMcp(live, client, hello.argv[1] === "--claude-channel");
       socket.once("close", () => void server.close());
-      await server.connect(new StdioServerTransport(socket, socket));
+      await server.connect(new LiveStdioTransport(socket, socket));
       started = true;
       socket.write("ok\n");
     } else {

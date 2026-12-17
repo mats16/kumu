@@ -6,6 +6,10 @@ The validator follows the normalization rules in `omnigent/entities/session_jour
 
 See [autonomous slide production](autonomous-deck.md) for the AI approval policy and trial results.
 
+## Discovery
+
+`live/workflow-skills.ts` exposes reviewed, runnable definitions through the MCP Skills extension and ordinary Markdown resources. Both use the same generated text for `skill://kumu/<name>/SKILL.md`. The server advertises URIs at connection time and rereads installed definitions for list and read requests. The client chooses when to read a skill. Reading one creates no run. See the [filename rules and connection instructions](../skills/kumu-flow-builder/references/runs.md#start-a-run).
+
 ## Execution
 
 The definition is immutable during a run. The runtime owns attempts, notes and history. Following the status vocabulary of `omnigent/tools/builtins/journal.py`, only a done step satisfies dependencies. A goal can describe conditional work, verification and a reviewer. The client is responsible for following those instructions, selecting models and obtaining authorization. Kumu does not execute text, verify file contents, authenticate an approver or authorize publication.

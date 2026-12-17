@@ -27,6 +27,10 @@ A local `<name>.workflow.json` contains the JSON body of Omnigent's `POST /v1/wo
 
 Install a reviewed regular file under `$KUMU_HOME/workflows` (default `~/.kumu/workflows`). The filename stem uses letters, digits, hyphens and underscores. Examples include [release notes](../examples/release-notes.workflow.json), [slide review](../examples/slides.workflow.json) and [deck production](../examples/deck-flow.workflow.json).
 
+Connect `kumu mcp` using the same KUMU_HOME. Live chat connects automatically when the workflows directory exists. A runnable `release-notes.workflow.json` appears as `skill://kumu/release-notes/SKILL.md`. Use 1–64 lowercase letters or digits separated by single hyphens for discovery. Other valid filenames remain available by name through `workflow_validate` and `workflow_start`.
+
+Describe when to use the workflow near the start of its description. The skill lists the first 1,024 characters of the combined title and description. List MCP resources and read the matching SKILL.md, or use the MCP Skills extension. Refresh the list after editing definitions. Reconnect to refresh server instructions. No local skill installation is needed. Only install reviewed definitions.
+
 Call `workflow_schema` with `{}` for the JSON Schema. Inspect the installed definition with `workflow_validate` and `{"name":"release-notes"}`. Generate a fresh UUID once per logical run with a UUID generator such as `crypto.randomUUID()`. Save it before calling `workflow_start`.
 
 ```json

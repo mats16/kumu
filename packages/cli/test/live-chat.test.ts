@@ -94,11 +94,16 @@ test("Windows の npm 版は PATH の順にランチャーを探し、SDK から
 
 // 実際の CLI と同じプロセスで SDK だけを差し替える。差し替えを確認するまでサーバーは開かない。
 async function start(dir: string, args: string[], missingCmd = false) {
+  const workflows = join(japaneseHome(dir), "workflows");
+  mkdirSync(workflows, { recursive: true });
+  writeFileSync(join(workflows, "check.workflow.json"), JSON.stringify({
+    name: "Check", description: "Review a draft", steps: [{ id: "review", name: "Review" }],
+  }));
   const executable = join(dir, missingCmd || process.platform === "win32" ? "claude.exe" : "claude");
   writeFileSync(executable, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
   return startLive([`
     import { mock } from "bun:test";
-    import { readFileSync, realpathSync, writeFileSync } from "node:fs";
+    import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
     import { dirname, join } from "node:path";
     import { execSync } from "node:child_process";
     const sdk = "@anthropic-ai/claude-agent-sdk";
@@ -145,6 +150,8 @@ async function start(dir: string, args: string[], missingCmd = false) {
       if (history || source) throw Error("履歴や原稿全体を再送している");
       const canvas = buildError ? file.endsWith("canvas.json") : Array.isArray(selection?.ids);
       const docs = buildError ? file.endsWith("docs.md") : Array.isArray(selection?.sources);
+      if (options.mcpServersDelivery !== "argv" || options.mcpServers?.kumu?.args.at(-1) !== "mcp") throw Error("ワークフロー用の MCP がない");
+      if (existsSync(join(options.plugins[0].path, "skills", "check"))) throw Error("ワークフローをローカルに複製している");
       for (const name of ["kumu-docs","kumu-canvas","kumu-slides","kumu-slides-composers","kumu-core","kumu-flow-builder"]) {
         if (options.systemPrompt.append.includes(name)) throw Error("使用するスキルを指定している");
         if (!readFileSync(join(options.plugins[0].path,"skills",name,"SKILL.md"),"utf8")) throw Error("スキルが見つからない");

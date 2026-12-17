@@ -4,6 +4,8 @@ The Kumu JSON loader and the experimental Omnigent YAML client share one validat
 
 The validator follows the normalization rules in `omnigent/entities/session_journal.py`. It checks Unicode, IDs, unique dependencies, the complete graph and normalized plan size. A draft can be saved and validated. Starting requires a nonempty graph. Forward references and multiple terminal nodes are valid. Omnigent also applies deployment-specific storage limits when saving a description.
 
+See [autonomous slide production](autonomous-deck.md) for the AI approval policy and trial results.
+
 ## Execution
 
 The definition is immutable during a run. The runtime owns attempts, notes and history. Following the status vocabulary of `omnigent/tools/builtins/journal.py`, only a done step satisfies dependencies. A goal can describe conditional work, verification and a reviewer. The client is responsible for following those instructions, selecting models and obtaining authorization. Kumu does not execute text, verify file contents, authenticate an approver or authorize publication.

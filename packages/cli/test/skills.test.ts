@@ -41,11 +41,25 @@ test("ビルダーは自動選択の対象になり、見本は独立したス�
 
 test("同梱ワークフローは共通形式を使い、deck-flow は8工程でレビュー回数を限定する", () => {
   const files = readSkillBundle().get("kumu-flow-builder")!.files;
-  for (const name of ["deck-flow", "slides", "release-notes"]) {
+  for (const name of ["deck-flow", "autonomous-deck", "slides", "release-notes"]) {
     const graph = parseGraph(JSON.parse(Buffer.from(files.get("examples/" + name + ".workflow.json")!).toString()));
     expect(graph.steps.length).toBeGreaterThan(0);
-    if (name !== "deck-flow") continue;
     const steps = Object.fromEntries(graph.steps.map(step => [step.id, step]));
+    if (name === "autonomous-deck") {
+      expect(files.has("references/autonomous-deck.md")).toBe(true);
+      expect(graph.description).toContain("explicit user confirmation");
+      const samples = steps.samples!.goal;
+      expect(samples).toContain("Default to three");
+      expect(samples).toContain("one named instance");
+      const inspect = steps.inspect!.goal;
+      expect(inspect).toContain("kumu-slides/references/visual-review.md");
+      expect(inspect).toContain("open every page individually");
+      expect(steps.write!.depends_on).toEqual(["samples"]);
+      expect(JSON.stringify(graph)).not.toContain("needs_input");
+      expect(steps.review!.goal).toContain("At most 2 independent AI review rounds");
+      expect(steps.deliver!.depends_on).toEqual(["review"]);
+    }
+    if (name !== "deck-flow") continue;
     for (const step of graph.steps) expect(step.name).toMatch(/[一-龯ぁ-んァ-ン]/);
     expect(graph.steps.map(s => s.id)).toEqual(["prepare", "outline", "samples", "write", "inspect", "review", "deliver", "record"]);
     for (const key of ["outline", "samples", "review"]) expect(steps[key]!.goal).toContain("independent AI");

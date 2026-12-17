@@ -6,6 +6,7 @@
 
 - Render
 - Order of review
+- [Choosing an overview size](#choosing-an-overview-size)
 - [Reading the page](#reading-the-page)
 - Per-page checklist
 - Whole-deck checklist
@@ -24,10 +25,22 @@ kumu render slides.html --copyright "…" --pages 3,5 --size large --out render 
 
 ## Order of review
 
-1. Start with the image. Even after an earlier lint pass, set the diagnostics aside to check what the page communicates.
+1. Set lint diagnostics aside for the first look. For a deck, [view the sequence in groups](#choosing-an-overview-size) and mark pages that stand out.
 2. Open every page one at a time and go through the per-page checklist below, judging against [design-principles.md](design-principles.md). Write down what you find with the page number; do not fix it yet.
 3. When you reach the end, go through the whole-deck checklist.
 4. Merge your visual notes with `kumu lint` findings (confirming any `estimate: true` layout warnings against the images), fix everything in the HTML, then rerun lint and `render --pages` for the pages you changed.
+
+## Choosing an overview size
+
+Group current renders in page order on numbered contact sheets, or open consecutive thumbnails together. Keep page numbers visible. Choose a view for the question at hand. These are starting points, and one overview size usually suffices.
+
+| What to check | Suggested view (columns × rows) | What to look for |
+| --- | --- | --- |
+| Visual consistency | 6 pages (2 × 3) | Compare title positions, margins, color roles and the most prominent element on each page. |
+| Structure of a long deck | 12 pages (3 × 4) | Trace section changes and pacing. Look for missing or repeated pages and long runs of similar layouts. |
+| Content and detail | One page at reading size | Open every page. Check wording, line breaks, chart proportions, units and exceptions. Enlarge dense areas. |
+
+Use fewer columns if headings or alignment are hard to compare. View the last page of each group beside the first of the next. A shift in emphasis may be intentional. Check it against the message before making layouts uniform.
 
 ## Reading the page
 
@@ -93,6 +106,6 @@ Diagnostics with `estimate: true` are predictions. Confirm in the image that the
 
 ## After fixing
 
-- Re-render only the pages you fixed with `render --pages` and look at them. Rerun lint on the whole deck.
+- Re-render every affected page with `render --pages` and inspect it. Refresh affected groups and compare their neighbors. After reordering, rebuild the overview in the new order. Rerun lint on the whole deck.
 - If a problem remains even though the HTML follows the docs (a lint false positive, a broken automatic layout or color), see [reporting-issues.md](reporting-issues.md).
 - When handing back to the user, briefly say which pages you checked, what you fixed, and which warns you left and why. You may also give them `view/index.html` from `kumu html slides.html --copyright "…" --out view` so they can page through it themselves.

@@ -1,0 +1,54 @@
+{
+  "name": "スライド作成（AI承認）",
+  "description": "Before workflow_start in production, present a hypothesis about audience, decision, conclusion, evidence limits, medium, length and visual approach. Wait for explicit user confirmation of the brief even for an open-ended request. Only designated tests may use a simulated brief. One lead AI owns all approvals, integration and the journal. After launch never wait for user input. Record each decision in outline.md with version, evidence, rejected alternatives and residual issues. Follow the host's permissions, deadline and spend limits. Reserve time for inspection and final review before assigning work. Use fresh AI readers without author history. Register each assignment with journal_write_dispatch and close it with journal_write_dispatch_result. A returned critique is done even on rejection. Retry a technical failure once under the same name within budget. For a new round use a new name. Fix within the active step. Allow two local compile or lint repair attempts per checkpoint, then fail if errors remain. On an unrecovered failure, missing mandatory check or exhausted budget with a blocker, stop workers, save a clearly marked unapproved draft, blockers and paths, report failed and stop. No publishing or external sends.",
+  "steps": [
+    {
+      "id": "prepare",
+      "name": "依頼と根拠を整理する",
+      "depends_on": [],
+      "goal": "Journal the confirmed brief or label a simulated test. Record assumptions in outline.md. Test the hypothesis against the sources and correct it when contradicted. Check prior examples for what to preserve or change, including branding and generated footers. Use a separate material directory. Preserve existing work. From the request and permitted prior work infer audience, question, action, language, format, time available to present, page range and theme. Record assumptions and what remains unknown. Default to the request language and shortest sufficient local briefing. When a decision lacks evidence, present options and missing conditions. Never invent facts or permission. Follow kumu-core, check original records and reuse rights, reconcile periods, units, denominators and calculations, distinguish observations, proposals and unknowns. Save refs.json and run kumu lint refs.json. Resolve errors."
+    },
+    {
+      "id": "outline",
+      "name": "構成と判断基準を承認する",
+      "depends_on": ["prepare"],
+      "goal": "Read both design references in kumu-slides. Write the answer key privately in outline.md before drafting. Include the intended reader takeaway, essential evidence, limiting conditions and a plausible wrong reading. Count every page. Through 10 pages sketch the sequence, above 10 list each heading, claim, visual form, fact IDs and caveats. Read headings in order. Test the strongest alternative. For each comparison mark each option’s costs, requirements and outcomes as sourced, calculated, proposed or unknown. Missing evidence cannot establish zero cost or no requirement. For any rule check equality, both sides and simultaneous conditions. A single false condition may leave another trigger active. Separate observation dates, measurement windows, check frequency and effective dates. Flag unspecified terms. Agree on what each count measures and how to handle zero denominators. Check the final observation period and the first subsequent decision. For more than 10 pages, conflicting evidence or ambiguous decision criteria, obtain one independent AI plan critique using the request and outline, in parallel with a source check against originals. Otherwise the lead checks both. Correct once, narrow unsupported claims and approve only a coherent, supportable brief. Include provisional pilot IDs and uncovered risks in the plan before critique. Record the route and review budget. Decide writer count from independent work remaining after pilots. Default to one. Only split for a deadline or requested speed when budget covers integration and at least two substantial chapters can proceed independently. Keep uniform template runs together."
+    },
+    {
+      "id": "samples",
+      "name": "再利用する意匠を確認する",
+      "depends_on": ["outline"],
+      "goal": "Default to three real body pages. Record evidence for any reduction. With at most three total pages, inspect the whole deck directly (0 pilots). For longer decks use one only if every body page repeats one layout, actual content is available and one named instance covers every material stress case. Different exceptions, signs needing different encodings or separate decisions defeat this exception. Otherwise use three even when details are missing. Cap at the available body pages and total pages minus one. For zero, record the reason and proceed directly to writing. Rank the page showing the decision mechanism (branch, scale or caveat) ahead of a summary, then the most reused untested layout, then the tightest remaining constraint. Use the hardest actual instance by label length, column width, branches or type size. Break ties and unknowns by lowest eligible ID in the group. Exclude covers. For provisional picks, check the actual copy before building. Replace stand-ins with actual extremes. Challenge the set by naming the most consequential omission. Include this question in any independent plan critique. Swap a pick if that prevents a worse misreading. Reserve uncovered risks for inspection. Record the rule, expected count, chosen IDs, predicted wrong reading, expected answer and affected IDs in outline.md. Reconcile the count before drafting. The lead builds only those production sections in pilot.html with stable IDs, kumu-refs and data-facts using kumu-slides. Before expanding, lint, render and open each image at reading size. Test the predicted misreading, hierarchy, units, exceptions and scales. For multiple writers or a decision-critical graphic get one independent AI image reading before revealing the expected answer. Make one correction pass and recheck. If still unsafe, verify a simpler replacement once or fail. Record actual reading, correction, target IDs, exceptions and approved version in outline.md or justify skipping. Freeze shared CSS, terminology, chart scales and source position. Verify this record and sections on resume. Never backdate approval."
+    },
+    {
+      "id": "write",
+      "name": "章ごとに執筆して統合する",
+      "depends_on": ["samples"],
+      "goal": "Use the approved writer count, at most three concurrent writers including the lead. Hand off approved examples, corrections and affected IDs. Keep tightly coupled sections together. Give each a distinct file, adjacent headings, approved CSS, claims and fact IDs. Aim for 6–8 pages per assignment. Reserve 3–4 for unusually dense diagrams or targeted repairs. Share the same definitions, boundaries and known unknowns with every writer. Keep local CSS scoped to assigned page IDs. Avoid a new agent per batch. Lead owns opening, conclusion, ledger and shared styles. Lint each complete chapter in context before handoff. During drafting, lint and open the render of a new risky layout before repeating it. For routine pages using verified layouts, batch checks by chapter. Recheck a failed or changed pattern immediately. Do not rely on editor hooks alone. Merge in outline order, reuse sample sections, link refs.json via kumu-refs and bind data-facts. Reconcile IDs, notes, labels, totals, cross-references, citations and visual conventions at every join. Compare opening, detail and closing statements of the same rule side by side."
+    },
+    {
+      "id": "inspect",
+      "name": "全ページを画像で点検する",
+      "depends_on": ["write"],
+      "goal": "Check every listed target against the approved example and every reserved risk against its expected reading. Compare equal values across related plots. Record exceptions and missed applications by ID. Run kumu lint refs.json, kumu lint slides.html and kumu refs-dump slides.html. Resolve blocking errors. Explain accepted warnings. Run kumu render slides.html --out render. First inspect a numbered overview of all current renders in order. Choose the grouping using kumu-slides/references/visual-review.md. Check joins across sheets, duplicates, missing pages, alignment, color and rhythm. Log the ranges and findings. Then open every page individually. At reading size reconstruct relationships, check hierarchy, contrast, clipping, chart proportions and qualifications. Enlarge dense details. Verify proportional marks against the numbers. Check visual warnings in the images even when lint exits successfully. Batch visual corrections once, rerun checks and inspect changed images and neighbors. Recheck every affected page after shared edits. Record source, CSS, asset, ledger and render hashes for review."
+    },
+    {
+      "id": "review",
+      "name": "初見の読者で検証し最終承認する",
+      "depends_on": ["inspect"],
+      "goal": "At most 2 independent AI review rounds including the first. Give a fresh reader the audience question and all images only. Request their answer, evidence, uncertainty, visual misreadings and page numbers before revealing the key. In parallel check final claims and notes against originals, using a separate fact reviewer for ambiguous criteria, conflicting evidence or more than 10 pages, otherwise the lead. Compare with the key. Check every option in the rendered comparison against the evidence, including claims of absence. Resolve conflicting labels from the original record. Block on wrong decisions, unsupported claims, unreadable content or misleading graphics. Batch warranted fixes, rerun affected inspection checks and record findings. Repeat only for a material misunderstanding, changed conclusion, structure or visual encoding. In round two include context for affected pages and reread the full deck for global changes. Allow local mechanical fixes with verification. If further substantive work is required, fail with the draft. Approve the exact checked version only with zero blockers. Record minor preferences without another cycle."
+    },
+    {
+      "id": "deliver",
+      "name": "承認版をローカルに保存する",
+      "depends_on": ["review"],
+      "goal": "Compare all inputs and renders with approved hashes. Withhold delivery on drift. Run kumu html slides.html --out view and verify the viewer, page count and order. Return local editable and viewer paths, evidence limits and unresolved minor findings."
+    },
+    {
+      "id": "record",
+      "name": "結果と実行コストを記録する",
+      "depends_on": ["deliver"],
+      "goal": "Retain the approved files, sources, decision log and review evidence. Record wall time, worker durations, launches, tool and image counts, review rounds, defects by page and available token and cost measurements. Mark missing measurements unknown. Distinguish self-checks from independent reviews. Classify preventable rework as missed selection, missed detection, missed propagation or later changes."
+    }
+  ]
+}

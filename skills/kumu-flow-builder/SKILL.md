@@ -15,12 +15,13 @@ Choose by the requested result. If it is unclear whether the user wants a review
 |---|---|
 | Define, run or inspect a graph with retries and returns | [Saved local workflows](references/runs.md) with [release notes](examples/release-notes.workflow.json) or [slides](examples/slides.workflow.json). |
 | Design or adapt a process | Work through the choices below. Write the project's `<name>/SKILL.md` and give an invocation. |
+| Run a local slide assignment with AI approvals from start to finish | Use [autonomous-deck](examples/autonomous-deck.workflow.json) with [saved workflows](references/runs.md). Follow the [brief and pilot instructions](references/autonomous-deck.md). In production, propose the brief and wait for explicit user confirmation before workflow_start, even for a one-off run. Requires an independent AI reader and local file access. No external delivery. |
 | Reproduce the ai-desktools process | For slides, one agent runs eight steps and handles AI feedback within each step in [deck-flow](examples/deck-flow.workflow.json) with [saved workflows](references/runs.md). For slides or documents, adapt [deck-workflow](examples/deck-workflow.md) into a project skill. Keep its decisions unless the user changes them. |
 | Vary the writing or review by audience or purpose | Add [project recipes](references/recipes.md) to the workflow. |
 | Review existing correction records and suggest improvements | Follow [review feedback](examples/review-feedback.md) now. Return findings and proposals only. Skip the design interview and create no skill. |
 | Create a reusable retrospective skill | Adapt [review feedback](examples/review-feedback.md) as a separate project skill. |
 | Compare versions or tune quality | Read [Comparing workflows](references/comparing-workflows.md). |
-| Explicitly run a bundled example once | Follow just the selected file for this assignment. [research-to-delivery](examples/research-to-delivery.md) is the shorter, single-author alternative. Skip the interview and create no skill. |
+| Explicitly run a bundled example once | Follow just the selected file for this assignment. [research-to-delivery](examples/research-to-delivery.md) is the shorter, single-author alternative. Skip the workflow design interview and create no skill. Keep any assignment confirmation required by the example. |
 
 ## Design together
 

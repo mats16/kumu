@@ -47,6 +47,12 @@ export function createMaterialLookup(files: Map<string, Metadata>) {
     for (const [file, meta] of files) {
       if (meta.kind !== kind) continue;
       if (meta.type === "canvas" || meta.type === "html") add(file, { file });
+      if (meta.type === "html" && meta.refs) {
+        const ledger = target(file, meta.refs);
+        if (ledger) meta.pageFacts?.forEach((ids, index) => {
+          for (const id of new Set(ids)) add(factKey(ledger, id), { file, page: index + 1 });
+        });
+      }
       if (meta.type === "document") {
         const refs = meta.refs && target(file, meta.refs);
         mark(file, { file }, refs);
@@ -63,6 +69,7 @@ export function createMaterialLookup(files: Map<string, Metadata>) {
 
   function factsWithUses(facts: ReferenceMatches["facts"]) {
     if (!facts.length) return [];
+    resolveUses("slides");
     const ids = new Set(facts.map((f) => f.id));
     for (const meta of files.values()) {
       if ("factIds" in meta && meta.factIds.some((id) => ids.has(id))) resolveUses(meta.kind);

@@ -7,6 +7,8 @@ import { COPYRIGHT_PT, EMU, INSET } from "@kumu/slides-core/layout/constants";
 import { cells, colorHex, readParagraphs, paragraphText } from "../presentation/elements.ts";
 import type { Dict } from "@kumu/elements/theme";
 import { cut, f2, size, shapeText, isMono, SOURCE_HEAD, THIN, MIN_PT, type Box } from "./shapes.ts";
+import type { TextParagraph } from "@kumu/core/scene";
+import { tableCells } from "./text-layout.ts";
 import { CLASSIFICATION, COPYRIGHT_FOOTER, type DeckContext, type PageContext } from "./page.ts";
 
 // ---- 表記の決まり（kumu-core/textlint。Docs と同じもの） ----
@@ -49,6 +51,30 @@ function tightPad(sh: Dict, b: Box, box: Box | null): string | null {
 }
 
 const FIG_MIN_PT = MIN_PT - 2, BIG_NUM_PT = 28;
+
+// 描画後は自動折り返しも <br> も同じ改行になる。保存先で書き換えた本文には原稿を使わない。
+function authoredLines(deck: DeckContext, page: PageContext, e: Dict) {
+  if (!page.reference?.origin || !("range" in page.reference.origin)) return;
+  const id = page.sourceElementIds.get(e);
+  const source = id && deck.o.textSource?.paragraphs.get(id);
+  const before = id && page.sourceBoxes.get(id)?.e;
+  if (!source || !before) return;
+  const result = new Map<Dict, string[]>();
+  function add(text: Dict, baseline: Dict | undefined, paragraphs: readonly TextParagraph[] | undefined) {
+    if (text && baseline && paragraphs && (!deck.o.local || deck.L.sameText(text, baseline)))
+      result.set(text, paragraphs.map(p => p.runs.map(r => r.text).join("")));
+  }
+  if (e.shape) add(e.shape.text, before.shape?.text, source.text);
+  if (e.table && before.table && source.cells) {
+    const originals = new Map(tableCells(before).cells.map(x => [`${x.r},${x.c}`, x.cell.text]));
+    const cells = new Map(source.cells.map(c => [`${c.row},${c.col}`, c.paragraphs]));
+    for (const { r, c, cell } of tableCells(e).cells) {
+      const key = `${r},${c}`;
+      add(cell.text, originals.get(key), cells.get(key));
+    }
+  }
+  return result;
+}
 
 export function lintElements(deck: DeckContext, page: PageContext, secrets: { footSecret: number[]; badgeSecret: number[] }) {
   const { hit, reuse, font, mono, crights } = deck;
@@ -102,10 +128,12 @@ export function lintElements(deck: DeckContext, page: PageContext, secrets: { fo
         hit("ref/citation-link", i, `Missing source link: "${cut(shapeText(e), 30)}". Use [name](URL) or move the linked source from the body to the page's citation`, e.objectId);
     }
     for (const u of urls) if (FEED.test(u)) hit("ref/feed-link", i, `Feed or data link: ${cut(u, 80)}. Link to a page people can read instead of an RSS or Atom feed`, e.objectId);
+    const authored = authoredLines(deck, page, e);
     for (const [text, f] of texts) {
-      const items = readParagraphs(text).filter((x) => x[0].bullet && strip(paragraphText(x))).map((x) => strip(paragraphText(x)));
+      const paragraphs = readParagraphs(text);
+      const items = paragraphs.filter((x) => x[0].bullet && strip(paragraphText(x))).map((x) => strip(paragraphText(x)));
       if (new Set(items.map((x) => x.endsWith("。"))).size > 1) hit("structure/bullet-period", i, `Inconsistent punctuation in the ${items.length} list items starting with "${cut(items[0]!, 20)}". End every sentence with 。 or omit the period for all phrases`, e.objectId);
-      for (const para of readParagraphs(text)) {
+      for (const [index, para] of paragraphs.entries()) {
         const pt = paragraphText(para), st0 = strip(pt);
         if (!st0) continue;
         const copyrightFooter = footer && (COPYRIGHT_FOOTER.test(st0) || crights.has(st0.replace(CLASSIFICATION, "")));
@@ -128,7 +156,11 @@ export function lintElements(deck: DeckContext, page: PageContext, secrets: { fo
           hit(k, i, `Half-width parentheses in Japanese text ${m}. Use full-width parentheses （）`, e.objectId);
         if (!dark && /^[\p{Nd}.,]+$/u.test(st0) && Math.max(...para[1].map(([, st]) => size(st) ?? 0)) >= BIG_NUM_PT)
           hit("text/number-unit", i, `Large number without a unit: "${st0}". Put the unit and meaning in the same box. For stat, set unit and caption`, e.objectId);
-        if (!footer && !monoPara && !sources.has(e)) referenceText.push(pt);
+        if (!footer && !monoPara && !sources.has(e)) {
+          const original = text && authored?.get(text)?.[index];
+          if (original === undefined) referenceText.push(pt);
+          else for (const line of original.split("\v")) if (!SOURCE_HEAD.test(strip(line))) referenceText.push(line);
+        }
         if (pt.includes("出典") || SOURCE_IN.test(pt)) hasSrc = true;
         else if (!footer && !monoPara && NUM.test(pt)) nums.push([pt, e.objectId]);
         for (const [c, st] of para[1]) {

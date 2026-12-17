@@ -87,18 +87,15 @@ describe("client workflow", () => {
   });
 
   const yaml = (steps: string) => `name: t\ndescription: d\nsteps:\n${steps}`;
-  test("前に無い段への依存は止める", () => {
-    expect(() => toWorkflowBody(yaml("  - {id: a, name: A, depends_on: [b]}\n  - {id: b, name: B}\n"))).toThrow("この段より前に無い");
-  });
-  test("最後の段が 2 つあれば止める", () => {
-    expect(() => toWorkflowBody(yaml("  - {id: a, name: A}\n  - {id: b, name: B}\n"))).toThrow("最後の段は 1 つ");
+  test("前方参照と複数の終端を受け付ける", () => {
+    expect(toWorkflowBody(yaml("  - {id: a, name: A, depends_on: [b]}\n  - {id: b, name: B}\n  - {id: c, name: C}")).steps).toHaveLength(3);
   });
   test("知らないキーは書けるものを添えて止める", () => {
-    expect(() => toWorkflowBody(yaml("  - {id: a, name: A, needs: [b]}\n"))).toThrow("書けるもの");
+    expect(() => toWorkflowBody(yaml("  - {id: a, name: A, needs: [b]}\n"))).toThrow("Choose from");
   });
   test("ルートの未対応キーも書けるものを添えて止める", () => {
     expect(() => toWorkflowBody(`${yaml("  - {id: a, name: A}\n")}step_defaults: {model: example}\n`))
-      .toThrow("知らないキー step_defaults（書けるもの: name, description, steps）");
+      .toThrow("Unknown workflow key step_defaults. Choose from: name, description, steps.");
   });
   test.each([
     "https://example.invalid", "https://example.invalid/",
@@ -130,7 +127,7 @@ describe("client workflow", () => {
   test("名前をサーバーと同じ空白正規化で検索・保存用にする", () => {
     const body = toWorkflowBody('name: " Quarterly  Report "\ndescription: d\nsteps: [{id: a, name: A}]');
     expect(body.name).toBe("Quarterly Report");
-    expect(() => toWorkflowBody('name: "   "\ndescription: d\nsteps: [{id: a, name: A}]')).toThrow("name は空でない");
+    expect(() => toWorkflowBody('name: "   "\ndescription: d\nsteps: [{id: a, name: A}]')).toThrow("Use a name");
   });
   test.each(["a", "null", "{}", "[1]", "[a, a]"])("不正な依存関係 %s を止める", (depends) => {
     expect(() => toWorkflowBody(yaml(`  - {id: a, name: A}\n  - {id: b, name: B, depends_on: ${depends}}`))).toThrow("depends_on");
@@ -143,7 +140,7 @@ describe("client workflow", () => {
     expect(body).toEqual({ name: "A B", description: "d", steps: [{ id: "a", name: "A B", goal: "g\n h", depends_on: [] }] });
     expect(toWorkflowBody(Bun.YAML.stringify(body))).toEqual(body);
     expect(toWorkflowBody(Bun.YAML.stringify({ ...body, name: "\ufeffA\ufeff" })).name).toBe("\ufeffA\ufeff");
-    expect(() => toWorkflowBody(yaml('  - {id: a, name: "\\N"}'))).toThrow("name は空でない");
+    expect(() => toWorkflowBody(yaml('  - {id: a, name: "\\N"}'))).toThrow("Use a name");
   });
   test("plan 全体の正規化後の UTF-8 サイズを境界で判定する", () => {
     const input = { name: "t", description: "d", steps: [{ id: "a", name: "A", goal: "g" }] };

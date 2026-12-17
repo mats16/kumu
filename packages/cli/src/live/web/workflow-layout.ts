@@ -1,60 +1,34 @@
-import type { Run } from "../../workflow/graph.ts";
+import type { Graph } from "../../workflow/definition.ts";
 
-type Box = { header?: number; x: number; y: number; width: number; height: number };
-type Group = Box & { name: string; keys: string[]; expanded: boolean; done: number; total: number };
-type Block = { name: string; rows: string[][]; index: number; width: number; height: number; expanded: boolean };
-
-// Group の境界を越えるたびに段を分ける。A → B → A の依存でも工程の順序を保つ。
-export function workflowLayout(run: Pick<Run, "graph" | "states">, expanded: Map<string, boolean>, active: string) {
-  const bands: Map<string, Block>[] = [];
-  const membership = new Map<string, { block: Block; row: number }>();
-  for (const [key, step] of Object.entries(run.graph.steps)) {
-    const name = step.group ?? "";
-    const parents = (step.dependsOn ?? []).map(dep => membership.get(dep)!);
-    const index = Math.max(0, ...parents.map(({ block }) => block.index + Number(block.name !== name)));
-    const band = bands[index] ??= new Map();
-    const block = band.get(name) ?? { name, index, rows: [], width: 0, height: 0, expanded: false };
-    band.set(name, block);
-    const row = Math.max(0, ...parents.filter(p => p.block === block).map(p => p.row + 1));
-    (block.rows[row] ??= []).push(key);
-    membership.set(key, { block, row });
+const jobHeight = 44, gap = 6, branch = 32, jobWidth = 226;
+export function workflowLayout(steps: Graph["steps"], states: Record<string, { dispatches?: unknown[] }> = {}) {
+  const nodes = new Map(steps.map(step => [step.id, step]));
+  const rows: string[][] = [], depths = new Map<string, number>();
+  function depth(id: string): number {
+    const known = depths.get(id);
+    if (known !== undefined) return known;
+    const row = 1 + Math.max(-1, ...nodes.get(id)!.depends_on.map(depth));
+    depths.set(id, row);
+    return row;
   }
-
-  const groups: Group[] = [], positions = new Map<string, Box>(), hidden = new Set<string>();
-  const widths = bands.map(band => {
-    let width = 0;
-    for (const block of band.values()) {
-      const busy = block.rows.flat().some(key => key === active || ["ready", "running", "paused", "failed"].includes(run.states[key]!.status));
-      block.expanded = !block.name || (expanded.get(block.name) ?? busy);
-      const columns = block.expanded ? Math.max(...block.rows.map(row => row.length)) : 0;
-      block.width = Math.max(block.name ? 244 : 0, columns * 204 + 16);
-      block.height = (block.name ? 42 : 0) + (block.expanded ? block.rows.length * 82 : 0);
-      width += block.width + 16;
+  for (const { id } of steps) (rows[depth(id)] ??= []).push(id);
+  const count = (id: string) => states[id]?.dispatches?.length ?? 0;
+  const lane = 204 + (steps.some(s => count(s.id)) ? branch + jobWidth : 0);
+  const width = Math.max(...rows.map(row => row.length)) * lane + 16;
+  const positions = new Map<string, { x: number; y: number; width: number; height: number; top: number; bottom: number;
+    jobs: { x: number; y: number; width: number; height: number }[] }>();
+  let top = 10;
+  for (const row of rows) {
+    const height = Math.max(58, Math.max(...row.map(count)) * (jobHeight + gap) - gap);
+    for (const [i, id] of row.entries()) {
+      const x = (width - row.length * lane) / 2 + i * lane + 6;
+      const jobs = Array.from({ length: count(id) }, (_, j) => ({
+        x: x + 192 + branch, y: top + (height + gap - count(id) * (jobHeight + gap)) / 2 + j * (jobHeight + gap),
+        width: jobWidth, height: jobHeight,
+      }));
+      positions.set(id, { x, y: top + (height - 58) / 2, width: 192, height: 58, top, bottom: top + height, jobs });
     }
-    return width;
-  });
-  const width = Math.max(0, ...widths);
-  let y = 6;
-  for (const [index, band] of bands.entries()) {
-    let left = (width - widths[index]!) / 2 + 8;
-    for (const block of band.values()) {
-      const { name, rows, expanded, height, width } = block;
-      if (name) {
-        const keys = rows.flat(), states = keys.map(key => run.states[key]!.status);
-        groups.push({ name, keys, expanded, x: left, y, width, height, done: states.filter(s => s === "completed").length,
-          total: states.filter(s => s !== "skipped").length });
-      }
-      for (const [r, row] of rows.entries()) {
-        for (const [i, key] of row.entries()) {
-          if (!expanded) hidden.add(key);
-          positions.set(key, expanded
-            ? { x: left + (width - row.length * 204) / 2 + i * 204 + 6, y: y + (name ? 42 : 0) + r * 82 + 10, width: 192, height: 58, header: name && !r ? 52 : 0 }
-            : { x: left, y, width, height });
-        }
-      }
-      left += width + 16;
-    }
-    y += Math.max(...[...band.values()].map(block => block.height)) + 24;
+    top += height + 24;
   }
-  return { width, height: y, groups, positions, hidden };
+  return { width, height: top - 10, positions };
 }

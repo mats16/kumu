@@ -209,3 +209,44 @@ test("スライドの旧 JSON は Live 起動・Google 通信・出力の前に�
   await expect(main(["schema", "slides"])).rejects.toThrow("HTML slides");
   await expect(main(["variants", "slides.html"])).rejects.toThrow("Unknown command");
 });
+
+test("HTML の事実 ID を台帳と照合し、本文とノートを出典別に追える", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-html-refs-"));
+  try {
+    const file = join(dir, "slides.html");
+    const ledger = join(dir, "refs.json");
+    writeFileSync(ledger, JSON.stringify({ apiVersion: "refs/v1", kind: "refs", sources: {},
+      facts: { F1: { category: "hypothesis", claim: "Sales 12%" }, F2: { category: "hypothesis", claim: "UNPUBLISHED 45%" } } }));
+    const html = '<meta name="kumu-refs" content="refs.json"><section data-slide id="one" data-facts="F1"><h1>Sales 45%</h1><aside data-notes>Details</aside></section>';
+    writeFileSync(file, html);
+    const run = (cmd: string) => Bun.spawnSync([process.execPath, "packages/cli/src/cli.ts", cmd, file], { env: { ...process.env, KUMU_HOME: japaneseHome(dir) } });
+    const dump = run("refs-dump");
+    expect(dump.exitCode).toBe(0);
+    expect(dump.stdout.toString()).toContain("pages: p1");
+    expect(dump.stdout.toString()).toContain("Sales 45%");
+    expect(dump.stdout.toString()).toContain("Details");
+    const lint = run("lint");
+    expect(lint.stdout.toString(), lint.stderr.toString()).toContain("ref/unbacked-number");
+    expect(lint.stdout.toString()).toContain("data-facts");
+    expect(lint.stdout.toString()).toContain("UNPUBLISHED");
+    const { htmlSlides } = await import("@kumu/slides-google/html-deck");
+    for (const [source, rule] of [[html, "ref/unbacked-number"], [html.replace(' data-facts="F1"', ""), "ref/no-facts"]] as const) {
+      writeFileSync(file, source);
+      const viewer = await htmlSlides(file, { logWarnings: false });
+      expect(viewer).toContain(rule);
+      expect(viewer).not.toContain("UNPUBLISHED");
+    }
+    writeFileSync(file, html.replace("Sales 45%", "Source: survey 12%<br>Sales 45%"));
+    expect(run("lint").stdout.toString()).toContain("ref/unbacked-number");
+    writeFileSync(file, html.replace("<h1>Sales 45%</h1>", '<p style="width:200px">Sales 12%<br>Source: long survey report on sales growth 36%</p><p>出典：回答率 45%</p><table><tr><td>Sales 12%<br>Source: survey 67%</td></tr></table>'));
+    const backed = run("lint");
+    expect(backed.exitCode, backed.stderr.toString()).not.toBe(2);
+    expect(backed.stdout.toString()).not.toContain("ref/unbacked-number");
+    for (const [bad, reason] of [["F3", "Unknown ID"], ["F1 F1", "distinct"]] as const) {
+      writeFileSync(file, html.replace("F1", bad));
+      expect(run("refs-dump").stderr.toString()).toContain(reason);
+    }
+    writeFileSync(file, html.slice(html.indexOf("<section")));
+    expect(run("refs-dump").stderr.toString()).toContain("kumu-refs");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}, 20000);

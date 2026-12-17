@@ -169,5 +169,6 @@ export async function compileHtml(file: string, manifest: Dict | undefined, o: L
       throw new KumuError(`${formatOrigin(node.origin!)}: Increase the table row height to fit Slides text.`, node.origin);
   };
   resolved.pages.forEach(page => page.nodes.forEach(verify));
-  return { scene, meta: { ...sceneMeta(builder), description: data.description }, pages, theme, themeCtx, run: o.run, htmlPages };
+  const referenceMeta = Object.fromEntries(doc.pages.flatMap((page, i) => page.reference ? [[scene.pages[i]!.id, page.reference]] : []));
+  return { scene, meta: { ...sceneMeta(builder), referenceMeta, description: data.description }, pages, theme, themeCtx, run: o.run, htmlPages };
 }

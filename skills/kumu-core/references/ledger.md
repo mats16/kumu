@@ -1,6 +1,6 @@
 # Record and verify sources and facts
 
-A **ledger** (`refs.json`) is one JSON file holding the **sources** (what to open to check something) and the **facts** (the claims a material makes, each pointing at its sources). It needs no slides or document, so write it while the sources are open; a deck or a document reads it later through one key, `"refs": "<path>"`, and its lint then checks each page or section against the facts it names.
+A **ledger** (`refs.json`) is one JSON file holding the **sources** (what to open to check something) and the **facts** (the claims a material makes, each pointing at its sources). It needs no slides or document, so write it while the sources are open; a deck or a document reads it later through `kumu-refs` or `refs`, and its lint then checks each page or section against the facts it names.
 
 A ledger can live in any folder. See [Research methods](research-methods.md) for starting or continuing an investigation and keeping notes alongside the ledger. [Search existing ledgers](search.md#ledger-results) to find sources used before.
 
@@ -80,7 +80,7 @@ During Canvas work, keep the ledger separate. Check it directly with `kumu lint 
 
 A later deck or document can reference that same file. Bind the IDs whose claims the final wording actually makes.
 
-- **Slides** uses a separate ledger. Compare `kumu refs-dump refs.json` with the HTML and rendered pages manually.
+- **Slides** uses `<meta name="kumu-refs" content="refs.json">` in the head and `<section data-slide id="results" data-facts="F1 F2">` on each linked slide. Compare `kumu refs-dump slides.html` with the rendered pages.
 - **Docs** (`doc.md`): the same `"refs"` key, relative to doc.md. Each section lists its facts in an HTML comment right under its heading: `<!-- facts: F1 F2 -->`. See the kumu-docs skill.
 
 Lint of the material then checks each page or section that has numbers:

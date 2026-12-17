@@ -147,7 +147,6 @@ import type { BuiltinElementJson } from "${entry}";
     const file = name + ".workflow.json";
     copyFileSync(join(examples, file), join(workflows, file));
   }
-  cpSync(join(examples, "instructions"), join(workflows, "instructions"), { recursive: true });
   const mcp = new Client({ name: "node-smoke", version: "1" });
   try {
     await mcp.connect(new StdioClientTransport({ command: process.execPath, args: ["node_modules/@mats16/kumu/cli.js", "mcp"],
@@ -158,38 +157,38 @@ import type { BuiltinElementJson } from "${entry}";
       return JSON.parse(res.content[0].text);
     };
     assert.equal((await call("workflow_schema", {})).type, "object");
-    assert.match((await call("workflow_validate", { name: "slides" })).steps.review.prompt, /Review the slides/);
-    // スライドのない作業フォルダーで、コマンド失敗と承認却下の両方から復帰する。
-    {
-      const directory = join(d, "notes");
-      mkdirSync(directory);
-      const { runId, ready } = await call("workflow_start", { name: "release-notes", directory });
-      assert.deepEqual(ready.sort(), ["Draft notes", "Verify issues"]);
-      const claim = step => call("workflow_claim", { runId, step });
-      const done = async step => call("workflow_complete", { runId, step, claim: (await claim(step)).claim });
-      const decide = (revision, action) => call("workflow_decide", { runId, step: "Approve notes", revision, action, note: "Test" });
-      await done("Verify issues");
-      const check = async text => {
-        writeFileSync(join(directory, "changes.md"), text);
-        assert.deepEqual((await done("Draft notes")).ready, ["Check notes"]);
-        return claim("Check notes");
-      };
-      assert.deepEqual((await check("")).ready, ["Draft notes"]);
-      const gate = await check("First draft");
-      assert.deepEqual(gate.ready, ["Approve notes"]);
-      assert.deepEqual((await decide(gate.revision, "reject")).ready, ["Draft notes"]);
-      const final = await decide((await check("Edited draft")).revision, "approve");
-      assert.equal(final.status, "completed");
-      assert.equal(final.states["Verify issues"].visits, 1);
-    }
-    assert.deepEqual((await call("workflow_start", { name: "deck-flow" })).ready, ["Classify request"]);
-    const { runId } = await call("workflow_start", { name: "slides" });
-    const claim = step => call("workflow_claim", { runId, step });
-    const done = async step => call("workflow_complete", { runId, step, claim: (await claim(step)).claim });
-    writeFileSync(join(d, "outline.md"), "Outline");
-    assert.deepEqual((await done("outline")).ready.sort(), ["draft", "sources"]);
-    assert.ok((await done("draft")).ready.includes("check"));
-    assert.ok((await claim("check")).ready.includes("render"));
+    assert.deepEqual((await call("workflow_validate", { name: "slides" })).steps.find(s => s.id === "review").depends_on, ["render", "sources"]);
+    assert.deepEqual((await call("workflow_start", { runId: crypto.randomUUID(), name: "deck-flow" })).ready, ["prepare"]);
+    const args = { runId: crypto.randomUUID(), name: "release-notes" };
+    const { runId, ready } = await call("workflow_start", args);
+    assert.deepEqual(ready, ["draft", "issues"]);
+    assert.equal((await call("workflow_start", args)).reused, true);
+    const finish = async (step, status = "done") => {
+      const { attempt } = await call("journal_write_status", { status: "started", runId, step });
+      const receipt = await call("journal_write_status", { runId, step, attempt, status, text: status === "done" ? "Verified" : "Review?" });
+      assert.deepEqual(Object.keys(receipt).sort(), ["id", "next", "position"]);
+      return call("workflow_status", { runId });
+    };
+    const memo = await call("journal_write_note", { runId, body: "Context" });
+    const journal = await call("journal_read", { runId, kind: "note" });
+    assert.equal(journal.entries[0].id, memo.id);
+    await finish("draft");
+    await finish("issues");
+    await finish("check");
+    const waiting = await finish("review", "needs_input");
+    assert.equal(waiting.status, "needs_input");
+    await call("workflow_decide", { runId, step: "review", revision: waiting.revision, action: "answer", text: "Yes" });
+    const final = await finish("review");
+    assert.equal(final.status, "completed");
+    const reopened = await call("journal_write_status", { status: "started", runId, step: "draft", revision: final.revision, text: "Revise" });
+    const scope = { runId, step: "draft", attempt: reopened.attempt };
+    const { id } = await call("journal_write_dispatch", { ...scope, name: "Review", task: "Check the draft" });
+    await call("journal_write_dispatch_result", { ...scope, dispatchId: id, status: "done", text: "Checked" });
+    assert.equal((await call("journal_read", { runId, kind: "dispatch_result" })).entries[0].content.dispatchId, id);
+    await call("journal_write_status", { ...scope, status: "done", text: "Edited" });
+    const revised = await call("workflow_status", { runId });
+    assert.deepEqual(revised.ready, ["check"]);
+    assert.equal(revised.states.issues.status, "done");
   } finally { await mcp.close(); }
   assert.deepEqual(skillsRes.skills, ["kumu-canvas", "kumu-core", "kumu-docs", "kumu-flow-builder", "kumu-slides", "kumu-slides-composers"]);
   assert.ok(files.includes("skills/kumu-flow-builder/SKILL.md"));

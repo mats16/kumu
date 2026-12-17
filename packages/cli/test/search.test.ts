@@ -274,4 +274,6 @@ test("文書の front matter と本文を同じ原稿として検索し、本文
   expect(run("search", "東京支店").matches).toMatchObject([{ file, line: 9, uses: [{ file }] }]);
   expect(run("search", "月次報告").matches).toMatchObject([{ file, pointer: "/name" }]);
   expect(run("search", "調査結果").facts).toMatchObject([{ id: "F", uses: [{ file }] }]);
+  write("work/slides.html", '\uFEFF<meta name="kumu-refs" content="refs.json"><section data-slide id="a"></section><section data-slide id="b" data-facts="F"></section>');
+  expect(run("search", "調査結果").facts).toMatchObject([{ id: "F", uses: [{ file }, { file: join(root, "work/slides.html"), page: 2 }] }]);
 });

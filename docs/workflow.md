@@ -1,30 +1,25 @@
-# Workflow definition design
+# Saved workflows
 
-The [authoring guide](../skills/kumu-flow-builder/references/runs.md) and bundled examples are the user-facing reference. This note records the decisions behind the compiler.
+The Kumu JSON loader and the experimental Omnigent YAML client share one validator in `packages/cli/src/workflow/definition.ts`. The client stays outside the npm package. The wire contract follows Omnigent's `CreateWorkflowRequest` and `WorkflowStep` in `omnigent/server/schemas.py`. See the [authoring guide](../skills/kumu-flow-builder/references/runs.md).
 
-## One graph, two ways to specify order
+The validator follows the normalization rules in `omnigent/entities/session_journal.py`. It checks Unicode, IDs, unique dependencies, the complete graph and normalized plan size. A draft can be saved and validated. Starting requires a nonempty graph. Forward references and multiple terminal nodes are valid. Omnigent also applies deployment-specific storage limits when saving a description.
 
-A sequence gives a writer a local edit for the common case of inserting a check between two steps. A keyed dependency graph gives the same local edit for independent work with several consumers. In a diamond, changing one input to the final check should require editing only that check. Mixing implicit sequence edges and explicit dependencies in one step makes it hard to tell which dependency to remove. The compiler rejects that combination.
+## Execution
 
-The compiler expands branches into dependencies and guards, then validates the full graph before creating a run. A skipped branch satisfies ordering. It never supplies a successful result. A condition on a group therefore propagates to all its members. The join after the group can run even if every member was skipped. Place any side effect that needs the guard inside the group.
+The definition is immutable during a run. The runtime owns attempts, notes and history. Following the status vocabulary of `omnigent/tools/builtins/journal.py`, only a done step satisfies dependencies. A goal can describe conditional work, verification and a reviewer. The client is responsible for following those instructions, selecting models and obtaining authorization. Kumu does not execute text, verify file contents, authenticate an approver or authorize publication.
 
-A successful outcome can feed a later condition. An exception requests a transition at the step where it occurs. Combining both meanings for one result could silently erase a success path. The two sets must be disjoint. Revision invalidates the target and its descendants. A rejected draft keeps an independent source check only when the check's inputs really are independent of the draft.
+The caller chooses the run UUID before sending the first request. SQLite's primary key makes concurrent starts idempotent even if the response is lost. A retry checks the installed name, resolved graph and canonical working directory. The journal lives in `state/workflow-journal.sqlite` under KUMU_HOME. The old preview database is left untouched.
 
-## What informed the design
+One agent owns progress and decisions. Independent readers supply advice. Connections sharing KUMU_HOME are trusted peers. The write transaction checks the active step and its attempt number. Reconnecting leaves that attempt valid. A different branch can advance without invalidating the attempt. Answers, retries, releases and reopens check the run revision. A disconnect leaves files and state intact. After confirming the writer stopped, Live or MCP can release the attempt. Late reports fail even on the same connection after a restart.
 
-| Reference | Decision for local runs |
-|---|---|
-| [Stratum](https://github.com/smartmemory/stratum) declares outputs, postconditions and attempt limits. | Keep typed scalar outputs, file checks and bounded attempts close to each step. Use a command for domain-specific validation. No expression interpreter. |
-| [WorkRail](https://github.com/EtienneBBeaulac/workrail) delivers step instructions through MCP and persists progress. | Give each task its own instruction and record its completion. Expose the graph for inspection and parallel claims. |
-| [TAKT](https://github.com/nrslib/takt/blob/main/docs/workflows.md) associates conditions and next steps with agent work. | Name results explicitly. Keep exceptional transitions local. The client chooses the worker and model. |
-| [AWS Step Functions Choice](https://docs.aws.amazon.com/step-functions/latest/dg/state-choice.html), [Parallel](https://docs.aws.amazon.com/step-functions/latest/dg/state-parallel.html) and [error handling](https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html) separate routing, joins and retry policies. | Use structured alternatives and joins. A retry becomes claimable again. A revision reopens earlier work. There is no background scheduler. |
-| [AWS CDK Step Functions](https://docs.aws.amazon.com/cdk/api/v2/docs/aws-cdk-lib.aws_stepfunctions-readme.html) composes chains and joins alternatives with `afterwards()`. | Arrays express order and the continuation after a branch is the join. Named groups preserve author intent for display without adding executable states. |
-| [Google Cloud Workflows](https://docs.cloud.google.com/workflows/docs/reference/syntax/parallel-steps) allows parallel branches to finish in any order. | Workers may claim independent tasks in either order. File ownership remains the author's responsibility. |
-| [GitHub Actions dependencies](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idneeds) express a DAG by job ID. | Give arbitrary DAGs an ID-keyed form. Actions normally propagates skips downstream. Here the explicit guard controls skipping so alternatives can rejoin. |
+Ordinary corrections stay inside a step. Reopening invalidates transitive descendants atomically and preserves history and lifetime attempt counts. Active descendants block reopening. The tenth direct reopen pauses the step as failed. Explicit retry clears the guard. Answers and releases consume no reopen budget. Deck-specific review limits live in the goal and are followed by the agent. The engine cannot count reviews performed outside the journal.
 
-## Regression boundaries
+## Delegation
 
-- MCP validation and startup share a JSON loader. It snapshots referenced Markdown inside the workflows directory and never imports a module. Commands remain privileged operations that require trusted definitions.
-- The packaged release-notes test checks a non-slide DAG in an empty work directory, including command failure, rejection, reapproval and preservation of independent work.
-- The slide tests exercise the short outline, sample slides and writer split at the 10, 20 and 30 slide boundaries. The runtime tests cover stale claims, disabled branches, verification and approval.
-- Live consumes saved graphs and IDs. Changing the authoring notation leaves those snapshots intact. New definitions require the matching MCP version.
+Delegation is scoped to a step attempt. Any trusted client can register assignments or report their results using the same attempt checks as status updates. Each dispatch entry ID identifies one assignment execution. Names identify logical assignments within an attempt. A retry replaces the failed assignment in the current projection and keeps both executions in history. Dispatch writes advance the revision and activity timestamp while preserving the attempt start. Completion and input waits require all assignments to succeed. Release and failure invalidate outstanding work locally. The agent host owns execution, file isolation and actual cancellation.
+
+## Journal storage
+
+SQLite stores current state in `runs` and immutable entries in `journal`. One immediate write transaction serializes the attempt or revision check, journal append and snapshot change. A repeated start creates no extra plan. Each entry has a UUID and a zero-based position unique within its run. The position also anchors reads of older pages while other workers append.
+
+The initial plan has source `workflow` and version 1. Step transitions use Omnigent status content. Standalone notes never advance the run revision. For an active step, the same transaction caches its latest working note and update time for Live and handoff. The note survives release and retry. Completion and downstream invalidation clear the cached note. Timestamps describe reported activity and cannot prove a worker stopped. Local decisions use note content with the action stored separately so Live can distinguish an answer from a worker's comment. The run revision guards state changes independently of note traffic.

@@ -14,7 +14,7 @@ Read [HTML slides](references/html-slides.md) for the supported markup, CSS, the
 
 Read [design principles](references/design-principles.md) and [visual design](references/visual-design.md) before choosing a layout. Each page measures 1280 × 720 px. Give each visible direct child an absolute position, width and height or minimum height. Within it, blocks flow vertically. Shared classes keep repeated layouts consistent. Page IDs scope exceptions. Leave room for the generated footer. Flexbox, Grid and scripts are unsupported.
 
-Use the supplied material for names, claims and numbers. Put visible source lines in the HTML. Keep [research](../kumu-core/SKILL.md) in a separate ledger and compare claims with `kumu refs-dump refs.json` manually. HTML has no automatic fact bindings. For external images, consult [shared images](../kumu-core/references/shared-images.md) and copy the selected PNG or JPEG under the HTML directory before referencing its relative path.
+Use the supplied material for names, claims and numbers. Put visible source lines in the HTML. Keep [research](../kumu-core/SKILL.md) in a local ledger. Link it with `kumu-refs` and bind slide sections with `data-facts`. Compare claims using `kumu refs-dump slides.html`. For external images, consult [shared images](../kumu-core/references/shared-images.md) and copy the selected PNG or JPEG under the HTML directory before referencing its relative path.
 
 ## Check the result
 

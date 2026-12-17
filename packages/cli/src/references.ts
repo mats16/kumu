@@ -1,6 +1,6 @@
 import { writeFileAtomic } from "@kumu/core/home";
 import { lstatSync, realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { inputFile, readJson } from "@kumu/core/fs";
 import { canonicalFile, nodeFs } from "@kumu/core/fs-node";
@@ -23,10 +23,18 @@ export function readLedger(file: string): { file: string; scope: ReferenceScope 
   return { file: canonical, scope: validateReferences(data, { file: canonical, pointer: "" }, file) };
 }
 
-export function dumpReferences(a: Args): void {
+export async function dumpReferences(a: Args) {
   need(a, 2);
   const file = a.pos[1]!;
-  if (/\.html$/i.test(file)) throw new KumuError("HTML slides do not bind facts. Pass the separate refs.json ledger to kumu refs-dump.");
+  if (/\.html$/i.test(file)) {
+    const { readHtml } = await import("@kumu/slides-html/source");
+    const { ledger, pages } = readHtml(resolve(file), nodeFs());
+    if (!ledger.scope) throw new KumuError('Link a ledger with <meta name="kumu-refs" content="refs.json"> or pass refs.json directly.');
+    return out(refsDump(pages.map((page, i) => ({
+      name: "p" + (i + 1), title: page.title ?? page.id, factIds: page.reference?.factIds ?? [],
+      parts: [{ lang: "text", text: page.fields().join("\n") }, ...(page.notes ? [{ label: "Notes", lang: "text", text: page.notes }] : [])],
+    })), { file, today: today(), ledgers: [{ scope: ledger.scope }] }));
+  }
   return out(refsDump(null, { file, today: today(), ledgers: [readLedger(file)] }));
 }
 

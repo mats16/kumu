@@ -104,6 +104,6 @@ function regularFile(path: string) {
 export function fileStamp(path: string, type: Target["type"], dictionary: string | null, errors: Issue[]) {
   try {
     const st = regularFile(path);
-    return `17:${type === "directory" && isMarkdown(path) ? "md" : isHtml(path) ? "html2" : "json"}:${dictionary}:${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
+    return `17:${type === "directory" && isMarkdown(path) ? "md" : isHtml(path) ? "html3" : "json"}:${dictionary}:${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
   } catch (e) { errors.push({ file: path, message: `Cannot read file (${(e as Error).message})` }); }
 }

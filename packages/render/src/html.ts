@@ -88,9 +88,18 @@ function htmlPage(input: ViewerInput | CanvasInput, css: string, title: string):
 `;
 }
 
+// 台帳の候補には、配布する資料に使わなかった主張や出典名も含まれる。
+function exportDiagnostic<T extends SceneDiagnostic>(d: T): T {
+  if (d.rule === "ref/no-facts") return { ...d, message: "Numbers found without linked facts. Run kumu lint on the source for details." };
+  if (d.rule === "ref/unbacked-number") return { ...d, message: "Numbers missing from linked claims. Run kumu lint on the source for details." };
+  return d;
+}
+
 /** SceneDeck を 1 ファイルの index.html にする。webFonts は書体を埋め込まず、ビューアーが Google Fonts から読む（オフラインでは代わりの書体になる）。 */
 export function toHtml(deck: SceneDeck, opts: { htmlPages?: ViewerInput["htmlPages"]; fonts: FontFile[]; resolveImage?: ResolveImage; title?: string; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[]; webFonts?: boolean }): string {
-  const input = viewerInput(deck, opts);
+  const input = viewerInput({ ...deck, diagnostics: deck.diagnostics.map(exportDiagnostic) }, {
+    ...opts, diagnostics: opts.diagnostics?.map(exportDiagnostic), suppressed: opts.suppressed?.map(exportDiagnostic),
+  });
   // 描く字（文字の run・フッター）と箇条書きの印だけを埋め込む（JSON の場所の文字は描かない）
   const used = new Set(["●", ...[...pageFontNeeds(deck).values()].flatMap((cs) => [...cs])]);
   const css = (input.webFonts ? [] : opts.fonts).map((f) => {

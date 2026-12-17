@@ -54,6 +54,8 @@ test("同梱ワークフローは共通形式を使い、deck-flow は8工程で
       const inspect = steps.inspect!.goal;
       expect(inspect).toContain("kumu-slides/references/visual-review.md");
       expect(inspect).toContain("open every page individually");
+      expect(inspect).toContain("returned paths in numeric page order");
+      expect(steps.review!.goal).toContain("images on the inspection list");
       expect(steps.write!.depends_on).toEqual(["samples"]);
       expect(JSON.stringify(graph)).not.toContain("needs_input");
       expect(steps.review!.goal).toContain("At most 2 independent AI review rounds");

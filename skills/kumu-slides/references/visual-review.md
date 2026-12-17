@@ -23,6 +23,8 @@ kumu render slides.html --copyright "…" --pages 3,5 --size large --out render 
 - Check overall layout and spacing at 800×450. Check line breaks, small text and table contents with `--size large`.
 - File names such as `p-01.webp` are the position in the deck, not the section ID. Match them through the order of `section[data-slide]` elements in `slides.html`.
 
+For a deck review, render without `--pages`. Build the page list from the successful result’s `rendered` and `unchanged` paths together, sorted by page number. Exclude `removed`. A directory listing may include deleted slides. Use this same list for the overview, individual checks, reviewer handoff and image hashes. A targeted `--pages` result covers only the requested pages. Refresh the full list after edits with an unrestricted render (`--changed` can reuse unchanged pages).
+
 ## Order of review
 
 1. Set lint diagnostics aside for the first look. For a deck, [view the sequence in groups](#choosing-an-overview-size) and mark pages that stand out.

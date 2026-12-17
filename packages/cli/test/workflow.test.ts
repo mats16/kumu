@@ -457,8 +457,8 @@ test.skipIf(!existsSync(CHROME))("Live で前方参照を表示し、対象フ�
     expect(await bounds()).toEqual(before);
     expect(await chrome.evaluate('document.querySelector("aside").getBoundingClientRect().left >= document.querySelector("article").getBoundingClientRect().right')).toBe(true);
     await resize(390);
-    await chrome.until('document.querySelector("aside").clientWidth === 390', "狭い画面で履歴が読めない");
-    await chrome.until('document.querySelector(".workflow-graph").clientWidth === 390', "グラフが見えない");
+    await chrome.until('document.querySelector("aside").getBoundingClientRect().width === 390', "狭い画面で履歴が読めない");
+    await chrome.until('document.querySelector(".workflow-graph").getBoundingClientRect().width === 390', "グラフが見えない");
     await resize(1280);
     await chrome.click('g[data-step="draft"]');
     await chrome.evaluate('window.prompt = () => "Internal"; document.querySelector(".workflows section button").click()');

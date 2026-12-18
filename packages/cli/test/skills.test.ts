@@ -37,6 +37,13 @@ test.each(["navy", "blue", "white"])("%s のテーマ 1 枚だけで同梱の HT
     const lint = Bun.spawnSync([process.execPath, join(import.meta.dir, "../src/cli.ts"), "lint", path, "--brief"]);
     expect(lint.exitCode).toBe(0);
     expect(lint.stdout.toString().trim()).toBe("No findings");
+
+    writeFileSync(path, `<title>Routes</title><link rel="stylesheet" href="theme.css">
+      <section data-slide id="light" class="divider"><p class="chapter">01</p><h1>North</h1></section>
+      <section data-slide id="dark" class="dark divider"><p class="chapter">02</p><h1>South</h1></section>`);
+    const dividers = Bun.spawnSync([process.execPath, join(import.meta.dir, "../src/cli.ts"), "lint", path, "--brief"]);
+    expect(dividers.exitCode).toBe(0);
+    expect(dividers.stdout.toString()).not.toContain("layout/contrast");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

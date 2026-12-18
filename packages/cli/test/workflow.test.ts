@@ -681,7 +681,15 @@ test("別の提案の反映後も、同じ根拠で残りの差分を再提案�
     expect(replacement.digest).not.toBe(second.digest);
     await expect(decide({ ...replacement, digest: second.digest }, "apply")).rejects.toThrow("digest");
     await expect(propose("second")).rejects.toThrow("existing proposal");
+    const broken = join(cwd, ".kumu", "project-feedback", "proposals", crypto.randomUUID() + ".md");
+    for (const ref of [replacement.id, replacement.id.toUpperCase(), replacement.id.replace("-", "\\u002d")]) {
+      writeFileSync(broken, "broken " + ref);
+      await expect(decide(replacement, "apply")).rejects.toThrow("Invalid proposal frontmatter");
+    }
+    writeFileSync(broken, "broken unrelated proposal");
+    await expect(call("feedback_list", { root })).rejects.toThrow("Invalid proposal frontmatter");
     await decide(replacement, "apply");
+    rmSync(broken);
     expect(await Bun.file(path).text()).toBe(header + "FIRST SECOND third");
     const refreshed = await propose("third");
     await expect(decide(third, "reject")).rejects.toThrow("superseded");

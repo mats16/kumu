@@ -126,15 +126,17 @@ export function feedback(action: Action, input: unknown, project?: string, home 
   }
   if (project) directory(join(project, ".kumu"));
   directory(dir);
-  function files<T>(name: string, ext: string, read: (raw: string, path: string) => T, key: (item: T) => string) {
+  function files<T>(name: string, ext: string, read: (raw: string, path: string) => T, key: (item: T) => string, include?: (file: string, raw: string) => boolean) {
     const folder = join(dir, name);
     if (!directory(folder)) return [];
-    return readdirSync(folder).filter(f => f.endsWith(ext)).sort().map(f => {
+    return readdirSync(folder).filter(f => f.endsWith(ext)).sort().flatMap(f => {
       const path = join(folder, f);
       try {
-        const item = read(regular(path), path);
+        const raw = regular(path);
+        if (include && !include(f, raw)) return [];
+        const item = read(raw, path);
         if (key(item) + ext !== f) throw new KumuError("ID does not match filename.");
-        return item;
+        return [item];
       } catch (e) { throw new KumuError(path + ": " + e); }
     });
   }
@@ -155,8 +157,10 @@ export function feedback(action: Action, input: unknown, project?: string, home 
   }, r => r.runId);
   if (action === "stats") return { runs: rows.length, groups: summarize(rows) };
   const notes = files("notes", ".json", (s, p) => parse(savedNote, JSON.parse(s), p), r => r.id);
-  function proposals() {
-    const all = files("proposals", ".md", (s, p) => ({ ...readProposal(s, p), digest: digest(s) }), r => r.id);
+  function proposals(target?: string) {
+    // JSON の UUID は大文字や Unicode エスケープでも書ける。対象への参照を否定できない履歴は検証する。
+    const all = files("proposals", ".md", (s, p) => ({ ...readProposal(s, p), digest: digest(s) }), r => r.id,
+      (file, raw) => !target || file === target + ".md" || raw.toLowerCase().includes(target) || raw.includes("\\u"));
     // 新しい提案だけを保存し、古い提案の履歴と承認時のダイジェストを保つ。
     const replaced = new Set(all.flatMap(p => p.supersedes ?? []));
     return all.map(p => replaced.has(p.id) && (p.status === "pending" || p.status === "deferred")
@@ -200,7 +204,7 @@ export function feedback(action: Action, input: unknown, project?: string, home 
     }
     const d = parse(decision, input, action);
     const path = join(folder, d.id + ".md");
-    const current = proposals().find(p => p.id === d.id);
+    const current = proposals(d.id).find(p => p.id === d.id);
     if (!current) throw new KumuError("Unknown proposal. Use an ID from feedback list.");
     if (current.status === "superseded") throw new KumuError("Proposal was superseded. Review the replacement and its digest.");
     const { digest: reviewed, ...p } = current;

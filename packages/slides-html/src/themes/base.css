@@ -1,5 +1,6 @@
 /* 1280 × 720. The generated footer uses visible text coordinates. */
 :where(:root) {
+  --muted: var(--source-color);
   --copyright-left: 60px;
   --copyright-top: 688px;
   --copyright-width: 1020px;
@@ -19,35 +20,39 @@ section[data-slide] {
   font: 24px/1.4 var(--font-body);
 }
 section > * { position: absolute; left: 60px; width: 1160px; min-height: 36px; }
-section > h1 { top: 40px; }
-h1 { font-size: 40px; line-height: 1.3; font-weight: 700; color: var(--heading); }
+section > h1, section > .lead, section > .src { left: 57px; width: 1166px; }
+section > h1 { top: 69px; }
+h1 { font-size: 32px; line-height: 1.2; font-weight: 700; color: var(--heading); }
 h2 { font-size: 34px; line-height: 1.3; font-weight: 700; margin-bottom: 16px; }
-section > .lead { top: 108px; }
-.lead { color: var(--muted); }
-.src { top: 644px; min-height: 24px; font-size: 16px; color: var(--muted); }
-.src a { color: var(--muted); }
+section > .lead { top: 125px; }
+.lead { font-size: 16px; line-height: 1.2; }
+.src { top: 651px; min-height: 24px; font-size: 14.667px; line-height: 1.2; }
+.src, .src a { color: var(--muted); }
 .body { top: 180px; }
 li { margin-bottom: 12px; }
 
 /* Light and dark pages, opening and section breaks. */
 section[data-slide].dark { background: var(--inverse); color: var(--ON_INVERSE); }
 .dark h1 { color: var(--ON_INVERSE); }
-.dark .lead, .dark .src { color: var(--on-inverse-muted); }
 .dark a { color: var(--inverse-accent); }
-.cover > header { top: 212px; }
-.cover > .context { top: 184px; }
-.cover .context { font-size: 20px; font-weight: 700; margin-bottom: 16px; }
-.cover > h1, .divider > h1 { top: 238px; }
-.cover h1, .divider h1 { font-size: 56px; }
-.cover h1 { color: var(--text); margin-bottom: 20px; }
+.dark .src, .dark .src a { color: var(--on-inverse-muted); }
+.cover > header, .cover > .context, .cover > h1, .cover > .lead { left: 57px; width: 662px; }
+.cover > header, .cover > .context { top: 230px; }
+.cover .context { font-size: 14.667px; line-height: 1.2; font-weight: 700; margin-bottom: 21px; }
+.cover > h1 { top: 269px; }
+.cover h1 { font-size: 45.333px; line-height: 1.32; color: var(--text); margin-bottom: 21px; }
 .dark.cover h1 { color: var(--ON_INVERSE); }
-.cover > .lead, .divider > .lead { top: 410px; }
-.cover .lead, .divider .lead { font-size: 28px; }
+.cover > .lead { top: 410px; }
+.cover .lead { font-size: 17.333px; font-weight: 700; }
+.cover .meta { left: 57px; top: 653px; font-size: 14.667px; line-height: 1.2; }
+.divider > .chapter, .divider > h1, .divider > .lead { left: 57px; width: 961px; }
+.divider .chapter { top: 192px; font-size: 117.333px; line-height: 1.2; font-weight: 700; color: var(--decoration); }
+.divider > h1 { top: 341px; }
+.divider h1 { font-size: 40px; }
+.divider > .lead { top: 413px; }
+.divider .lead { font-size: 16.667px; font-weight: 700; }
 .cover .context, .cover .lead, .divider .lead { color: var(--accent-text); }
 .dark.cover .context, .dark.cover .lead, .dark.divider .lead { color: var(--inverse-accent); }
-.cover .meta { top: 592px; font-size: 20px; }
-.divider .chapter { top: 164px; font-size: 28px; font-weight: 700; color: var(--accent-text); }
-.dark .chapter { color: var(--inverse-accent); }
 
 /* One result or two equal columns. */
 .result { top: 200px; }

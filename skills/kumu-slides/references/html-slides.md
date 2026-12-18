@@ -50,7 +50,7 @@ Use the same theme for the pilot and every chapter. The [working example](../exa
 | Purpose | Markup |
 |---|---|
 | Page frame | `section[data-slide]` with an optional `dark` class. Add `cover` or `divider` for a title page or section break. |
-| Common positions | Direct children `h1`, `.lead`, `.src` for heading, lead and source. Add `.chapter` on dividers. |
+| Common positions | Direct children `h1`, `.lead`, `.src` for heading, lead and source. On a divider, put just the number (e.g. `01`) in `.chapter`, followed by a one-line `h1` and an optional `.lead`. |
 | Cover | Group optional `.context` (date or audience), one `h1` and optional `.lead` inside `header` so the subtitle follows wrapped titles. Use a separate `.meta` for the organization and speaker. Omit unknown details. |
 | Main content | Choose a full-width `.body` (e.g. `<table class="body">`, `<pre class="body">`), a `.result` with an `h2` and context, or paired `.card` and `.card.right` blocks. |
 | Closing line | `.row` for an optional takeaway below short content. Check clearance after wrapping. |
@@ -96,11 +96,11 @@ The presets share the copyright's top, font size and colors with the number unti
 
 ## Icons
 
-Use an [Iconify](https://icon-sets.iconify.design/) name in `data-icon` on a block image. Omit `src`. Set width and height as for other images. Single-color icons inherit CSS `color`. Use `alt=""` for decoration. Without `alt`, the icon name becomes the alternative text.
+Use an [Iconify](https://icon-sets.iconify.design/) name in `data-icon` on a block image. Omit `src`. Set width and height as for other images. Single-color icons inherit CSS `color`. Let them match the surrounding text by default. Reserve an accent for a specific distinction, such as the active step in a sequence. Use `alt=""` for decoration. Without `alt`, the icon name becomes the alternative text.
 
 ```html
 <img data-icon="tabler:database" alt="Database"
-     style="position:absolute;left:64px;top:180px;width:48px;height:48px;color:var(--accent)">
+     style="position:absolute;left:64px;top:180px;width:48px;height:48px">
 ```
 
 Live loads SVG from Iconify in the browser. WebP and standalone HTML use cached PNGs from wsrv.nl and need network access on a cache miss. If an icon cannot be fetched, WebP rendering warns on stderr and draws a placeholder. Standalone HTML export stops on a missing icon and embeds all icons for offline viewing. Google Slides imports each icon as an image.

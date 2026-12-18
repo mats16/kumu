@@ -141,9 +141,16 @@ import type { BuiltinElementJson } from "${entry}";
   assert.equal(search("index", "--status").files, 1);
   const skillsRes = JSON.parse(run("npx", ["--no-install", "kumu", "skills", "--out", join(d, "skills-out")]));
   const examples = join(d, "skills-out/kumu-flow-builder/examples");
+  const recipe = join(searchEnv.KUMU_HOME, "recipes", "brief");
+  mkdirSync(recipe, { recursive: true });
+  writeFileSync(join(recipe, "RECIPE.md"), "---\ndescription: Present results\n---\nCheck denominators.");
+  const menu = JSON.parse(run("npx", ["--no-install", "kumu", "recipes", "list"], { env: searchEnv }));
+  assert.equal(menu.items[0].id, "user/brief");
+  assert.ok(!("body" in menu.items[0]));
+  assert.equal(JSON.parse(run("npx", ["--no-install", "kumu", "recipes", "read", "user/brief"], { env: searchEnv })).body, "Check denominators.");
   const workflows = join(searchEnv.KUMU_HOME, "workflows");
   mkdirSync(workflows, { recursive: true });
-  for (const name of ["slides", "deck-flow", "release-notes"]) {
+  for (const name of ["slides", "autonomous-deck", "release-notes"]) {
     const file = name + ".workflow.json";
     copyFileSync(join(examples, file), join(workflows, file));
   }
@@ -156,9 +163,14 @@ import type { BuiltinElementJson } from "${entry}";
       assert.ok(!res.isError, res.content[0].text);
       return JSON.parse(res.content[0].text);
     };
+    assert.deepEqual(await call("recipes_list", {}), menu);
+    assert.deepEqual(await call("feedback_stats", {}), { runs: 0, groups: [] });
+    assert.deepEqual(JSON.parse(run("npx", ["--no-install", "kumu", "feedback", "list"], { env: searchEnv })),
+      { observations: [], notes: [], proposals: [] });
+    assert.equal((await call("recipes_read", { id: "user/brief" })).body, "Check denominators.");
     assert.equal((await call("workflow_schema", {})).type, "object");
     assert.deepEqual((await call("workflow_validate", { name: "slides" })).steps.find(s => s.id === "review").depends_on, ["render", "sources"]);
-    assert.deepEqual((await call("workflow_start", { runId: crypto.randomUUID(), name: "deck-flow" })).ready, ["prepare"]);
+    assert.deepEqual((await call("workflow_start", { runId: crypto.randomUUID(), name: "autonomous-deck" })).ready, ["prepare"]);
     const args = { runId: crypto.randomUUID(), name: "release-notes" };
     const { runId, ready } = await call("workflow_start", args);
     assert.deepEqual(ready, ["draft", "issues"]);
@@ -190,12 +202,12 @@ import type { BuiltinElementJson } from "${entry}";
     assert.deepEqual(revised.ready, ["check"]);
     assert.equal(revised.states.issues.status, "done");
   } finally { await mcp.close(); }
-  assert.deepEqual(skillsRes.skills, ["kumu-canvas", "kumu-core", "kumu-docs", "kumu-flow-builder", "kumu-slides", "kumu-slides-composers"]);
+  assert.deepEqual(skillsRes.skills, ["kumu-canvas", "kumu-core", "kumu-docs", "kumu-flow-builder", "kumu-recipes", "kumu-slides", "kumu-slides-composers"]);
   assert.ok(files.includes("skills/kumu-flow-builder/SKILL.md"));
   assert.ok(files.includes("skills/kumu-flow-builder/examples/deck-workflow.md"));
   assert.ok(files.includes("skills/kumu-flow-builder/examples/research-to-delivery.md"));
-  assert.ok(files.includes("skills/kumu-flow-builder/examples/review-feedback.md"));
-  assert.ok(files.includes("skills/kumu-flow-builder/references/recipes.md"));
+  for (const path of ["SKILL.md", "references/recipes.md", "references/feedback.md", "references/dreaming.md", "examples/dreaming.workflow.json"])
+    assert.ok(files.includes("skills/kumu-recipes/" + path));
   assert.ok(files.includes("skills/kumu-flow-builder/references/comparing-workflows.md"));
   assert.ok(readdirSync(join(d, "skills-out/kumu-slides")).includes("SKILL.md"));
   // プラグインの定義通りに、同梱スクリプトからインストールした CLI を実行する。

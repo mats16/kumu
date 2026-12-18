@@ -4,12 +4,11 @@ import { FONT } from "@kumu/core/brand";
 import { KumuError } from "@kumu/core/errors";
 import type { Metrics } from "@kumu/core/font";
 import { rootOrigin } from "@kumu/core/origin";
-import { assertSceneFormat, Faces, pageLinkIndex, resolveTextLayout, type Glyphs, type RectPt, type ResolvedColor, type SceneDeck, type TextNode } from "@kumu/core/scene";
+import { assertSceneFormat, footerTextStyles, Faces, pageLinkIndex, resolveTextLayout, type Glyphs, type RectPt, type SceneDeck, type TextNode } from "@kumu/core/scene";
 
 import { drawNode, fillAttr, type NodeSvgOptions } from "./node-svg.ts";
 import { esc, num } from "./svg.ts";
 
-const COPYRIGHT_PT = 9;
 // 組み込み FOOTER の座標（in → pt）: copyright [0.5, 7.08, 10.93, 0.28], pageNumber [11.73, 7.18, 1.0, 0.28]
 const DEFAULT_COPYRIGHT_RECT: RectPt = { x: 36, y: 509.76, w: 786.96, h: 20.16 };
 const DEFAULT_PAGE_NUM_RECT: RectPt = { x: 844.56, y: 516.96, w: 72, h: 20.16 };
@@ -50,7 +49,7 @@ export function renderScenePageToSvg(deck: SceneDeck, pageIndex: number, opts: P
   // フッター（著作権表示＋ページ番号）
   let footerSvg = "";
   if (page.footer !== false) {
-    const footCol: ResolvedColor = page.footColor ?? (page.dark ? { hex: "DCE0E2" } : { role: "ACCENT5", hex: "5A6F77" });
+    const { copyright, pageNumber } = footerTextStyles(page);
     const footNodes: TextNode<"estimated">[] = [];
     if (deck.copyright) {
       footNodes.push({
@@ -58,9 +57,9 @@ export function renderScenePageToSvg(deck: SceneDeck, pageIndex: number, opts: P
         id: `${page.id}_copyright`,
         rect: deck.footerCopyright ?? DEFAULT_COPYRIGHT_RECT,
         valign: "TOP",
-        paragraphs: [{ runs: [{ text: deck.copyright, fontFamily: deck.font || FONT, fontSize: COPYRIGHT_PT, color: footCol }], align: "START", lineSpacing: 100 }],
+        paragraphs: [{ runs: [{ text: deck.copyright, fontFamily: deck.font || FONT, ...copyright }], align: "START", lineSpacing: 100 }],
         lines: undefined,
-        baseStyle: { fontFamily: deck.font || FONT, fontSize: COPYRIGHT_PT, bold: false, color: footCol },
+        baseStyle: { fontFamily: deck.font || FONT, fontSize: copyright.fontSize, bold: false, color: copyright.color },
         footer: true,
       });
     }
@@ -72,9 +71,9 @@ export function renderScenePageToSvg(deck: SceneDeck, pageIndex: number, opts: P
         insetX: 0,
         insetY: 0,
         valign: "TOP",
-        paragraphs: [{ runs: [{ text: String(pageIndex + 1), fontFamily: deck.font || FONT, fontSize: COPYRIGHT_PT, color: footCol }], align: "END", lineSpacing: 100 }],
+        paragraphs: [{ runs: [{ text: String(pageIndex + 1), fontFamily: deck.font || FONT, ...pageNumber }], align: "END", lineSpacing: 100 }],
         lines: undefined,
-        baseStyle: { fontFamily: deck.font || FONT, fontSize: COPYRIGHT_PT, bold: false, color: footCol },
+        baseStyle: { fontFamily: deck.font || FONT, fontSize: pageNumber.fontSize, bold: false, color: pageNumber.color },
         footer: true,
       });
     }

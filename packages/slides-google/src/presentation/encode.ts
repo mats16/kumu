@@ -5,9 +5,8 @@ import { FONT } from "@kumu/core/brand";
 import { KumuError } from "@kumu/core/errors";
 import { roundHalfEven } from "@kumu/core/py";
 import {
-  assertSceneFormat, pageLinkIndex, type IconNode, type ImageNode, type LineNode, type RectPt, type ResolvedColor, type SceneDeck, type SceneNode, type ShapeNode, type TableNode, type TextLink, type TextNode, type TextParagraph, type TextRun,
+  assertSceneFormat, footerTextStyles, pageLinkIndex, type IconNode, type ImageNode, type LineNode, type RectPt, type ResolvedColor, type SceneDeck, type SceneNode, type ShapeNode, type TableNode, type TextLink, type TextNode, type TextParagraph, type TextRun,
 } from "@kumu/core/scene";
-import { COPYRIGHT_PT } from "@kumu/slides-core/layout/constants";
 import { SLOTS } from "@kumu/elements/palette";
 import { fitImage as fitPng } from "../fit-png.ts";
 import { iconify } from "@kumu/core/icons";
@@ -563,7 +562,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
     if (page.footer === false) {
       if (pageIdx > 0) reqs.push({ deleteObject: { objectId: `${sid}_n` } });
     } else {
-      const footCol = page.footColor ?? (page.dark ? { hex: "DCE0E2" } : { role: "ACCENT5", hex: "5A6F77" });
+      const { copyright, pageNumber } = footerTextStyles(page);
       const [crx, cry, crw, crh] = footerFrames(layoutDefs({}).footer).copyright.map((v) => v * 72) as [number, number, number, number];
       const fRect = opts.footerCopyright ?? scene.footerCopyright ?? { x: crx, y: cry, w: crw, h: crh };
       if (scene.copyright) {
@@ -572,15 +571,15 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
           id: `${page.id}_copyright`,
           rect: fRect,
           valign: "TOP",
-          paragraphs: [{ runs: [{ text: scene.copyright, fontFamily: deckFontFamily, fontSize: COPYRIGHT_PT, color: footCol }], align: "START", lineSpacing: 100 }],
+          paragraphs: [{ runs: [{ text: scene.copyright, fontFamily: deckFontFamily, ...copyright }], align: "START", lineSpacing: 100 }],
           lines: [],
-          baseStyle: { fontFamily: deckFontFamily, fontSize: COPYRIGHT_PT, bold: false, color: footCol },
+          baseStyle: { fontFamily: deckFontFamily, fontSize: copyright.fontSize, bold: false, color: copyright.color },
           footer: true,
         });
       }
       if (pageIdx > 0) {
         reqs.push(
-          { updateTextStyle: { objectId: `${sid}_n`, textRange: { type: "ALL" }, style: { fontSize: ptDim(COPYRIGHT_PT), foregroundColor: { opaqueColor: paintColor(footCol) } }, fields: "fontSize,foregroundColor" } },
+          { updateTextStyle: { objectId: `${sid}_n`, textRange: { type: "ALL" }, style: { fontSize: ptDim(pageNumber.fontSize), foregroundColor: { opaqueColor: paintColor(pageNumber.color) } }, fields: "fontSize,foregroundColor" } },
           { updateParagraphStyle: { objectId: `${sid}_n`, textRange: { type: "ALL" }, style: { lineSpacing: 100, spaceAbove: ptDim(0), spaceBelow: ptDim(0) }, fields: "lineSpacing,spaceAbove,spaceBelow" } },
         );
       }

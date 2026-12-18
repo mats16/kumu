@@ -25,29 +25,71 @@ test("同梱した skills.bundle はリポジトリの skills/ と完全に一�
   }
 });
 
+test.each(["navy", "blue", "white"])("%s のテーマ 1 枚だけで同梱の HTML 見本を組める", name => {
+  const files = readSkillBundle().get("kumu-slides")!.files;
+  const dir = mkdtempSync(join(tmpdir(), "kumu-theme-"));
+  try {
+    const html = Buffer.from(files.get("examples/html/slides.html")!).toString();
+    expect(html).not.toMatch(/<style| style=/);
+    const path = join(dir, "slides.html");
+    writeFileSync(path, html.replace("blue.css", "theme.css"));
+    writeFileSync(join(dir, "theme.css"), files.get(`examples/html/${name}.css`)!);
+    const lint = Bun.spawnSync([process.execPath, join(import.meta.dir, "../src/cli.ts"), "lint", path, "--brief"]);
+    expect(lint.exitCode).toBe(0);
+    expect(lint.stdout.toString().trim()).toBe("No findings");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test.each(["claude", "codex"])("%s プラグインでも同梱スキルがすべて見つかる", (agent) => {
   const file = join(import.meta.dir, "../../../skills", `.${agent}-plugin`, "plugin.json");
   const manifest = JSON.parse(readFileSync(file, "utf8"));
   expect(manifest.skills.sort()).toEqual([...readSkillBundle().keys()].map((name) => `./${name}`).sort());
 });
 
-test("ビルダーは自動選択の対象になり、見本は独立したスキルとして探索されない", () => {
-  const files = readSkillBundle().get("kumu-flow-builder")!.files;
+test.each(["kumu-flow-builder", "kumu-recipes"])("%s は自動選択の対象になり、見本は独立したスキルとして探索されない", name => {
+  const files = readSkillBundle().get(name)!.files;
   const skill = Buffer.from(files.get("SKILL.md")!).toString();
-  expect(Bun.YAML.parse(skill.split("---\n")[1]!)).toEqual({ name: "kumu-flow-builder", description: expect.any(String) });
+  expect(Bun.YAML.parse(skill.split("---\n")[1]!)).toEqual({ name, description: expect.any(String) });
   expect(files.has("agents/openai.yaml")).toBe(false);
   expect([...files.keys()].filter(path => path.endsWith("/SKILL.md"))).toEqual([]);
 });
 
-test("同梱ワークフローは共通形式を使い、deck-flow は8工程でレビュー回数を限定する", () => {
-  const files = readSkillBundle().get("kumu-flow-builder")!.files;
-  for (const name of ["deck-flow", "autonomous-deck", "slides", "release-notes"]) {
+test("新規資料の作成時は共通のレシピ選択手順を参照する", () => {
+  const skills = readSkillBundle();
+  const selection = Buffer.from(skills.get("kumu-recipes")!.files.get("SKILL.md")!).toString();
+  for (const term of ["## Select recipes", "recipes_list", "recipes_read", "nothing matches", "reason", "minor edits"])
+    expect(selection).toContain(term);
+  for (const name of ["kumu-slides", "kumu-docs", "kumu-canvas", "kumu-flow-builder"])
+    expect(Buffer.from(skills.get(name)!.files.get("SKILL.md")!).toString()).toContain("kumu-recipes/SKILL.md#select-recipes");
+});
+
+test("同梱ワークフローは共通形式を使い、autonomous-deck は8工程でレビュー回数を限定する", () => {
+  const skills = readSkillBundle();
+  for (const name of ["autonomous-deck", "dreaming", "slides", "release-notes"]) {
+    const files = skills.get(name === "dreaming" ? "kumu-recipes" : "kumu-flow-builder")!.files;
     const graph = parseGraph(JSON.parse(Buffer.from(files.get("examples/" + name + ".workflow.json")!).toString()));
     expect(graph.steps.length).toBeGreaterThan(0);
+    expect([...graph.name + " — " + graph.description].length).toBeLessThanOrEqual(1024);
+    expect(graph.description).toMatch(/「.+?」/);
     const steps = Object.fromEntries(graph.steps.map(step => [step.id, step]));
+    if (name === "dreaming") {
+      expect(steps.propose!.goal).toContain("feedback_propose");
+      expect(steps.decide!.goal).toContain("needs_input");
+      expect(steps.decide!.depends_on).toEqual(["propose"]);
+    }
+    if (name !== "dreaming") expect(graph.steps[0]!.goal).toContain("kumu-recipes/SKILL.md#select-recipes");
     if (name === "autonomous-deck") {
+      for (const step of graph.steps) expect(step.name).toMatch(/[一-龯ぁ-んァ-ン]/);
+      expect(graph.steps.map(s => s.id)).toEqual(["prepare", "outline", "samples", "write", "inspect", "review", "deliver", "record"]);
+      expect(steps.record!.goal).toContain("kumu-recipes/references/feedback.md");
       expect(files.has("references/autonomous-deck.md")).toBe(true);
+      expect(graph.description.slice(0, 180)).toContain("紹介資料を作って");
       expect(graph.description).toContain("explicit user confirmation");
+      expect(graph.description).not.toContain("journal_write_dispatch");
+      expect(steps.prepare!.goal).toContain("journal_write_dispatch");
+      expect(steps.prepare!.goal).not.toContain("recipes_list");
+      expect(steps.prepare!.goal).not.toContain("recipes_read");
+      expect(steps.review!.goal).toContain("independent editor");
       const samples = steps.samples!.goal;
       expect(samples).toContain("Default to three");
       expect(samples).toContain("one named instance");
@@ -61,21 +103,12 @@ test("同梱ワークフローは共通形式を使い、deck-flow は8工程で
       expect(steps.review!.goal).toContain("At most 2 independent AI review rounds");
       expect(steps.deliver!.depends_on).toEqual(["review"]);
     }
-    if (name !== "deck-flow") continue;
-    for (const step of graph.steps) expect(step.name).toMatch(/[一-龯ぁ-んァ-ン]/);
-    expect(graph.steps.map(s => s.id)).toEqual(["prepare", "outline", "samples", "write", "inspect", "review", "deliver", "record"]);
-    for (const key of ["outline", "samples", "review"]) expect(steps[key]!.goal).toContain("independent AI");
-    expect(steps.review!.goal).toContain("At most 3 rounds");
-    expect(steps.samples!.goal).toContain("21");
-    expect(steps.write!.goal).toContain("kumu-refs");
-    expect(steps.write!.goal).toContain("31");
   }
 });
 
 test.each([
   ["deck-workflow", "kumu-flow-deck"],
   ["research-to-delivery", "kumu-flow-research-to-delivery"],
-  ["review-feedback", "kumu-flow-review-feedback"],
 ])("見本 %s はスキルの定義を持つが配布時に独立して登録されない", (example, name) => {
   const skills = readSkillBundle();
   const files = skills.get("kumu-flow-builder")!.files;
@@ -204,8 +237,8 @@ test("--out で任意のフォルダに配置でき、--agent・--scope との�
     const builder = join(dest, "kumu-flow-builder");
     expect(existsSync(join(builder, "examples", "deck-workflow.md"))).toBe(true);
     expect(existsSync(join(builder, "examples", "research-to-delivery.md"))).toBe(true);
-    expect(existsSync(join(builder, "examples", "review-feedback.md"))).toBe(true);
-    expect(existsSync(join(builder, "references", "recipes.md"))).toBe(true);
+    for (const file of ["SKILL.md", "references/recipes.md", "references/feedback.md", "references/dreaming.md", "examples/dreaming.workflow.json"])
+      expect(existsSync(join(dest, "kumu-recipes", file))).toBe(true);
     expect(existsSync(join(builder, "references", "comparing-workflows.md"))).toBe(true);
     expect(() => installSkills({ out: dest, agents: ["claude"] })).toThrow("Use --out without --agent or --scope");
     expect(() => installSkills({ out: dest, scope: "project" })).toThrow("Use --out without --agent or --scope");

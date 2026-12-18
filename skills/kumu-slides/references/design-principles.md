@@ -23,7 +23,7 @@ A reader can name every box and still misunderstand the system. What can they **
 These are defaults, not requirements. A specific instruction wins over them:
 
 1. The user's instruction for this deck or page (「数字は 72pt で」「全ページにキッカーを付けて」).
-2. The decisions of the workspace and the brand: the theme (colors, font, cover and divider), shared CSS for labels and shapes, and a set of sizes or a form agreed for this deck.
+2. The decisions of the workspace and the brand: the theme stylesheet (colors, typography, page frame, cover, divider and reusable components), and a set of sizes or a form agreed for this deck.
 3. These principles and the values in [visual-design.md](visual-design.md).
 
 Follow explicit instructions when they conflict with a design preference. Explain any intentional lint warnings in the review notes. Resolve errors before delivery.
@@ -96,9 +96,12 @@ If the reader has to switch between unrelated questions, separating views remove
 
 ### What a diagram implies
 
+- **Preserve the meaning of a source diagram.** When reproducing it, match ownership boundaries, labels and arrow directions. Place interpretation outside the original relationships. When inferring a diagram from a case study, leave undocumented connections open.
+- **Give comparable paths the same map.** Keep stages, lanes and keys stable across pages. In a request path, distinguish the service carrying the request from a policy that governs it. For an alternating conversation, show the actual messages in sequence and keep instructions for the reader outside the quotes.
 - **An arrow invites a verb.** “Calls,” “copies to,” “must precede” and “may explain” are different claims. An arrow between a reported delay and manual entry can turn a possible explanation into an apparent cause. A question beside the observation leaves the cause open. A label such as “proposed” or 「仮説」 belongs with the particular change or link it qualifies. A dashed line alone could equally mean optional, planned or intermittent.
 - **Direction depends on the verb.** For a query the request goes from the caller to the store. For replication a copy goes toward the destination. Drawing both alike may suggest that a query creates a stored copy. Short labels such as 「問い合わせる」「複製する」 distinguish them. A repeated distinction can also use line style (`dash`), with a key or direct labels. Every style costs a lookup until the reader learns it. Its meaning carries over to later pages.
 - **A connection has endpoints.** “Via API” on the line describes how two systems communicate. A gateway in its own box adds a participant. A junction, a crossing and a line passing near another box can look alike. A continuous path helps a reader trace a sequence. A loop needs a visible return, and concurrent requests can converge from different directions. A line without an arrowhead can show an association without choosing a direction.
+- Use a verified product mark for the product it identifies and a generic symbol for an object such as a table. Repeating a platform logo on every object obscures the distinction between a container and its contents. A precise label can stand alone when the mark is unavailable.
 - **Labels have scope.** A version or release stage (`GA`, `Private Preview`) beside one feature suggests it applies there. Page badges extend the claim to the page. A feature-level badge or tag keeps it local. A familiar logo can identify a product, while an unfamiliar one needs its name. Repeating the same logo everywhere makes it useless for finding an item. Logos with equal visual weight can have different box sizes.
 - **A comparison needs recognizable counterparts.** When two processes run horizontally, one above the other puts corresponding stages directly across the gap. Stable positions across pages make additions and removals easier to locate. If two stages merge, preserving both old boxes would hide the change. A named merge or a visible gap can explain the break in alignment. A `spotlight` keeps its base layout. Separate pages can move things accidentally.
 

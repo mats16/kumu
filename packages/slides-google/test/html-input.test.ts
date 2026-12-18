@@ -15,6 +15,7 @@ import { renderChanged, imagePixels } from "@kumu/render/raster";
 import { imageSize } from "@kumu/core/image";
 import { lintDeck } from "../src/lint-deck.ts";
 import { type HtmlHost, prepareInput, encodePreparedDeck, encodeWithFonts, prepareDeck } from "../src/prepare-deck.ts";
+import { numberReqs } from "../src/presentation/theme.ts";
 import { buildPlan } from "../src/google/plan.ts";
 import { indexPageRequests } from "../src/presentation/page-identity.ts";
 import { resolve } from "node:path";
@@ -796,4 +797,67 @@ test("単独の項目と結合したリストで丸との重なりを検出し�
   expect(await overlaps(pair, 13, 28.8)).toHaveLength(1);
   expect(await overlaps("<li>甲</li>", 13, 0)).toHaveLength(1);
   expect(await overlaps(pair, 26, 28.8)).toHaveLength(0);
+});
+
+test("CSS のフッターは HTML、画像、Google の本文・マスターと重なり検査に反映される", async () => {
+  const css = `:root {
+    --copyright-left: 80px; --copyright-top: 620px; --copyright-width: 640px;
+    --copyright-font-size: 20px; --copyright-color: #005522; --copyright-dark-color: #EEFFBB;
+    --page-number-left: 900px; --page-number-top: 596px; --page-number-width: 120px;
+    --page-number-height: 32px; --page-number-font-size: 24px; --page-number-color: #FF8855;
+  }`;
+  const body = '<p style="position:absolute;left:920px;top:596px;width:90px;height:42px;font-size:20px">Test</p>';
+  const source = `<link rel="stylesheet" href="theme.css">${page(body)}<section data-slide id="two" style="background:var(--inverse)">${body}</section>`;
+  const input = await prepareInput("/deck.html", { ...options, files: { "/deck.html": source, "/theme.css": css } });
+  expect(input.scene.diagnostics.filter(d => d.rule === "html/footer-overlap").map(d => d.page)).toEqual([2]);
+  expect(input.scene.diagnostics.some(d => d.message.includes("Theme layout"))).toBeFalse();
+  expect(input.htmlPages![0]!.root.children.slice(1)).toMatchObject([
+    { tag: "footer", style: { color: "#005522" }, children: ["© Example"] },
+  ]);
+  expect(input.htmlPages![1]!.root.children.slice(-2)).toMatchObject([
+    { tag: "footer", style: { top: "620px", color: "#EEFFBB", "font-size": "20px" } },
+    { tag: "footer", style: { left: "900px", top: "596px", color: "#FF8855", "font-size": "24px" }, children: ["2"] },
+  ]);
+  const svg = renderScenePageToSvg(input.scene, 1);
+  expect(svg).toMatch(/x="60"[^>]*><tspan [^>]*font-size="15"[^>]*fill="#eeffbb"/);
+  expect(svg).toMatch(/x="765"[^>]*><tspan [^>]*font-size="18"[^>]*fill="#ff8855"/);
+  const { loaded } = encodePreparedDeck(input);
+  const styles = loaded.requests.flatMap(r => r.updateTextStyle ? [r.updateTextStyle] : []).reverse();
+  expect(styles.find(s => s.objectId.endsWith("_n")).style.fontSize.magnitude).toBe(18);
+  expect(styles.find(s => !s.objectId.endsWith("_n")).style.fontSize.magnitude).toBe(15);
+  const master = structuredClone(input.pages);
+  for (const p of [...master.masters, ...master.layouts])
+    p.pageElements[0].size = { width: { magnitude: 914400 }, height: { magnitude: 914400 } };
+  const moves = numberReqs(themeFrom(input.pages), master);
+  expect(moves).toHaveLength(2);
+  const reset = numberReqs({}, master);
+  expect(reset).toHaveLength(2);
+  expect(reset).toEqual(numberReqs({}, master, true));
+  for (const [i, p] of [...master.masters, ...master.layouts].entries())
+    p.pageElements[0].transform = reset[i]!.updatePageElementTransform.transform;
+  expect(numberReqs({}, master)).toEqual([]);
+  for (const move of moves) expect(move.updatePageElementTransform.transform).toMatchObject({
+    translateX: 900 * 9525, translateY: 596 * 9525, scaleX: 120 / 96, scaleY: 32 / 96,
+  });
+});
+
+test("ページ番号の枠は上端から配置できる", async () => {
+  for (const top of [0, 8]) {
+    const html = `<style>:root{--page-number-top: ${top}px}</style>` + page("") + '<section data-slide id="two"></section>';
+    const input = await prepareInput("/deck.html", { ...options, files: { "/deck.html": html } });
+    const number = input.htmlPages![1]!.root.children.at(-1)!;
+    expect(typeof number !== "string" && parseFloat(number.style.top!)).toBeCloseTo(top);
+  }
+});
+
+test("フッターの不正な文字サイズ、枠の高さ、範囲外、色を拒む", async () => {
+  for (const [rule, message] of [
+    ["--copyright-font-size: 0", "positive"],
+    ["--page-number-height: 2px", "at least"],
+    ["--page-number-top: -1px", "invalid value"],
+    ["--copyright-top: 719px", "extends beyond"],
+    ["--page-number-color: transparent", "opaque"],
+  ] as const) {
+    await expect(prepareInput("/deck.html", { ...options, files: { "/deck.html": `<style>:root{${rule}}</style>` + page("") } })).rejects.toThrow(message);
+  }
 });

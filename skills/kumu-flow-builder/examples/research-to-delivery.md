@@ -7,6 +7,8 @@ description: >-
 
 # Research to delivery
 
+Before planning any new material, follow [kumu-recipes selection](../../kumu-recipes/SKILL.md#select-recipes), including the required header check.
+
 Use this workflow for a source-backed slide deck or document. It adapts the outline, source and whole-deck reviews in [Desk Tools](https://github.com/mats16/ai-desktools/tree/main/skills/deck-workflow). Use the kumu CLI with `kumu-core` and either `kumu-slides` or `kumu-docs`.
 
 **Where to start**

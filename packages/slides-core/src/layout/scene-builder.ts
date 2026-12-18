@@ -63,6 +63,7 @@ export type PageDraft = {
   footer: boolean;
   dark: boolean;
   footColor?: ResolvedColor;
+  footerStyles?: ScenePage["footerStyles"];
   notes: string;
   origin?: SourceOrigin;
   /** ページを組み始めたときの場所（警告の where から JSON の場所を引く） */
@@ -368,6 +369,7 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
         footer: d.footer,
         dark: d.dark,
         ...(d.footColor ? { footColor: d.footColor } : {}),
+        ...(d.footerStyles && { footerStyles: d.footerStyles }),
         notes: d.notes,
         ...(d.origin ? { origin: d.origin } : {}),
         nodes: d.nodes,

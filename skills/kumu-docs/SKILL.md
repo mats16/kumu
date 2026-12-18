@@ -6,6 +6,8 @@ description: >-
 
 # Building Google Docs from Markdown (kumu)
 
+Before planning or drafting any new material, follow [kumu-recipes selection](../kumu-recipes/SKILL.md#select-recipes). The header check is required. For minor edits reuse the existing selection. Keep [feedback](../kumu-recipes/references/feedback.md) outside the deliverable.
+
 Write the content in `doc.md` (YAML front matter followed by Markdown), then use `kumu new` to create a Google Doc or `kumu apply` to replace an existing document's body. kumu decides fonts, sizes, colors and spacing from named styles and the theme, so doc.md only says what to write. Slides are a separate skill (kumu-slides).
 
 **Edit the Markdown source and rebuild.** A rebuild replaces the whole body, so edits made in Google Docs are lost.
@@ -176,6 +178,10 @@ If the output says `Comparison skipped` or `Facts unchecked`, validation is inco
 | `Asset not found: <path>` | Check the path relative to the Markdown file that names the image, then the [shared image folders](../kumu-core/references/shared-images.md#reference-the-same-file). Omit `asset:` |
 | `mermaid の図を描くには Node.js が要る` | Install Node.js, or turn the diagram into an image and place it with `![title](image)` |
 | HTTP 401, 403 | Credentials expired, or no write access to the folder or document. Recheck "Authentication" and confirm access with the user |
+
+## Writing for reuse
+
+For a decision memo, answer the original question up front. Tie the closing recommendation to the evidence and remaining conditions. For a procedure, separate the input to copy from example output and show what confirms success. When adapting a plan template, replace sample dates, owners, assumptions and acceptance thresholds with verified details or explicit open questions. Remove drafting instructions before delivery.
 
 ## Rules
 

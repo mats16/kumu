@@ -1,5 +1,5 @@
 // kumu 統合 CLI。原稿の apiVersion とコマンドで各形式の処理へ振り分ける。
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { LiveWeb } from "./live/server/app.ts";
 import type { PreviewStartOptions } from "./live/server/preview.ts";
@@ -13,6 +13,8 @@ import type { GoogleClient } from "@kumu/google";
 import { listen } from "./live/server/listen.ts";
 import { liveInputs, newInputs, pickInPage } from "./live/server/pick.ts";
 import { COMMANDS, checkCommand, helpOf, usageOf } from "./commands.ts";
+import { feedback, feedbackInputs } from "./feedback.ts";
+import { decodeUtf8, recipes } from "./recipes.ts";
 import { dictCommand } from "./dict-command.ts";
 import { indexCommand } from "./index-command.ts";
 import { configureCommand } from "./configure-command.ts";
@@ -27,6 +29,25 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
   if (argv[0] === "--version") return slidesMain(argv, client);
   const help = askedHelp(argv), a = help === null ? parseArgs(argv) : undefined;
   const cmd = a?.pos[0] ?? help;
+  if (cmd === "feedback") {
+    if (!a) return out(helpOf(cmd));
+    checkCommand(a);
+    const [, action, file] = a.pos;
+    if (!action || !Object.hasOwn(feedbackInputs, action) || a.pos.length !== (action === "list" || action === "stats" ? 2 : 3))
+      throw new KumuError(helpOf(cmd));
+    const root = a.flags.has("--root-dir") ? resolveRootDir(a, start.env, start.cwd) : undefined;
+    const data = file ? JSON.parse(decodeUtf8(readFileSync(resolve(start.cwd ?? process.cwd(), file)))) : {};
+    return out(feedback(action as keyof typeof feedbackInputs, data, root));
+  }
+  if (cmd === "recipes") {
+    if (!a) return out(helpOf(cmd));
+    checkCommand(a);
+    const [, action, id] = a.pos;
+    if ((action !== "list" && action !== "read" && action !== "lint") || a.pos.length !== (action === "read" ? 3 : 2)) {
+      throw new KumuError(helpOf(cmd));
+    }
+    return out(recipes(action, id, a.flags.has("--root-dir") ? resolveRootDir(a, start.env, start.cwd) : undefined));
+  }
   if (cmd === "mcp") {
     if (!a) return out(helpOf(cmd));
     checkCommand(a);

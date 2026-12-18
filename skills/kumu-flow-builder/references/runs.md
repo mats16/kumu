@@ -7,7 +7,7 @@ A local `<name>.workflow.json` contains the JSON body of Omnigent's `POST /v1/wo
 ```json
 {
   "name": "Review a proposal",
-  "description": "Compare the proposal with its evidence and ask the owner for a decision.",
+  "description": "Prepare an evidence-backed proposal for owner approval. Use for “Draft a proposal from these findings”. Skip proofreading and research-only requests.",
   "steps": [
     {"id": "draft", "name": "Write the proposal", "goal": "Summarize the options and costs."},
     {"id": "evidence", "name": "Check evidence", "goal": "Verify the estimates independently."},
@@ -23,13 +23,27 @@ A local `<name>.workflow.json` contains the JSON body of Omnigent's `POST /v1/wo
 - `goal` is optional Markdown and can be null. Describe actions, conditions, expected files, commands, independent reviews, human decisions and reasons to reopen earlier work here. When a condition does not apply, explain why in the completion text. Set model and effort in the execution environment.
 - One agent manages the run and writes the journal. Reviewers advise it. Kumu does not execute commands or check artifacts automatically. A goal alone cannot require or prove human approval. Keep authorization for external actions in the execution environment and obtain explicit permission before publishing.
 
+## Write the discovery description
+
+An agent choosing among workflows sees the title and description before it reads the steps. Start with the result and the situation that calls for it. Include one or two short requests in the user's language, including a plausible vague request. Name the closest task that should go elsewhere. Compare neighboring workflows and make the deciding difference explicit.
+
+| User request | Expected choice | Deciding detail |
+|---|---|---|
+| 「紹介資料を作って」 | autonomous-deck | New presentation from a brief, with AI review after brief confirmation |
+| 「このスライドをレビューして承認に回して」 | slides | Check the deck and wait for human signoff |
+| 「このスライドの誤字だけ直して」 | Neither | A local edit needs no production workflow |
+
+Keep any condition that must be known **before** `workflow_start` in the description, such as confirming a brief or requiring a particular input. The first step runs too late for that decision. Put commands, retries, file names and review logistics in the relevant step goals. Avoid copying the same procedure into the description.
+
+The workflow accepts up to 2,000 code points in `description`. MCP collapses whitespace in `name — description` and exposes only the first 1,024 Unicode code points, including the title and separator. Aim to fit the entire description there. A valid workflow can still lose its distinguishing condition in the published list.
+
 ## Start a run
 
-Install a reviewed regular file under `$KUMU_HOME/workflows` (default `~/.kumu/workflows`). The filename stem uses letters, digits, hyphens and underscores. Examples include [release notes](../examples/release-notes.workflow.json), [slide review](../examples/slides.workflow.json) and [deck production](../examples/deck-flow.workflow.json).
+Install a reviewed regular file under `$KUMU_HOME/workflows` (default `~/.kumu/workflows`). The filename stem uses letters, digits, hyphens and underscores. Examples include [release notes](../examples/release-notes.workflow.json), [slide review](../examples/slides.workflow.json) and [autonomous deck production](../examples/autonomous-deck.workflow.json).
 
 Connect `kumu mcp` using the same KUMU_HOME. Live chat connects automatically when the workflows directory exists. A runnable `release-notes.workflow.json` appears as `skill://kumu/release-notes/SKILL.md`. Use 1–64 lowercase letters or digits separated by single hyphens for discovery. Other valid filenames remain available by name through `workflow_validate` and `workflow_start`.
 
-Describe when to use the workflow near the start of its description. The skill lists the first 1,024 characters of the combined title and description. List MCP resources and read the matching SKILL.md, or use the MCP Skills extension. Refresh the list after editing definitions. Reconnect to refresh server instructions. No local skill installation is needed. Only install reviewed definitions.
+[Verify discovery](#verify-discovery) for a new or edited definition. Read the matching SKILL.md before starting. MCP supplies the workflow definition for discovery. Before running it, make the skills named in its steps available to the agent. For the bundled examples, install the matching skills with `kumu skills` or the kumu plugin and verify the agent can read `kumu-recipes/SKILL.md#select-recipes` and the referenced material skills.
 
 Call `workflow_schema` with `{}` for the JSON Schema. Inspect the installed definition with `workflow_validate` and `{"name":"release-notes"}`. Generate a fresh UUID once per logical run with a UUID generator such as `crypto.randomUUID()`. Save it before calling `workflow_start`.
 
@@ -81,3 +95,11 @@ For example, the agent can append this note to the release notes run with `journ
 ```json
 {"runId":"019b45aa-8b32-7d47-9c26-bd5392d20082","step":"issues","body":"Release tag verified.\n\nSee changes.md for the two deferred fixes."}
 ```
+
+
+## Verify discovery
+
+1. Use the same KUMU_HOME as the intended client, or a temporary home with reviewed copies for a trial. Refresh the catalog after edits. Reconnect to refresh server instructions.
+2. Inspect `resources/list` and `resources/read` for `skill://kumu/<name>/SKILL.md`. With the MCP Skills extension, inspect `skills/list` and `skills/get` frontmatter. Check the actual published description for the intended result, distinguishing requests, exclusions and any pre-start condition. Use `workflow_validate` to inspect the full definition separately.
+3. For a selection check, compare a short matching request and a near miss against the visible catalog. For a live trial use separate fresh sessions, with no workflow name or hint in either prompt. Record which skill was read, whether the agent chose it and whether it waited for required confirmation. Stop before consequential actions. If both prompts select the same workflow incorrectly, narrow the description and repeat.
+4. Report catalog visibility, a walkthrough and observed host behavior separately. Listing a skill does not prove automatic selection. If you cannot test the target host, say so.

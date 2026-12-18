@@ -302,11 +302,19 @@ export type ScenePage<L extends TextLayoutState = TextLayoutState> = {
   readonly footer?: boolean;
   readonly dark?: boolean;
   readonly footColor?: ResolvedColor;
+  readonly footerStyles?: Record<"copyright" | "pageNumber", { fontSize: number; color: ResolvedColor }>;
   readonly notes: string;
   readonly origin?: SourceOrigin;
   readonly nodes: readonly SceneNode<L>[];
   readonly overlayNodes?: readonly SceneNode<L>[]; // フッターより前に描く spotlight の覆いと文字
 };
+
+export function footerTextStyles(page: ScenePage): NonNullable<ScenePage["footerStyles"]> {
+  if (page.footerStyles) return page.footerStyles;
+  const color = page.footColor ?? (page.dark ? { hex: "DCE0E2" } : { role: "ACCENT5", hex: "5A6F77" });
+  const style = { fontSize: 9, color };
+  return { copyright: style, pageNumber: style };
+}
 
 export type SceneDeck<L extends TextLayoutState = TextLayoutState> = {
   readonly format: typeof SCENE_FORMAT;

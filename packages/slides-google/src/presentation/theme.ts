@@ -8,7 +8,7 @@ import { BLANK, COPYRIGHT_PT, EMU } from "@kumu/slides-core/layout/constants";
 import { NAMED, SLOTS, MUTED } from "@kumu/elements/palette";
 import { layoutDefs, type Footer } from "@kumu/elements/layouts";
 import { DEFAULT_THEME_CONTEXT, fixed, rgb, themeSlots, type Dict, type Theme, type ElementTheme } from "@kumu/elements/theme";
-import { deckFont, deckTheme, isBlank, numberPlace, placeholders, themeFrom, themeMark, themePages } from "@kumu/slides-core/theme";
+import { deckFont, deckTheme, isBlank, markValues, numberPlace, placeholders, themeFrom, themeMark, themePages } from "@kumu/slides-core/theme";
 
 export const pt = (v: number) => ({ magnitude: v, unit: "PT" });
 
@@ -32,9 +32,10 @@ export function numberTransform(e: Dict, f: Footer): Dict {
     scaleX: (w * EMU) / size.width.magnitude, scaleY: (h * EMU) / size.height.magnitude, translateX: roundHalfEven(x * EMU), translateY: roundHalfEven(y * EMU), unit: "EMU" } } };
 }
 
-/** マスターと Blank のページ番号の枠を実際の位置と比べる。footer.pageNumber 省略時は、既定位置への同期を指定したときだけ動かす。 */
+/** マスターと Blank のページ番号の枠を実際の位置と比べる。指定を外した場合も既定位置に戻す。 */
 export function numberReqs(t: Theme, p: Dict, syncDefault = false): Dict[] {
-  if (!syncDefault && (!t.footer || typeof t.footer !== "object" || !("pageNumber" in t.footer))) return [];
+  const specified = ({ footer }: Theme) => footer && typeof footer === "object" && "pageNumber" in footer;
+  if (!syncDefault && !specified(t) && !specified(markValues(p))) return [];
   const f = layoutDefs(t).footer, [x, y, w, h] = numberPlace(f).map((v) => roundHalfEven(v * EMU));
   const els = deckParts(p).flatMap((pg) => (pg?.pageElements ?? []).filter(isNum));
   const near = (a: number, b: number) => Math.abs(a - b) <= 0.0005 * EMU; // Google は 3,000,000 EMU の正方形の縮尺を小数 4 けたに丸めて返す（高さ 256032 EMU が 255900 になる。2026-12-03）

@@ -1,3 +1,4 @@
+import { lum } from "@kumu/core/color";
 import { CELL_X, TEXT_X, resolveNode, type TableNode, type Faces, type ResolvedColor, type SceneNode, type TableCellNode } from "@kumu/core/scene";
 import type { HtmlOrigin } from "@kumu/core/origin";
 import { roundHalfEven } from "@kumu/core/py";
@@ -409,5 +410,16 @@ export async function layout(
       "Fixed colors on this page (" + [...literals].join(", ") + ") will not follow theme changes. Use theme CSS variables.",
       first,
     ]);
-  return { view, nodes, warnings, textBounds, background };
+  const footerColor = (key: string) => {
+    const vars = styles.root.vars;
+    const name = "--" + key + "-color";
+    const dark = "--" + key + "-dark-color";
+    const raw = lum(background.hex) < 0.18 && vars[dark] ? vars[dark] : vars[name];
+    return raw ? paint(root, raw, vars) : undefined;
+  };
+  const footerStyles = theme.customFooter ? {
+    copyright: { fontSize: theme.copyright.fontSize, color: footerColor("copyright") },
+    pageNumber: { fontSize: theme.pageNumber.fontSize, color: footerColor("page-number") },
+  } : undefined;
+  return { view, nodes, warnings, textBounds, background, footerStyles };
 }

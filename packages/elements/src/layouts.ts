@@ -13,14 +13,14 @@ export type Body = { x: number; y: number; w: number; bottom: number };
 export type Family = "page" | "cover" | "section";
 export type PageLayout = { extends: Family; title: Block; body?: Body; citation?: Block; company?: Block; speaker?: Block; areas: Record<string, Area> };
 export type Spot = { x: number; y: number; w: number };
-export type Footer = { copyright: Spot; pageNumber: Spot };
+export type Footer = Record<"copyright" | "pageNumber", Spot & { h?: number }>;
 /** テーマの既定 content の参照元。themeBaseDir が null なら、Google の目印由来で手元のファイルは読めない。 */
 export type LayoutDefs = { pageLayouts: Record<string, PageLayout>; footer: Footer; badgeSlot: Spot; themeFile?: string; themeBaseDir?: string | null; themeLabel?: string };
 
 /** 描くフッターの枠。ページ番号だけは内側の余白がないため、上端をそろえる。 */
 export function footerFrames(f: Footer): Record<keyof Footer, [number, number, number, number]> {
   const c = f.copyright, n = f.pageNumber;
-  return { copyright: [c.x - INSET, c.y, c.w + 2 * INSET, 0.28], pageNumber: [n.x, n.y + INSET, n.w, 0.28] };
+  return { copyright: [c.x - INSET, c.y, c.w + 2 * INSET, c.h ?? 0.28], pageNumber: [n.x, n.y + INSET, n.w, n.h ?? 0.28] };
 }
 
 export const PAGE_W = 13.333, PAGE_H = 7.5;
@@ -57,7 +57,7 @@ const num = (v: unknown): v is number => typeof v === "number" && Number.isFinit
 const sourceAt = (origin: SourceOrigin | undefined, ...keys: (string | number)[]) => keys.reduce<SourceOrigin | undefined>((p, k) => p && childOrigin(p, k), origin);
 
 /** テーマの JSON の 1 つのかたまり（{x, y, w[, h]}）を確かめる。 */
-function rect(v: unknown, where: string, keys: string[], need: string[], origin?: SourceOrigin): Record<string, number> {
+function rect(v: unknown, where: string, keys: string[], need: string[], origin?: SourceOrigin, minY = 0): Record<string, number> {
   if (!v || typeof v !== "object" || Array.isArray(v)) throw new KumuError(`${where}: expected {${keys.join(", ")}} in inches`, origin);
   const o = v as Record<string, unknown>;
   const bad = Object.keys(o).filter((k) => !keys.includes(k));
@@ -65,7 +65,7 @@ function rect(v: unknown, where: string, keys: string[], need: string[], origin?
   const lack = need.filter((k) => !(k in o));
   if (lack.length) throw new KumuError(`${where}: missing ${lack.join(", ")}`, origin);
   for (const [k, x] of Object.entries(o)) {
-    if (!num(x) || x < 0 || ((k === "w" || k === "h") && x <= 0)) throw new KumuError(`${where}.${k}: invalid value ${JSON.stringify(x)}. Expected ${k === "w" || k === "h" ? "a positive number" : "a nonnegative number"} in inches.`, sourceAt(origin, k));
+    if (!num(x) || x < (k === "y" ? minY : 0) || ((k === "w" || k === "h") && x <= 0)) throw new KumuError(`${where}.${k}: invalid value ${JSON.stringify(x)}. Expected ${k === "w" || k === "h" ? "a positive number" : "a nonnegative number"} in inches.`, sourceAt(origin, k));
   }
   const r = o as Record<string, number>;
   const x0 = r.x ?? 0, y0 = r.y ?? 0;
@@ -139,8 +139,8 @@ export function layoutDefs(t: { pageLayouts?: unknown; footer?: unknown; badgeSl
   if (bad.length) throw new KumuError(`${where}.footer: unknown key ${bad.join(", ")}. Allowed keys: copyright, pageNumber`, sourceAt(origin, "footer", bad[0]!));
   const fo = f as Record<string, unknown>;
   const footer: Footer = {
-    copyright: { ...FOOTER.copyright, ...(fo.copyright !== undefined ? rect(fo.copyright, `${where}.footer.copyright`, ["x", "y", "w"], [], sourceAt(origin, "footer", "copyright")) : {}) },
-    pageNumber: { ...FOOTER.pageNumber, ...(fo.pageNumber !== undefined ? rect(fo.pageNumber, `${where}.footer.pageNumber`, ["x", "y", "w"], [], sourceAt(origin, "footer", "pageNumber")) : {}) },
+    copyright: { ...FOOTER.copyright, ...(fo.copyright !== undefined ? rect(fo.copyright, `${where}.footer.copyright`, ["x", "y", "w", "h"], [], sourceAt(origin, "footer", "copyright")) : {}) },
+    pageNumber: { ...FOOTER.pageNumber, ...(fo.pageNumber !== undefined ? rect(fo.pageNumber, `${where}.footer.pageNumber`, ["x", "y", "w", "h"], [], sourceAt(origin, "footer", "pageNumber"), -INSET) : {}) },
   };
   for (const [k, [x, y, w, h]] of Object.entries(footerFrames(footer)))
     rect({ x, y, w, h }, `${where}.footer.${k}`, ["x", "y", "w", "h"], [], sourceAt(origin, "footer", k));

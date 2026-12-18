@@ -1,8 +1,8 @@
 {
   "name": "Slide review",
-  "description": "Check slide layout and claims before signoff.",
+  "description": "Prepare slides for human signoff by checking claims, layout and rendered pages. Use for 「このスライドをレビューして承認に回して」「最終確認用のスライドを用意して」. Skip typo-only edits and end-to-end creation with AI approval.",
   "steps": [
-    {"id": "outline", "name": "Plan slides", "goal": "Record the audience, question and sequence in outline.md."},
+    {"id": "outline", "name": "Plan slides", "goal": "Before planning or drafting new material, follow kumu-recipes/SKILL.md#select-recipes, including the required header check. Record the audience, question and sequence in outline.md."},
     {"id": "sources", "name": "Verify sources", "depends_on": ["outline"], "goal": "Check the planned claims against original sources."},
     {"id": "draft", "name": "Write slides", "depends_on": ["outline"], "goal": "Write or correct slides.html from outline.md."},
     {"id": "check", "name": "Lint slides", "depends_on": ["draft"], "goal": "Run kumu lint slides.html --brief. Correct errors and rerun lint here."},

@@ -1,5 +1,5 @@
 // google の作業のテスト。Google は呼ばない（fetch を差し替える）。gapi.py・notes.py の selftest と、build_slides.py の selftest_diff の build の部分を写した。
-import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { slidesPlacedPath, thumbnailsPacePath } from "@kumu/core/home";
 import { KumuError } from "@kumu/core/errors";
 import { fileId } from "@kumu/core/remote";
-import { ApiError, DRIVE, folderId, GoogleClient, refresh, SAFE, SLIDES, SLOW, TIMEOUT, UPLOAD, windowEnd, type FetchInit } from "@kumu/google";
+import { ApiError, defaultFetch, DRIVE, folderId, GoogleClient, refresh, SAFE, SLIDES, SLOW, TIMEOUT, UPLOAD, windowEnd, type FetchInit } from "@kumu/google";
 import { composerChange } from "@kumu/slides-google/google/revision";
 import { type BuildInput, type Req } from "../src/presentation/deck.ts";
 import { PAGE_HASH, indexPageRequests, PAGE_KEY, pageKey } from "../src/presentation/page-identity.ts";
@@ -22,6 +22,25 @@ import { paragraphText } from "../src/presentation/elements.ts";
 import { loadDeck, fixLines } from "../src/prepare-deck.ts";
 import { resolveRequests } from "../src/presentation/theme.ts";
 import { matchFx } from "../../../tools/fixtures.ts";
+
+test("標準の fetch には秒単位の timeout を渡さず、同じ signal を渡す", async () => {
+  const request = spyOn(globalThis, "fetch").mockResolvedValue(new Response());
+  try {
+    const signal = AbortSignal.timeout(SLOW * 1000);
+    await defaultFetch(SLIDES, { method: "POST", timeout: SLOW, signal });
+    const init = request.mock.calls[0]![1]!;
+    expect(init).not.toHaveProperty("timeout");
+    expect(init.signal).toBe(signal);
+    expect(init.method).toBe("POST");
+
+    await defaultFetch(SLIDES, { timeout: TIMEOUT });
+    const image = request.mock.calls[1]![1]!;
+    expect(image).not.toHaveProperty("timeout");
+    expect(image.signal).toBeInstanceOf(AbortSignal);
+  } finally {
+    request.mockRestore();
+  }
+});
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
 const json = (o: unknown, status = 200) => new Response(typeof o === "string" ? o : JSON.stringify(o), { status });
@@ -157,6 +176,16 @@ describe("gapi", () => {
       expect(e.message).toStartWith("503 GET");
       expect(calls.length).toBe(5);
       expect(slept).toEqual([5, 15, 30, 60]);
+      answers(new DOMException("", "TimeoutError"));
+      e = await fails(() => client.request("GET", SLIDES + "/private?key=secret"));
+      expect(e).toBeInstanceOf(ApiError);
+      expect(e.message).toBe("GET slides.googleapis.com timed out (request timeout: 120 s)");
+      expect(calls.length).toBe(5);
+      answers(new DOMException("", "AbortError"));
+      e = await fails(() => client.batch("private", [{}]));
+      expect(e).toBeInstanceOf(ApiError);
+      expect(e.message).toBe("POST slides.googleapis.com was aborted (request timeout: 600 s)");
+      expect(calls.length).toBe(1);
       const sending = () => [new TypeError("fetch failed", { cause: coded("EPIPE") }), new DOMException("The operation timed out.", "TimeoutError")]; // 送る途中で切れた（どこまで届いたか分からない）
       for (const [r, method] of [[400, "GET"], [remote(), "POST"], [503, "POST"], ...sending().map((x) => [x, "POST"])] as [number | Error, string][]) { // 400 と、送ったかもしれない POST は取り直さない
         answers(r, "{}");

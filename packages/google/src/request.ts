@@ -181,6 +181,10 @@ export class GoogleClient {
           await this.sleep(wait);
           continue;
         }
+        if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
+          const reason = e.name === "TimeoutError" ? "timed out" : "was aborted";
+          throw new ApiError(`${method} ${new URL(url).host} ${reason} (request timeout: ${timeout} s)`, { cause: e });
+        }
         throw e;
       }
       if (r.status >= 200 && r.status < 300) {

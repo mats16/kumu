@@ -158,3 +158,9 @@ The studies below help explain [how people read an arrangement](design-principle
 
 - **Explain a relationship.** [Garner and Alley](https://www.writing.engr.psu.edu/ae_comprehension.pdf) compared two versions of a narrated engineering lesson. The version pairing claims with explanatory graphics improved written explanations and inference questions. Overall immediate multiple-choice performance showed no significant difference. Several design choices changed together, so the title alone cannot explain the result.
 - **Keep cues people can point to.** In [Mayer and Johnson](https://doi.org/10.1037/0022-0663.100.2.380), short phrases on narrated diagrams helped retention without a corresponding gain on transfer questions. A label such as “Groups call” at the branch can help someone reconnect speech and image. A paragraph duplicating the script competes with listening. [W3C's guidance on accessible presentations](https://www.w3.org/WAI/teach-advocate/accessible-presentations/) also covers captions and verbal descriptions of meaningful graphics.
+
+## Normal traffic or recovery?
+
+A heading promises that B handles requests only when A fails. Two identical arrows from the service to A and B suggest both receive traffic normally. An accurate example of load balancing would still contradict this proposal.
+
+Trace a successful request and then a failed one. Which path changes, and what activates it? A labeled conditional branch can show the switch. A table works when the task is to look up actions by error code. If no source establishes what happens at a monthly quota, leave that case open instead of extending an error rule.

@@ -11,6 +11,8 @@ Research can start before a file exists and continue while you sketch a board. I
 | Task | What to read |
 |---|---|
 | Start or update research, with or without a deliverable | [Research methods](references/research-methods.md) covers finding earlier evidence, opening or creating a working folder, checking originals and saving reusable findings. |
+| Record recipe corrections or compare revisions | [Feedback and dreaming](../kumu-recipes/references/feedback.md). Use `kumu feedback stats` in the intended scope. |
+| Find user and team guidance | [Recipes](../kumu-recipes/references/recipes.md). `kumu recipes list` reads headers only. Include a known project with `--root-dir <project>`. Read only selected IDs with `kumu recipes read <id>` and the same root. |
 | Choose where to look and what to cite | [Information sources](references/information-sources.md) explains how to assess evidence across tools, trace claims to originals and record sources. |
 | Connect an agent to Live | [Shared Live and MCP](references/live.md) covers Claude Code Channels, stdio, Streamable HTTP, preview reuse and feedback tools. |
 | Find or save a logo, photo or diagram | [Shared images](references/shared-images.md) before reuse or download. Search `~/.kumu/assets` (`$KUMU_HOME/assets` if set) first. Reuse a suitable file or save the new one there. |

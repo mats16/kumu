@@ -114,7 +114,7 @@ One footer for the whole deck; page types and layouts cannot change it.
 | `copyright` `{x, y, w}` | the copyright notice (0.6, 7.08, 10.73) |
 | `pageNumber` `{x, y, w}` | Position and width of the page number (11.73, 7.08, 1.0) |
 
-Text size (9 pt) and color (from the ground) do not change. A build warns when the two overlap or when a layout's body, source or areas reach the footer row.
+Both frames accept an optional `h` in inches (default 0.28). Text size (9 pt) and color (from the ground) do not change. A build warns when the two overlap or when a layout's body, source or areas reach the footer row.
 
 ## Badges (`badgeSlot`)
 

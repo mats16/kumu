@@ -6,6 +6,8 @@ description: >-
 
 # Canvas with kumu
 
+Before planning or drafting any new material, follow [kumu-recipes selection](../kumu-recipes/SKILL.md#select-recipes). The header check is required. For minor edits reuse the existing selection. Keep [feedback](../kumu-recipes/references/feedback.md) outside the deliverable.
+
 **Before reusing or fetching an external image, read [Shared images](../kumu-core/references/shared-images.md).** Search `~/.kumu/assets` (`$KUMU_HOME/assets` if set) first. Reuse a suitable file or save the new image there and reference it as `"src": "asset:acme/logo-color.png"`.
 
 **Before choosing a layout, connections, groups or node styles for a new or revised board, read [Canvas design](references/board-design.md), [design principles](../kumu-slides/references/design-principles.md) and [visual design](../kumu-slides/references/visual-design.md).** The shared references cover hierarchy, labels and alignment. Canvas controls placement and routing. Slide sizes, page boundaries, slide-only components and slide lint rules do not apply.

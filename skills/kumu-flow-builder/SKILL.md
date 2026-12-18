@@ -1,9 +1,8 @@
 ---
 name: kumu-flow-builder
 description: >-
-  Write Omnigent-compatible JSON workflows for local tasks with dependencies and user input. Track runs through the kumu MCP server. Create, adapt or compare project workflows and audience recipes for kumu slides
-  and documents, or review correction records across materials. Use for requests like
-  「資料作成の手順をスキルにしたい」「月報のレシピを作りたい」「制作フローを改善したい」.
+  Write Omnigent-compatible JSON workflows for local tasks with dependencies and user input. Track runs through the kumu MCP server. Create, adapt or compare project workflows for slides and documents.
+  Use for requests like 「資料作成の手順をスキルにしたい」「制作フローを改善したい」.
   For creating, reviewing or editing a particular deck or document, use the relevant authoring skill.
 ---
 
@@ -16,12 +15,12 @@ Choose by the requested result. If it is unclear whether the user wants a review
 | Define, run or inspect a graph with retries and returns | [Saved local workflows](references/runs.md) with [release notes](examples/release-notes.workflow.json) or [slides](examples/slides.workflow.json). |
 | Design or adapt a process | Work through the choices below. Write the project's `<name>/SKILL.md` and give an invocation. |
 | Run a local slide assignment with AI approvals from start to finish | Use [autonomous-deck](examples/autonomous-deck.workflow.json) with [saved workflows](references/runs.md). Follow the [brief and pilot instructions](references/autonomous-deck.md). In production, propose the brief and wait for explicit user confirmation before workflow_start, even for a one-off run. Requires an independent AI reader and local file access. No external delivery. |
-| Reproduce the ai-desktools process | For slides, one agent runs eight steps and handles AI feedback within each step in [deck-flow](examples/deck-flow.workflow.json) with [saved workflows](references/runs.md). For slides or documents, adapt [deck-workflow](examples/deck-workflow.md) into a project skill. Keep its decisions unless the user changes them. |
-| Vary the writing or review by audience or purpose | Add [project recipes](references/recipes.md) to the workflow. |
-| Review existing correction records and suggest improvements | Follow [review feedback](examples/review-feedback.md) now. Return findings and proposals only. Skip the design interview and create no skill. |
-| Create a reusable retrospective skill | Adapt [review feedback](examples/review-feedback.md) as a separate project skill. |
+| Reproduce the ai-desktools process | For slides or documents, adapt [deck-workflow](examples/deck-workflow.md) into a project skill. Keep its decisions unless the user changes them. |
+| Add audience guidance or a retrospective to a workflow | Use [kumu-recipes](../kumu-recipes/SKILL.md) for selection, feedback and dreaming. |
 | Compare versions or tune quality | Read [Comparing workflows](references/comparing-workflows.md). |
 | Explicitly run a bundled example once | Follow just the selected file for this assignment. [research-to-delivery](examples/research-to-delivery.md) is the shorter, single-author alternative. Skip the workflow design interview and create no skill. Keep any assignment confirmation required by the example. |
+
+For a saved JSON workflow, [write its discovery description](references/runs.md#write-the-discovery-description) before detailing the steps. Lead with the deliverable, short requests in the user's language and nearby tasks to exclude. Keep decisions required before starting visible. Put execution instructions in step goals. [Check what MCP actually exposes](references/runs.md#verify-discovery) before reporting that a workflow is discoverable.
 
 ## Design together
 
@@ -29,7 +28,7 @@ Design the reusable process with the user. By default, deliver a **project skill
 
 Read the existing process and a representative request if available. Start with the outcome, the error the team wants to catch and a proposed sequence. Ask about the **next undecided step** in the user's language, offer a concrete choice and its cost, then wait. Use the answer to update the sequence and shape the next question. Don't send the entire table as a questionnaire or write the finished workflow while decisions are pending.
 
-If the project already uses recipes or the team wants different treatments for different readers, read [project recipes](references/recipes.md). Keep the project's menu and connect selection to the brief and the final check. A team that also wants a retrospective can use the same private record.
+For every workflow that creates materials, require [kumu-recipes selection](../kumu-recipes/SKILL.md#select-recipes) at the brief. Link to [outcome recording](../kumu-recipes/references/feedback.md) at the final check. Keep retrospective decisions separate from production.
 
 For each step, ask what it produces and what must be true before the next step starts. Distinguish a check that blocks work, a review that can overlap it, and a notice that needs no reply. Show how a rejection changes the execution path. If a required input or reviewer is missing, the workflow must stop and request a decision unless the team already agreed on a fallback. Never skip a required trial because the planned pages lack the selected form.
 
@@ -81,7 +80,7 @@ For example, a step with a human gate could read as follows.
 
 ## Try it
 
-Check the directory name against the frontmatter and open every local link. Test the agreed request and a near miss against the visible skill descriptions. For manual-only skills, test each target host and report any automatic suggestions or unverified behavior. For example, compare “Make the quarterly executive review” with “Fix a typo in the quarterly review chart.” Narrow the trigger if both would start the full process.
+For a generated project skill, check the directory name against the frontmatter and open every local link. Test the agreed request and a near miss against the visible skill descriptions. For manual-only skills, test each target host and report any automatic suggestions or unverified behavior. For example, compare “Make the quarterly executive review” with “Fix a typo in the quarterly review chart.” Narrow the trigger if both would start the full process.
 
 For a workflow-only request, test on paper without generating example materials. Walk a realistic request through the file. Check both sides of each threshold, fewer eligible pages than N, rejection, an unavailable reviewer and a corrected figure. Verify which files the next person can open and where work stops. Fix ambiguous handoffs.
 

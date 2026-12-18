@@ -20,3 +20,72 @@
   --font-body: "Noto Sans JP";
   --font-mono: "Cascadia Mono";
 }
+
+/* 1280 × 720. The generated footer uses visible text coordinates. */
+:where(:root) {
+  --copyright-left: 60px;
+  --copyright-top: 688px;
+  --copyright-width: 1020px;
+  --copyright-font-size: 12px;
+  --copyright-color: var(--muted);
+  --copyright-dark-color: var(--on-inverse-muted);
+  --page-number-left: 1124px;
+  --page-number-top: var(--copyright-top);
+  --page-number-width: 96px;
+  --page-number-font-size: var(--copyright-font-size);
+  --page-number-color: var(--copyright-color);
+  --page-number-dark-color: var(--copyright-dark-color);
+}
+section[data-slide] {
+  background: var(--background);
+  color: var(--text);
+  font: 24px/1.4 var(--font-body);
+}
+section > * { position: absolute; left: 60px; width: 1160px; min-height: 36px; }
+section > h1 { top: 40px; }
+h1 { font-size: 40px; line-height: 1.3; font-weight: 700; color: var(--heading); }
+h2 { font-size: 34px; line-height: 1.3; font-weight: 700; margin-bottom: 16px; }
+section > .lead { top: 108px; }
+.lead { color: var(--muted); }
+.src { top: 644px; min-height: 24px; font-size: 16px; color: var(--muted); }
+.src a { color: var(--muted); }
+.body { top: 180px; }
+li { margin-bottom: 12px; }
+
+/* Light and dark pages, opening and section breaks. */
+section[data-slide].dark { background: var(--inverse); color: var(--ON_INVERSE); }
+.dark h1 { color: var(--ON_INVERSE); }
+.dark .lead, .dark .src { color: var(--on-inverse-muted); }
+.dark a { color: var(--inverse-accent); }
+.cover > header { top: 212px; }
+.cover > .context { top: 184px; }
+.cover .context { font-size: 20px; font-weight: 700; margin-bottom: 16px; }
+.cover > h1, .divider > h1 { top: 238px; }
+.cover h1, .divider h1 { font-size: 56px; }
+.cover h1 { color: var(--text); margin-bottom: 20px; }
+.dark.cover h1 { color: var(--ON_INVERSE); }
+.cover > .lead, .divider > .lead { top: 410px; }
+.cover .lead, .divider .lead { font-size: 28px; }
+.cover .context, .cover .lead, .divider .lead { color: var(--accent-text); }
+.dark.cover .context, .dark.cover .lead, .dark.divider .lead { color: var(--inverse-accent); }
+.cover .meta { top: 592px; font-size: 20px; }
+.divider .chapter { top: 164px; font-size: 28px; font-weight: 700; color: var(--accent-text); }
+.dark .chapter { color: var(--inverse-accent); }
+
+/* One result or two equal columns. */
+.result { top: 200px; }
+.result h2 { font-size: 88px; color: var(--heading); }
+.dark .result h2 { color: var(--ON_INVERSE); }
+.card { top: 204px; width: 564px; min-height: 180px; padding: 40px; border-radius: var(--corner-radius); background: var(--panel); }
+.right { left: 656px; }
+.dark .card { background: var(--inverse-block); }
+.row { top: 508px; }
+.row p { margin-bottom: 12px; }
+
+/* Tables and code can also sit inside a larger block. */
+table { font-size: 21px; line-height: 1.4; }
+th { background: var(--inverse); color: var(--ON_INVERSE); font-weight: 700; }
+td { background: var(--panel); color: var(--text); }
+code { font-family: var(--font-mono); }
+pre { font: 20px/1.5 var(--font-mono); white-space: pre-wrap; padding: 20px 24px; border-radius: var(--corner-radius); background: var(--inverse); color: var(--ON_INVERSE); }
+.dark pre, .dark th { background: var(--inverse-block); }

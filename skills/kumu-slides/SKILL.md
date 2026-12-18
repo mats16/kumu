@@ -6,13 +6,15 @@ description: >-
 
 # Create slides with HTML and CSS
 
+Before planning or drafting any new material, follow [kumu-recipes selection](../kumu-recipes/SKILL.md#select-recipes). The header check is required. For minor edits reuse the existing selection. Keep [feedback](../kumu-recipes/references/feedback.md) outside the deliverable.
+
 Keep all pages in one UTF-8 `slides.html`. Each top-level `<section data-slide id="…">` is a page in source order. Keep existing IDs stable. Edit the source and linked CSS. The exported viewer is a separate file.
 
-Read [HTML slides](references/html-slides.md) for the supported markup, CSS, themes, icons, notes and Google conversion limits. The working [two-page deck](examples/html/slides.html) uses [blue.css](examples/html/blue.css) and [layout.css](examples/html/layout.css) beside it. A single file can use a shared `<style>` instead. See [installation](references/install.md) if `kumu --version` is unavailable.
+Read [HTML slides](references/html-slides.md) for the supported markup, CSS, themes, icons, notes and Google conversion limits. For a new deck, copy one complete theme ([navy](examples/html/navy.css), [blue](examples/html/blue.css) or [white](examples/html/white.css)) beside the HTML as `theme.css`. Link it once. Use its built-in layout classes first, as in the [two-page deck](examples/html/slides.html). Keep shared adjustments in that file. Scope unusual geometry to the page ID. Preserve existing styles when editing. See [installation](references/install.md) if `kumu --version` is unavailable.
 
 ## Design a page
 
-Read [design principles](references/design-principles.md) and [visual design](references/visual-design.md) before choosing a layout. Each page measures 1280 × 720 px. Give each visible direct child an absolute position, width and height or minimum height. Within it, blocks flow vertically. Shared classes keep repeated layouts consistent. Page IDs scope exceptions. Leave room for the generated footer. Flexbox, Grid and scripts are unsupported.
+Read [design principles](references/design-principles.md) and [visual design](references/visual-design.md) before choosing a layout. Each page measures 1280 × 720 px. The theme supplies absolute placement and sizing for common blocks. Give custom blocks the missing coordinates and dimensions. Within it, blocks flow vertically. Shared classes keep repeated layouts consistent. Page IDs scope exceptions. Set [copyright and page number styles](references/html-slides.md#generated-footer) in the theme CSS. Leave room for the generated footer. Flexbox, Grid and scripts are unsupported.
 
 Use the supplied material for names, claims and numbers. Put visible source lines in the HTML. Keep [research](../kumu-core/SKILL.md) in a local ledger. Link it with `kumu-refs` and bind slide sections with `data-facts`. Compare claims using `kumu refs-dump slides.html`. For external images, consult [shared images](../kumu-core/references/shared-images.md) and copy the selected PNG or JPEG under the HTML directory before referencing its relative path.
 

@@ -4,6 +4,14 @@ Check which tools are connected and which records they can reach in this workspa
 
 ## Assess the evidence
 
+For a conversation, distinguish what each side asked, offered or promised from what you infer. Check the closing exchange and later updates for commitments, corrections and work already completed. A promise to explain how to do something requires evidence about the procedure. A feature name alone answers a different question. Preserve uncertainty about speakers and keep private excerpts out of shared material.
+
+Check the prerequisites of a claim. An individual action can be generally available while the setting that distributes it to a team is in preview. Verify each path, permission and release stage separately. Carry the qualification into summaries, diagrams and notes. Distinguish a documented capability, an installed default and a result observed in a named version.
+
+For a cost comparison, price the same workload, retention period, region and tier on both sides. Separate measured quantities from assumed rates. If a rate is missing, show the formula and the missing input. Anchor “current” and “legacy” to the effective date or version.
+
+A source may support a claim without being shareable with this audience. Check the recipients again when material crosses teams. Keep private evidence and internal interpretations out of shared notes, links and screenshots as well as the visible text.
+
 The tools below are examples. One tool can serve several roles, and the same kind of record can live in many places. A specification, meeting summary and proposal can share a folder or wiki. Assess each record by its author, purpose, supporting evidence and currency. The storage location alone tells you little about its authority.
 
 | Source type | Examples | What to check |

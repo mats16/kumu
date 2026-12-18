@@ -146,6 +146,30 @@ async function session() {
   return { cwd, home, runId, call, start, status, attempt, finish, close };
 }
 
+test("レシピの一覧は本文を出さず、同名の個人用とプロジェクト用を選んで開ける", async () => {
+  const { cwd, home, call, close } = await session();
+  try {
+    for (const root of [home, cwd]) {
+      const dir = join(root, "recipes", "explain", "method");
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "RECIPE.md"), `---\r\ndescription: 例: 境界\r\ntargets: [slides]\r\n---\r\n本文 ${root}`);
+    }
+    const id = "project/explain/method", root = ".";
+    expect(await call("recipes_lint", {})).toEqual({ valid: 1 });
+    const menu = await call("recipes_list", { root });
+    expect(menu.items.map((item: { id: string }) => item.id)).toEqual([id, "user/explain/method"]);
+    expect(menu.items[0].frontmatter.description).toBe("例: 境界");
+    expect(JSON.stringify(menu)).not.toContain("本文");
+    await expect(call("recipes_read", { id })).rejects.toThrow("Unknown recipe");
+    const first = await call("recipes_read", { root, id });
+    expect(first.body).toBe("本文 " + cwd);
+    writeFileSync(first.path, "---\ndescription: '例: 境界'\ntargets: [slides]\n---\n更新");
+    expect((await call("recipes_read", { root, id })).revision).not.toBe(first.revision);
+    expect(await call("recipes_list", { root })).toEqual(menu);
+    await expect(call("recipes_read", { root, id: "project/../explain/method" })).rejects.toThrow("Unknown recipe");
+  } finally { await close(); }
+}, 15000);
+
 test("定義を実行せず検証し、下書きの開始やパスの逸脱を拒み、開始時の内容を保持する", async () => {
   const { home, call, start, status, close } = await session();
   try {
@@ -385,10 +409,10 @@ test("並行委任を合流し、失敗分だけを再委任する。別接続�
   } finally { await other.client.close(); await close(); }
 });
 
-test.each(["deck-flow", "autonomous-deck"])("%s は試作の修正と全体の再点検を工程内で記録できる", async name => {
+test("autonomous-deck は試作の修正と全体の再点検を工程内で記録できる", async () => {
   const { home, call, runId, start, status, close } = await session();
   try {
-    install(home, await Bun.file(join(ROOT, `skills/kumu-flow-builder/examples/${name}.workflow.json`)).json());
+    install(home, await Bun.file(join(ROOT, "skills/kumu-flow-builder/examples/autonomous-deck.workflow.json")).json());
     let run = await start();
     for (const step of ["prepare", "outline", "samples", "write", "inspect", "review", "deliver", "record"]) {
       expect(run.ready).toEqual([step]);
@@ -569,3 +593,112 @@ test.skipIf(!existsSync(CHROME))("Live で前方参照を表示し、対象フ�
     expect((await status()).states.draft).not.toHaveProperty("lastNote");
   } finally { await chrome.close(); await live.stop(); await close(); }
 }, 45_000);
+
+test("改善の記録から集計し、承認した差分だけを対象プロジェクトに反映する", async () => {
+  const { call, cwd, runId, close } = await session();
+  try {
+    const root = ".", recipe = "project/method";
+    const dir = join(cwd, "recipes", "method"), path = join(dir, "RECIPE.md");
+    mkdirSync(dir, { recursive: true });
+    const header = "---\r\ndescription: Trace one input\r\n---\r\n";
+    writeFileSync(path, header + "Check limits.");
+    const { revision } = await call("recipes_read", { root, id: recipe });
+    const check = { recipe, revision, question: "At the limit?", use: "applied", reviewer: "independent", evidence: "Equality omitted." };
+    const row = { root, runId, material: "slides", audience: "engineers", checks: [{ ...check,
+      pages: [{ scope: "p1", result: "open" }, { scope: "p2", result: "corrected" }] }] };
+    await expect(call("feedback_record", { ...row, root: "~/missing-" + runId })).rejects.toThrow("is not a directory");
+    mkdirSync(join(cwd, "client "));
+    expect(await call("recipes_lint", { root: "client " })).toEqual({ valid: 0 });
+    await call("feedback_record", { ...row, metrics: { reviewRounds: 2 } });
+    await expect(call("feedback_record", row)).rejects.toThrow("EEXIST");
+    await expect(call("feedback_record", { ...row, checks: [...row.checks, ...row.checks] })).rejects.toThrow("Combine");
+    const partial = crypto.randomUUID();
+    await call("feedback_record", { ...row, runId: partial, checks: [{ ...check,
+      pages: [{ scope: "p1", result: "open" }, { scope: "p2", result: "unchecked" }] }] });
+    await call("feedback_record", { ...row, runId: crypto.randomUUID(), checks: [{ ...check, pages: null }] });
+    await call("feedback_record", { ...row, runId: crypto.randomUUID(), checks: [{ ...check, pages: [{ scope: "p1", result: "clean" }] }] });
+    const { id } = await call("feedback_note", { root, runId, source: "user", correction: "    Show equality.\n" });
+    expect((await call("feedback_list", { root })).notes[0].correction).toBe("    Show equality.\n");
+    expect(await call("feedback_stats", { root })).toMatchObject({ runs: 4, groups: [{
+      fullyChecked: 2, partial: 1, unknown: 1, corrected: 1, correctionRate: 0.5,
+      averages: { reviewRounds: { samples: 1, mean: 2 }, tokens: { samples: 0, mean: null } },
+      openRuns: expect.arrayContaining([runId, partial]),
+    }] });
+    expect(await call("feedback_list", {})).toEqual({ observations: [], notes: [], proposals: [] });
+    const proposal = { root, recipe, revision, intent: "Include boundary", sources: [runId, id],
+      before: "Check limits.", after: "Check equality too.", rationale: "Two readings.", counterexample: "No limit.", test: "Age cutoff." };
+    await expect(call("feedback_propose", { ...proposal, recipe: "user/method" })).rejects.toThrow("same feedback scope");
+    const lock = join(cwd, ".kumu", "project-feedback", "proposals", ".deciding");
+    writeFileSync(lock, "");
+    await expect(call("feedback_propose", proposal)).rejects.toThrow("EEXIST");
+    rmSync(lock);
+    const pending = await call("feedback_propose", proposal);
+    const decide = { root, id: pending.id, digest: pending.digest, decision: "apply", reason: "Reviewed example" };
+    await expect(call("feedback_propose", proposal)).rejects.toThrow("existing proposal");
+    const deferred = await call("feedback_decide", { ...decide, decision: "defer" });
+    await expect(call("feedback_decide", decide)).rejects.toThrow("digest");
+    expect(await Bun.file(path).text()).toBe(header + proposal.before);
+    const invalid = Buffer.concat([Buffer.from(header + proposal.before), Buffer.from([0x93, 0xfa, 0x96, 0x7b])]);
+    writeFileSync(path, invalid);
+    await expect(call("feedback_decide", { ...decide, digest: deferred.digest })).rejects.toThrow("UTF-8");
+    expect(await Bun.file(path).bytes()).toEqual(new Uint8Array(invalid));
+    writeFileSync(path, header + proposal.before);
+    await call("feedback_decide", { ...decide, digest: deferred.digest });
+    expect(await Bun.file(path).text()).toBe(header + proposal.after);
+    expect((await call("feedback_list", { root })).proposals[0].status).toBe("applied");
+    const updated = { ...proposal, revision: (await call("recipes_read", { root, id: recipe })).revision,
+      before: proposal.after, after: "Try another example.", intent: "Another example" };
+    const stale = await call("feedback_propose", updated);
+    for (const changed of [header + "Manual edit.", header + "Note: " + proposal.after, header.replace("Trace", "Follow") + proposal.after]) {
+      writeFileSync(path, changed);
+      await expect(call("feedback_decide", { ...decide, id: stale.id, digest: stale.digest })).rejects.toThrow("Recipe changed");
+      expect(await Bun.file(path).text()).toBe(changed);
+    }
+  } finally { await close(); }
+});
+
+test("別の提案の反映後も、同じ根拠で残りの差分を再提案し新しい承認を求める", async () => {
+  const { cwd, call, close } = await session();
+  try {
+    const root = ".", recipe = "project/method", runId = crypto.randomUUID();
+    const dir = join(cwd, "recipes", "method"), path = join(dir, "RECIPE.md");
+    mkdirSync(dir, { recursive: true });
+    const header = "---\ndescription: Test\n---\n";
+    writeFileSync(path, header + "first second third");
+    const revision = async () => (await call("recipes_read", { root, id: recipe })).revision;
+    const { id } = await call("feedback_note", { root, runId, source: "user", correction: "Capitalize" });
+    const propose = async (word: string, sources = [id]) => call("feedback_propose", {
+      root, recipe, revision: await revision(), sources, intent: word, before: word, after: word.toUpperCase(),
+      rationale: "Make visible", counterexample: "Code", test: "Read it",
+    });
+    const decide = (p: { id: string; digest: string }, decision: string) =>
+      call("feedback_decide", { root, id: p.id, digest: p.digest, decision, reason: "Reviewed" });
+    const first = await propose("first"), second = await propose("second");
+    const third = await decide(await propose("third"), "defer");
+    await decide(first, "apply");
+    await expect(decide(second, "apply")).rejects.toThrow("Recipe changed");
+    const replacement = await propose("second");
+    expect(replacement.digest).not.toBe(second.digest);
+    await expect(decide({ ...replacement, digest: second.digest }, "apply")).rejects.toThrow("digest");
+    await expect(propose("second")).rejects.toThrow("existing proposal");
+    const broken = join(cwd, ".kumu", "project-feedback", "proposals", crypto.randomUUID() + ".md");
+    for (const ref of [replacement.id, replacement.id.toUpperCase(), replacement.id.replace("-", "\\u002d")]) {
+      writeFileSync(broken, "broken " + ref);
+      await expect(decide(replacement, "apply")).rejects.toThrow("Invalid proposal frontmatter");
+    }
+    writeFileSync(broken, "broken unrelated proposal");
+    await expect(call("feedback_list", { root })).rejects.toThrow("Invalid proposal frontmatter");
+    await decide(replacement, "apply");
+    rmSync(broken);
+    expect(await Bun.file(path).text()).toBe(header + "FIRST SECOND third");
+    const refreshed = await propose("third");
+    await expect(decide(third, "reject")).rejects.toThrow("superseded");
+    await decide(refreshed, "reject");
+    writeFileSync(path, header + "FIRST SECOND third!");
+    await expect(propose("third")).rejects.toThrow("new evidence");
+    const note = await call("feedback_note", { root, runId, source: "user", correction: "Still unclear" });
+    await propose("third", [id, note.id]);
+    const history = (await call("feedback_list", { root })).proposals;
+    expect(history.filter((p: { status: string }) => p.status === "superseded")).toHaveLength(2);
+  } finally { await close(); }
+});

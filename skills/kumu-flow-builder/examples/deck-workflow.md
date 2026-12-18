@@ -7,6 +7,8 @@ description: >-
 
 # Desk Tools deck-workflow for kumu
 
+Before planning any new material, follow [kumu-recipes selection](../../kumu-recipes/SKILL.md#select-recipes), including the required header check.
+
 Follow this file for one deck or document. It adapts the [Desk Tools production steps](https://github.com/mats16/ai-desktools/tree/8e992597016922517535c2452d57b70ff595c789/skills/deck-workflow) to local kumu files. It needs `kumu-core` and `kumu-slides` or `kumu-docs`. No Desk Tools scripts, workspace services or automatic Drive writes are assumed.
 
 The lead owns the outline, ledger, source file and final integration. Record decisions, current version, open findings and the next step in the material's `outline.md`. On resuming, check this record against the current files. The user's choices override this example.

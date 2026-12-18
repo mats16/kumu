@@ -1,8 +1,8 @@
 {
   "name": "Release notes",
-  "description": "Draft a change summary and obtain the user's decision.",
+  "description": "Draft release notes for user approval from changes and verified issues. Use for 「リリースノートをまとめて」「今回の変更をリリース用に整理して」. Skip publishing a release or fixing an individual issue.",
   "steps": [
-    {"id": "draft", "name": "Draft notes", "goal": "Write release notes in changes.md."},
+    {"id": "draft", "name": "Draft notes", "goal": "Before planning or drafting new material, follow kumu-recipes/SKILL.md#select-recipes, including the required header check. Write release notes in changes.md."},
     {"id": "issues", "name": "Verify issues", "goal": "Verify closed issues against the release tag."},
     {"id": "check", "name": "Check notes", "depends_on": ["draft"], "goal": "Verify changes.md is nonempty and accurate. Correct and verify the text here."},
     {"id": "review", "name": "Review notes", "depends_on": ["check", "issues"], "goal": "Show the verified notes and ask the user for approval via needs_input. Wait for their decision. If rejected, reopen draft before resuming review, pass their feedback and verify the new version."}

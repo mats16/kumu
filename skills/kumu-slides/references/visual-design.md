@@ -14,10 +14,10 @@ What a visual choice on a page does and what it costs, for the choices lint cann
 
 The [two-page example](../examples/html/slides.html) shows how the same theme can express two different relationships.
 
-- **One result with context.** On the coverage page, “Six regions” gets the largest type. The smaller line directly below gives the baseline. Putting each in an equal panel would make the reader compare them to find the result. The large type costs line length, so the unit stays with the number and the explanation has its own line.
+- **One cover title.** The date, title and subtitle share a left edge and flow together. The organization and speaker sit near the bottom. Leave the upper corner open. A second large heading could be mistaken for the title.
 - **Two dates of equal importance.** On the schedule page, matching panels give each date the same weight. Matching left insets and heading margins put the route names on the same line across panels. If one heading wraps, the panels can still align while the names drift apart.
 - **A visible hierarchy without decoration.** Imagine removing the fills, borders and icons from the rendered page. Which words still belong together? A small gap within a group and a larger gap between groups can replace a box. Keep a boundary that resolves ambiguity, such as which route belongs to which date.
-- **Color with a purpose.** On the dark page, the result and the link share the theme’s inverse accent. Size distinguishes the result and the underline identifies the link. At thumbnail size, check whether a repeated badge or colored panel attracts attention before the result. Reducing its area can preserve text contrast while making it quieter.
+- **Color with a purpose.** The title and speaker use the normal foreground. The smaller date and subtitle use the accent. The title remains dominant through size and weight. Check contrast on the actual background.
 
 These are visual judgments. A clean lint result cannot tell whether two items deserve equal weight.
 
@@ -48,6 +48,8 @@ HTML uses CSS pixels. 24 px becomes 18 pt in Google Slides. Choose the base size
 - A column of numbers, each beside a description of a different line count, looks jagged: the vertical center of each description shifts row by row. For a breakdown (55 = 16 + 39), give each part its own number block or card, and state the total in the lead.
 - **Level, difference and relative change answer different questions.** A move from 60% to 75% is a gain of 15 percentage points (「15 ポイント」). Relative to 60%, the increase is 25%. “Up 15%” changes the claim. A percentage needs a clear base, such as people who started a booking. If the populations differ, the labels should make the difference visible.
 - A label such as “May forecast” or 「5 月予測」 beside the values makes their status clear even without color. A gain calculated from a forecast is also projected. Sorting by projected gain or naming it in a table header keeps the distinction visible.
+
+When branches partition a total, give each branch a count and a share of the same denominator. Reconcile rounding. If groups overlap or a funnel measures conversion from the previous stage, label that base explicitly.
 
 ## Kickers, takeaway bands and labels
 

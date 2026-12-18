@@ -47,6 +47,8 @@ Write to Google
 
 Setup
   configure    Edit author, copyright and Live language settings interactively.
+  feedback     Record recipe outcomes, compare revisions and review proposed edits.
+  recipes      List recipe frontmatter, read one recipe or lint the catalog.
   skills       Install authoring skills for AI agents.
   doctor       Check the local setup. Add --online for network checks.
   update       Update kumu using its original installation method.
@@ -105,6 +107,14 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       Sync the search index incrementally and print JSON. Search also syncs automatically. Status reads counts,
       rebuild refreshes all entries and remove forgets entries under this root. Defaults to KUMU_ROOT_DIR or cwd.
       All roots share $KUMU_HOME/search-index.sqlite.
+    feedback list|stats [--root-dir <project>]
+      Read private records or compare review coverage by recipe revision and question.
+      kumu feedback record|note|propose|decide <input.json> [--root-dir <project>]
+      Use $KUMU_HOME/feedback or only <project>/.kumu/project-feedback. See kumu-recipes/references/feedback.md.
+      Apply only an explicitly approved diff with its current digest.
+    recipes list|lint|read <id> [--root-dir <project>]
+      List or lint YAML headers in $KUMU_HOME/recipes (default ~/.kumu/recipes). Only read takes an ID.
+      Add <project>/recipes with --root-dir. Use the exact user/... or project/... ID from list.
     dict download
       Download and verify Lindera IPADIC for Japanese base-form matching. Without it search uses substrings.
     requests <slides.html>
@@ -187,6 +197,8 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   "refs-merge": ["--out", "--facts", "--rename-conflicts"],
   search: ["--root-dir", "--kind"],
   index: ["--root-dir", "--status", "--rebuild", "--remove"],
+  feedback: ["--root-dir"],
+  recipes: ["--root-dir"],
   dict: [],
   requests: COMPILE,
   render: ["--size", "--pages", "--out", "--changed", "--base64", ...COMPILE],

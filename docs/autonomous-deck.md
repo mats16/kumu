@@ -1,8 +1,10 @@
 # Autonomous slide production
 
-[Autonomous deck](../skills/kumu-flow-builder/examples/autonomous-deck.workflow.json) is a local, AI-approved variant of [the Desk Tools port](../skills/kumu-flow-builder/examples/deck-flow.workflow.json). See [saved runs](../skills/kumu-flow-builder/references/runs.md) for setup. Choose the model and effort in the host. For Claude Code, a starting instruction is “Propose a brief for this request. Once I confirm, run autonomous-deck through local delivery. Use the permitted material folder and independent AI reviewers.” Attach the request and available records. Installing the example, granting tools and setting spending limits belong to the host.
+[Autonomous deck](../skills/kumu-flow-builder/examples/autonomous-deck.workflow.json) is a local slide workflow with independent AI reviews. See [saved runs](../skills/kumu-flow-builder/references/runs.md) for setup. Choose the model and effort in the host. For Claude Code, a starting instruction is “Propose a brief for this request. Once I confirm, run autonomous-deck through local delivery. Use the permitted material folder and independent AI reviewers.” Attach the request and available records. Installing the example, granting tools and setting spending limits belong to the host.
 
 Use the [brief and pilot instructions](../skills/kumu-flow-builder/references/autonomous-deck.md) to confirm a working hypothesis with the user before starting every production run. The host agent owns this exchange. Calling the MCP tool directly bypasses it. During the run, replace unresolved business decisions with explicit conditions or options. A lead can approve a slide that asks for a decision. It cannot make that business decision.
+
+The example follows [recipe selection](../skills/kumu-recipes/SKILL.md#select-recipes) before planning. Record why each selected recipe applies, its scope and its revision. Give the editor access to the selected recipes and the original exchanges so they can find unanswered commitments. Withhold those cues and the intended questions from the reader until the unaided reading is saved. Updating the bundled example does not replace installed copies or the graph of an active run.
 
 ## Where to spend a review
 

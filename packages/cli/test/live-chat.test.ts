@@ -152,7 +152,7 @@ async function start(dir: string, args: string[], missingCmd = false) {
       const docs = buildError ? file.endsWith("docs.md") : Array.isArray(selection?.sources);
       if (options.mcpServersDelivery !== "argv" || options.mcpServers?.kumu?.args.at(-1) !== "mcp") throw Error("ワークフロー用の MCP がない");
       if (existsSync(join(options.plugins[0].path, "skills", "check"))) throw Error("ワークフローをローカルに複製している");
-      for (const name of ["kumu-docs","kumu-canvas","kumu-slides","kumu-slides-composers","kumu-core","kumu-flow-builder"]) {
+      for (const name of ["kumu-docs","kumu-canvas","kumu-slides","kumu-slides-composers","kumu-core","kumu-flow-builder","kumu-recipes"]) {
         if (options.systemPrompt.append.includes(name)) throw Error("使用するスキルを指定している");
         if (!readFileSync(join(options.plugins[0].path,"skills",name,"SKILL.md"),"utf8")) throw Error("スキルが見つからない");
       }

@@ -3,7 +3,7 @@ import { KumuError } from "@kumu/core/errors";
 import type { VirtualFS } from "@kumu/core/fs";
 import { fontsCacheDir } from "@kumu/core/home";
 import { formatOrigin } from "@kumu/core/origin";
-import { CELL_X, TEXT_X, Faces, resolveTextLayout, shapeTextFrame, type SceneNode } from "@kumu/core/scene";
+import { CELL_X, TEXT_X, Faces, footerTextStyles, resolveTextLayout, shapeTextFrame, type SceneNode } from "@kumu/core/scene";
 import { footerFrames } from "@kumu/elements/layouts";
 import { rectCross, type Rect } from "@kumu/slides-core/spec/geometry";
 import { ROLE, FIXED, NAMED, INVERSE, BACKGROUND } from "@kumu/elements/palette";
@@ -41,8 +41,17 @@ class HtmlBuilder extends SceneBuilder {
     this.note(sid, page.notes);
     const draft = this.draft(sid);
     if (m.background) draft.background = m.background;
+    if (m.footerStyles) {
+      const { copyright, pageNumber } = m.footerStyles;
+      draft.footerStyles = {
+        copyright: { fontSize: copyright.fontSize, color: copyright.color ?? draft.footColor! },
+        pageNumber: { fontSize: pageNumber.fontSize, color: pageNumber.color ?? draft.footColor! },
+      };
+    }
     for (const [rule, msg, i] of m.warnings) this.warn(msg, formatOrigin(page.origins[i]!), this.slides.length, page.origins[i], rule);
-    const foot = Object.values(footerFrames(this.layoutDefs.footer)).map(([x, y, w, h]): Rect => [x * 96, y * 96, w * 96, h * 96]);
+    const frames = footerFrames(this.layoutDefs.footer);
+    const visible = [...(this.theme.copyright ? [frames.copyright] : []), ...(this.slides.length > 1 ? [frames.pageNumber] : [])];
+    const foot = visible.map(([x, y, w, h]): Rect => [x * 96, y * 96, w * 96, h * 96]);
     const textBoxes: Rect[] = [];
     const attach = (n: SceneNode<"estimated">): SceneNode<"estimated"> => {
       const [, target] = JSON.parse(n.id);
@@ -54,7 +63,7 @@ class HtmlBuilder extends SceneBuilder {
         const boxes: Rect[] = n.kind === "text" ? (m.textBounds[n.id] ?? []) : [[x / 0.75, y / 0.75, w / 0.75, h / 0.75]];
         if (boxes.some(box => foot.some(f => rectCross(f, box))))
           this.warn(
-            "Content overlaps the theme footer. Move it above the footer.",
+            "Content overlaps the theme footer. Move the content or adjust the footer in the theme CSS.",
             formatOrigin(origin),
             this.slides.length,
             origin,
@@ -125,6 +134,7 @@ export async function compileHtml(file: string, manifest: Dict | undefined, o: L
     if (page.footer === false) return;
     const add = (text: string, frame: typeof scene.footerCopyright, number: boolean) => {
       if (!frame || !text) return;
+      const style = footerTextStyles(page)[number ? "pageNumber" : "copyright"];
       const dx = number ? 0 : TEXT_X,
         dy = number ? 0 : 7.2;
       htmlPages[i]!.root.children.push({
@@ -134,11 +144,12 @@ export async function compileHtml(file: string, manifest: Dict | undefined, o: L
           left: (frame.x + dx) / 0.75 + "px",
           top: (frame.y + dy) / 0.75 + "px",
           width: (frame.w - 2 * dx) / 0.75 + "px",
-          "font-size": "12px",
+          ...((number ? result.pageNumber : result.copyright).box.h !== undefined && { height: (frame.h - 2 * dy) / 0.75 + "px" }),
+          "font-size": style.fontSize / 0.75 + "px",
           "font-family": scene.font,
           "line-height": "1.2",
           "text-align": number ? "right" : "left",
-          color: "#" + page.footColor!.hex,
+          color: "#" + style.color.hex,
         },
         children: [text],
       });

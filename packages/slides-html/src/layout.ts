@@ -51,8 +51,8 @@ export async function layout(
     literals.add("#" + code);
     return { hex: code };
   }
-  function childStyle(e: Element, p: Style): Style {
-    const s = styles.style(e, p.vars);
+  function childStyle(e: Element, p: Style, omitDefaults?: string[]): Style {
+    const s = styles.style(e, p.vars, omitDefaults);
     if (inline(e) && Object.keys(s.values).some(k => !/^(font-.+|color|text-decoration|white-space)$/.test(k)))
       fail("Position the paragraph and set line-height there. Use individual font properties on inline text.");
     const whiteSpace = s.values["white-space"] ?? (e.localName === "pre" ? "pre-wrap" : p.whiteSpace);
@@ -198,8 +198,8 @@ export async function layout(
       if (!fixed || l + r + t + b || v.background)
         fail("Give images and SVG a height and put padding, borders and backgrounds on a wrapper.");
     } else if (tag === "table") {
-      const tableStyle = (el: Element, parent: Style) => {
-        const style = childStyle(el, parent);
+      const tableStyle = (el: Element, parent: Style, omitDefaults?: string[]) => {
+        const style = childStyle(el, parent, omitDefaults);
         for (const key of Object.keys(style.values)) {
           if (/^(font-.+|color|background|text-decoration|text-align|white-space|line-height)$/.test(key)) continue;
           if ((key === "height" || key === "min-height") && /^(tr|td|th)$/.test(el.localName)) continue;
@@ -223,10 +223,12 @@ export async function layout(
       for (const [i, { row, parent }] of rows.entries()) {
         const rs = tableStyle(row, parent),
           tr = part("tr");
+        // セルの既定色で表・行グループ・行の指定を隠さない。
+        const omitDefaults = ["background", "color"].filter(key => key in rs.values || key in parent.values || key in s.values);
         let rh = Math.max(px(rs.values.height ?? "0"), px(rs.values["min-height"] ?? "0"));
         for (const [j, cell] of Array.from(row.children).entries()) {
           if (cell.hasAttribute("rowspan") || cell.hasAttribute("colspan")) fail("Use unmerged cells.");
-          const cs = tableStyle(cell, rs),
+          const cs = tableStyle(cell, rs, omitDefaults),
             td = part(cell.localName);
           td.source = source(cell);
           const result = text(cell, cs, cw - (2 * CELL_X) / 0.75);

@@ -484,15 +484,41 @@ test("表の行グループも検証し、行の背景と表の指定高を共�
     await expect(html(`<table><tr><td style="${style}">A</td></tr></table>`)).rejects.toThrow(/Unsupported/);
   }
   for (const size of ["height", "min-height"]) {
-    const d = await html(`<table style="${size}:160px"><tbody style="background:blue"><tr style="background:var(--inverse);color:white"><td style="background:transparent">A</td></tr><tr><td style="background:transparent">B</td></tr></tbody></table>`);
+    const d = await html(`<table style="${size}:160px"><tbody style="background:blue"><tr style="background:var(--inverse);color:white"><td>A</td></tr><tr><td>B</td></tr></tbody></table>`);
     const table = d.scene.pages[0]!.nodes[0]!;
     if (table.kind !== "table") throw Error("表がない");
     expect(table.rowHeights).toEqual([60, 60]);
     expect(table.rect.h).toBe(120);
     expect(table.cells[0]!.fill?.hex).toBe(d.themeCtx.palette.DARK1);
+    expect(table.cells[0]!.paragraphs[0]!.runs[0]!.color.hex).toBe("FFFFFF");
     expect(table.cells[1]!.fill?.hex).toBe("0000FF");
+    expect(d.htmlPages![0]!.root.children[0]).toMatchObject({ children: [
+      { children: [{ style: { background: "#1B3139" }, children: [{ style: { color: "#FFFFFF" } }] }] },
+      { children: [{ style: { background: "#0000FF" } }] },
+    ] });
+    const { requests } = encodePreparedDeck(d).loaded;
+    expect(requests.find(r => r.updateTableCellProperties?.tableCellProperties.tableCellBackgroundFill)
+      ?.updateTableCellProperties.tableCellProperties.tableCellBackgroundFill.solidFill.color).toEqual({ themeColor: "DARK1" });
+    expect(requests.find(r => r.updateTextStyle?.cellLocation)?.updateTextStyle.style.foregroundColor.opaqueColor.rgbColor)
+      .toMatchObject({ red: 1, green: 1, blue: 1 });
     expect(JSON.stringify(d.htmlPages)).toContain('"height":"80px"');
   }
+});
+
+test("表の塗りと文字色は個別に既定値へ戻り、セルの指定を優先する", async () => {
+  const doc = '<link rel="stylesheet" href="table.css">' + page(`<table style="color:blue">
+    <thead style="background:red"><tr><th>A</th><th class="special">B</th></tr></thead>
+    <tbody style="color:red"><tr><td>C</td><td style="color:blue">D</td></tr></tbody>
+  </table>`);
+  const d = await prepareInput("/deck.html", { ...options, files: {
+    "/deck.html": doc, "/table.css": ".special { background:white; color:black }",
+  } });
+  const table = d.scene.pages[0]!.nodes[0]!;
+  if (table.kind !== "table") throw Error("表がない");
+  expect(table.cells.map(c => [c.fill?.hex, c.paragraphs[0]!.runs[0]!.color.hex])).toEqual([
+    ["FF0000", "0000FF"], ["FFFFFF", "000000"],
+    [d.themeCtx.palette.LIGHT2, "FF0000"], [d.themeCtx.palette.LIGHT2, "0000FF"],
+  ]);
 });
 
 test("親で解決した変数、空白と固定行高を継承し、枠線の色の役割を保つ", async () => {

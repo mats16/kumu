@@ -111,8 +111,10 @@ export function cascade(doc: ReturnType<typeof readHtml>, defaults: Styles, base
       css = css.slice(m[0].length).trimStart();
     }
   }
-  function style(e: Element, inherited: Styles) {
-    const entries = (rules.get(e) ?? []).sort((a, b) => a.layer - b.layer || a.rank - b.rank).flatMap(r => r.props);
+  function style(e: Element, inherited: Styles, omitDefaults?: string[]) {
+    const entries = (rules.get(e) ?? [])
+      .sort((a, b) => a.layer - b.layer || a.rank - b.rank)
+      .flatMap(r => r.layer === 0 && omitDefaults ? r.props.filter(([key]) => !omitDefaults.includes(key)) : r.props);
     entries.push(...declarations(e.getAttribute("style") ?? ""));
     const vars = { ...inherited };
     const local = new Map(entries.filter(([k]) => k.startsWith("--")));

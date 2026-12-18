@@ -34,7 +34,7 @@ type Action = keyof typeof feedbackInputs;
 const stamp = { version: z.literal(1), created: z.iso.datetime() };
 const saved = observation.extend(stamp), savedNote = note.extend({ ...stamp, id: uuid });
 const savedProposal = proposal.extend({ ...stamp, id: uuid, status: z.enum(["pending", "deferred", "applied", "rejected"]),
-  reason: text.optional(), decided: z.iso.datetime().optional() });
+  supersedes: z.array(uuid).optional(), reason: text.optional(), decided: z.iso.datetime().optional() });
 type Proposal = z.infer<typeof savedProposal>;
 
 function parse<T>(schema: z.ZodType<T>, value: unknown, where: string) {
@@ -155,7 +155,13 @@ export function feedback(action: Action, input: unknown, project?: string, home 
   }, r => r.runId);
   if (action === "stats") return { runs: rows.length, groups: summarize(rows) };
   const notes = files("notes", ".json", (s, p) => parse(savedNote, JSON.parse(s), p), r => r.id);
-  const proposals = () => files("proposals", ".md", (s, p) => ({ ...readProposal(s, p), digest: digest(s) }), r => r.id);
+  function proposals() {
+    const all = files("proposals", ".md", (s, p) => ({ ...readProposal(s, p), digest: digest(s) }), r => r.id);
+    // 新しい提案だけを保存し、古い提案の履歴と承認時のダイジェストを保つ。
+    const replaced = new Set(all.flatMap(p => p.supersedes ?? []));
+    return all.map(p => replaced.has(p.id) && (p.status === "pending" || p.status === "deferred")
+      ? { ...p, status: "superseded" as const } : p);
+  }
   if (action === "list") return { observations: rows, notes, proposals: proposals() };
   const sources = new Set([...rows.map(r => r.runId), ...notes.map(n => n.id)]);
   function edit(p: Proposal) {
@@ -179,7 +185,13 @@ export function feedback(action: Action, input: unknown, project?: string, home 
       const p: Proposal = { ...parse(proposal, input, action), ...now, id: randomUUID(), status: "pending" };
       edit(p);
       for (const old of proposals()) if (old.recipe === p.recipe && (old.intent === p.intent || (old.before === p.before && old.after === p.after))) {
-        if (old.status === "pending" || old.status === "deferred" || p.sources.every(s => old.sources.includes(s)))
+        if (old.status === "superseded") continue;
+        const open = old.status === "pending" || old.status === "deferred";
+        if (open && old.revision !== p.revision) {
+          (p.supersedes ??= []).push(old.id);
+          continue;
+        }
+        if (open || p.sources.every(s => old.sources.includes(s)))
           throw new KumuError("Review existing proposal " + old.id + " before proposing again. Closed proposals need new evidence.");
       }
       const data = markdown(p);
@@ -188,10 +200,12 @@ export function feedback(action: Action, input: unknown, project?: string, home 
     }
     const d = parse(decision, input, action);
     const path = join(folder, d.id + ".md");
-    const raw = regular(path);
-    if (digest(raw) !== d.digest) throw new KumuError("Proposal changed. Review the latest diff and digest.");
-    const p = readProposal(raw, path);
-    if (p.id !== d.id || ["applied", "rejected"].includes(p.status)) throw new KumuError("Proposal is already closed or mismatched.");
+    const current = proposals().find(p => p.id === d.id);
+    if (!current) throw new KumuError("Unknown proposal. Use an ID from feedback list.");
+    if (current.status === "superseded") throw new KumuError("Proposal was superseded. Review the replacement and its digest.");
+    const { digest: reviewed, ...p } = current;
+    if (reviewed !== d.digest) throw new KumuError("Proposal changed. Review the latest diff and digest.");
+    if (p.status === "applied" || p.status === "rejected") throw new KumuError("Proposal is already closed.");
     if (d.decision === "apply") {
       const change = edit(p);
       writeFileAtomic(change.path, change.next, () => {

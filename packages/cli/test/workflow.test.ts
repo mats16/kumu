@@ -656,3 +656,41 @@ test("改善の記録から集計し、承認した差分だけを対象プロ�
     }
   } finally { await close(); }
 });
+
+test("別の提案の反映後も、同じ根拠で残りの差分を再提案し新しい承認を求める", async () => {
+  const { cwd, call, close } = await session();
+  try {
+    const root = ".", recipe = "project/method", runId = crypto.randomUUID();
+    const dir = join(cwd, "recipes", "method"), path = join(dir, "RECIPE.md");
+    mkdirSync(dir, { recursive: true });
+    const header = "---\ndescription: Test\n---\n";
+    writeFileSync(path, header + "first second third");
+    const revision = async () => (await call("recipes_read", { root, id: recipe })).revision;
+    const { id } = await call("feedback_note", { root, runId, source: "user", correction: "Capitalize" });
+    const propose = async (word: string, sources = [id]) => call("feedback_propose", {
+      root, recipe, revision: await revision(), sources, intent: word, before: word, after: word.toUpperCase(),
+      rationale: "Make visible", counterexample: "Code", test: "Read it",
+    });
+    const decide = (p: { id: string; digest: string }, decision: string) =>
+      call("feedback_decide", { root, id: p.id, digest: p.digest, decision, reason: "Reviewed" });
+    const first = await propose("first"), second = await propose("second");
+    const third = await decide(await propose("third"), "defer");
+    await decide(first, "apply");
+    await expect(decide(second, "apply")).rejects.toThrow("Recipe changed");
+    const replacement = await propose("second");
+    expect(replacement.digest).not.toBe(second.digest);
+    await expect(decide({ ...replacement, digest: second.digest }, "apply")).rejects.toThrow("digest");
+    await expect(propose("second")).rejects.toThrow("existing proposal");
+    await decide(replacement, "apply");
+    expect(await Bun.file(path).text()).toBe(header + "FIRST SECOND third");
+    const refreshed = await propose("third");
+    await expect(decide(third, "reject")).rejects.toThrow("superseded");
+    await decide(refreshed, "reject");
+    writeFileSync(path, header + "FIRST SECOND third!");
+    await expect(propose("third")).rejects.toThrow("new evidence");
+    const note = await call("feedback_note", { root, runId, source: "user", correction: "Still unclear" });
+    await propose("third", [id, note.id]);
+    const history = (await call("feedback_list", { root })).proposals;
+    expect(history.filter((p: { status: string }) => p.status === "superseded")).toHaveLength(2);
+  } finally { await close(); }
+});

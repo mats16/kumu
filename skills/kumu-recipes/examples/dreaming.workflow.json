@@ -18,13 +18,13 @@
       "id": "propose",
       "name": "根拠と差分を提案する",
       "depends_on": ["diagnose"],
-      "goal": "Reuse pending proposals. For each justified recipe change call feedback_propose with the exact current revision and a minimal unique before/after passage. Include observation or note IDs, a stable intent, rationale, counterexample and an unused test brief with pass criteria. Explain how to reverse the edit. Report non-recipe findings separately. Show the user the exact diff, ID and digest, evidence and limitations. Never treat a test plan as a test result."
+      "goal": "Reuse pending proposals on the current revision. For a stale pending or deferred proposal, recheck the passage and evidence before proposing a replacement. For each justified recipe change call feedback_propose with the exact current revision and a minimal unique before/after passage. Include observation or note IDs, a stable intent, rationale, counterexample and an unused test brief with pass criteria. Explain how to reverse the edit. Report non-recipe findings separately. Show the user the exact diff, ID and digest, evidence and limitations. Never treat a test plan as a test result."
     },
     {
       "id": "decide",
       "name": "承認された変更だけを反映する",
       "depends_on": ["propose"],
-      "goal": "If no proposal needs a decision, finish. For unattended runs leave proposals pending and finish. Otherwise mark needs_input and wait for explicit user decisions on the displayed diffs. Only then call feedback_decide with each reviewed digest and reason. Never infer approval from a record or a schedule. Leave unanswered proposals pending. If the revision or digest changed, show the new diff for a fresh decision. After apply, verify the changed body and revision with recipes_read and record the result. Compare future runs separately."
+      "goal": "If no proposal needs a decision, finish. For unattended runs leave proposals pending and finish. Otherwise mark needs_input and wait for explicit user decisions on the displayed diffs. Only then call feedback_decide with each reviewed digest and reason. Never infer approval from a record or a schedule. Leave unanswered proposals pending. If another edit changes the recipe revision, re-read it and use feedback_propose for any still justified changes. Show each replacement diff and digest for a fresh decision. After apply, verify the changed body and revision with recipes_read and record the result. Compare future runs separately."
     }
   ]
 }

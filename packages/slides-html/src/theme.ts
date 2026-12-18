@@ -1,4 +1,4 @@
-import navy from "./themes/navy.css" with { type: "text" };
+import baseCss from "./themes/base.css" with { type: "text" };
 import blue from "./themes/blue.css" with { type: "text" };
 import white from "./themes/white.css" with { type: "text" };
 import { FIXED, NAMED, ROLE } from "@kumu/elements/palette";
@@ -13,7 +13,7 @@ import { DEFAULT_THEME_CONTEXT, loadTheme, themeSelection, wsTheme, type Dict } 
 import { cascade, hex, px, resolve, type Styles } from "./css.ts";
 import type { readHtml } from "./source.ts";
 
-const sheets: Record<string, string> = { navy, blue, white };
+const sheets: Record<string, string> = { navy: "", blue, white };
 const names = Object.keys({ ...ROLE, ...FIXED, ...NAMED });
 export const tokens = Object.fromEntries(names.map(k => [k, k === "STAGE_GA" ? "accent-2" : k.toLowerCase().replaceAll("_", "-")]));
 
@@ -49,7 +49,7 @@ export function cssTheme(data: Dict, doc: ReturnType<typeof readHtml>, o: Contex
   const name = legacy?.[0] ?? builtin;
   // 保存済みマスターの説明だけは同名の組み込みテーマと共有する。
   const base: Dict = legacy?.[1] ?? { description: loadTheme(name)?.description };
-  let css = sheets[legacy ? "navy" : name]!;
+  let css = legacy ? "" : sheets[name]!;
   if (legacy) {
     const values = names.filter(k => k in base).map(k => `--${tokens[k]}:#${base[k]}`);
     values.push(`--font-body:"${legacy[3].font}"`, `--font-mono:"${legacy[3].mono}"`, `--corner-radius:${legacy[3].radius * 96}px`);
@@ -57,7 +57,7 @@ export function cssTheme(data: Dict, doc: ReturnType<typeof readHtml>, o: Contex
   }
   const defaults: Styles = { "--ON_INVERSE": "#fff", "--cornerRadius": "var(--corner-radius)" };
   for (const k of names) defaults["--" + k] = "var(--" + tokens[k] + ")";
-  const styles = cascade({ ...doc, css: css + "\n" + doc.css }, defaults);
+  const styles = cascade(doc, defaults, baseCss + "\n" + css);
   const vars = styles.root.vars;
   const read = (key: string) => resolve("var(--" + key + ")", vars);
   const colors: Styles = {};
@@ -82,7 +82,6 @@ export function cssTheme(data: Dict, doc: ReturnType<typeof readHtml>, o: Contex
   if (!("mono" in base) && table.mono === DEFAULT_THEME_CONTEXT.mono) delete table.mono;
   if (!("cornerRadius" in base) && table.cornerRadius === DEFAULT_THEME_CONTEXT.radius) delete table.cornerRadius;
   const copyright = footerBox(vars, "copyright"), pageNumber = footerBox(vars, "page-number");
-  const customFooter = Object.keys(vars).some(k => /^--(copyright|page-number)-(left|top|width|height|font-size|color|dark-color)$/.test(k));
   for (const [key, { box }] of Object.entries({ copyright, pageNumber })) {
     if (Object.keys(box).length) table.footer = { ...table.footer, [key]: { ...base.footer?.[key], ...box } };
   }
@@ -97,5 +96,5 @@ export function cssTheme(data: Dict, doc: ReturnType<typeof readHtml>, o: Contex
   });
   // HTML の本文は実測する。JSON 用の未使用レイアウトとは照合しない。
   const layoutWarns = layoutWarnings({ ...ctx.layouts, pageLayouts: {} });
-  return { name, pages, ctx: { ...ctx, layoutWarns }, styles, customFooter, copyright, pageNumber };
+  return { name, pages, ctx: { ...ctx, layoutWarns }, styles, copyright, pageNumber };
 }

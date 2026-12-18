@@ -1,6 +1,6 @@
 // リポジトリの skills/ を単一の圧縮バンドル（packages/cli/assets/skills.bundle）にまとめる。
 // skills/ を直したら回す: bun packages/cli/tools/gen_skills.ts
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { deflateRawSync } from "node:zlib";
 
@@ -41,11 +41,8 @@ if (import.meta.main) {
   const root = join(import.meta.dir, "../../..");
   const skillsDir = join(root, "skills");
   const themes = join(root, "packages/slides-html/src/themes");
-  // 既存原稿への暗黙の適用は配色だけ。配布する各テーマは単独で組めるようにする。
-  const base = readFileSync(join(themes, "base.css"), "utf8");
-  for (const file of readdirSync(themes).filter(f => f.endsWith(".css") && f !== "base.css")) {
-    const palette = readFileSync(join(themes, file), "utf8");
-    writeFileSync(join(skillsDir, "kumu-slides/examples/html", file), palette + "\n" + base);
+  for (const file of readdirSync(themes).filter(f => f.endsWith(".css"))) {
+    copyFileSync(join(themes, file), join(skillsDir, "kumu-slides/examples/html", file));
   }
   const out = join(root, "packages/cli/assets/skills.bundle");
   mkdirSync(dirname(out), { recursive: true });

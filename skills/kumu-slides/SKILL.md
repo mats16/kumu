@@ -10,7 +10,7 @@ Before planning or drafting any new material, follow [kumu-recipes selection](..
 
 Keep all pages in one UTF-8 `slides.html`. Each top-level `<section data-slide id="…">` is a page in source order. Keep existing IDs stable. Edit the source and linked CSS. The exported viewer is a separate file.
 
-Read [HTML slides](references/html-slides.md) for the supported markup, CSS, themes, icons, notes and Google conversion limits. For a new deck, copy one complete theme ([navy](examples/html/navy.css), [blue](examples/html/blue.css) or [white](examples/html/white.css)) beside the HTML as `theme.css`. Link it once. Use its built-in layout classes first, as in the [two-page deck](examples/html/slides.html). Keep shared adjustments in that file. Scope unusual geometry to the page ID. Preserve existing styles when editing. See [installation](references/install.md) if `kumu --version` is unavailable.
+Read [HTML slides](references/html-slides.md) for the supported markup, CSS, themes, icons, notes and Google conversion limits. Kumu applies [base.css](examples/html/base.css) automatically. Use its layout classes first, as in the [two-page deck](examples/html/slides.html). For a different palette, link [blue.css](examples/html/blue.css), [white.css](examples/html/white.css) or a local stylesheet containing just your overrides. Scope unusual geometry to the page ID. Preserve existing styles when editing. See [installation](references/install.md) if `kumu --version` is unavailable.
 
 ## Design a page
 

@@ -260,6 +260,9 @@ class FakeGoogle {
     } else if (k === "updateTextStyle" && v.style.fontFamily) {
       const e = this.els().find((x) => x.objectId === v.objectId);
       if (e?.shape) e.shape.text = { textElements: [{ textRun: { content: "\n", style: v.style } }] };
+    } else if (k === "updatePageElementTransform") {
+      const e = this.els().find((x) => x.objectId === v.objectId);
+      if (e) e.transform = v.transform;
     } else if (k === "updatePageElementAltText") {
       const e = this.els().find((x) => x.objectId === v.objectId);
       if (e) e.description = v.description;

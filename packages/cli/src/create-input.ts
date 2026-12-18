@@ -26,13 +26,9 @@ export function createInput(dir: string, input: NewInput, en: boolean): void {
 <head>
   <meta charset="utf-8">
   <title>${name}</title>
-  <style>
-    #cover { background: var(--inverse); color: var(--ON_INVERSE) }
-    #cover h1 { position: absolute; left: 80px; top: 280px; width: 1120px; min-height: 100px; font-size: 56px }
-  </style>
 </head>
 <body>
-  <section data-slide id="cover">
+  <section data-slide id="cover" class="dark cover">
     <h1 id="title">${name}</h1>
   </section>
 </body>

@@ -4,7 +4,7 @@
 
 - [kumu-recipes](../skills/kumu-recipes/SKILL.md) now owns recipe selection, correction review and dreaming. Update links to the former flow-builder recipe guide and review template. Record [recipe outcomes](../skills/kumu-recipes/references/feedback.md) with the feedback CLI and MCP tools. Refresh autonomous-deck and install dreaming separately to propose changes for approval.
 
-- HTML themes can [position and style generated copyright and page numbers](../skills/kumu-slides/references/html-slides.md#generated-footer). Existing CSS without footer variables retains its defaults. Adopting the updated presets can rebuild pages and detach comments on the next sync.
+- **Breaking (HTML slides).** Kumu automatically applies [base.css](../skills/kumu-slides/examples/html/base.css), including the navy palette, layout, typography and generated footer. Remove links to the former bundled navy.css after moving any edits to a [local stylesheet](../skills/kumu-slides/references/html-slides.md#css-themes). Blue and white now contain only overrides. Check custom block positions, line heights and footer clearance before sync. Changed pages can rebuild and lose comments.
 
 - MCP and Live track delegated assignments and results inside a step. The coordinator can retry one failed assignment and inspect previous results in the [journal](../skills/kumu-flow-builder/references/runs.md).
 

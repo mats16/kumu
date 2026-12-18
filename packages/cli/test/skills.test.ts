@@ -25,20 +25,21 @@ test("同梱した skills.bundle はリポジトリの skills/ と完全に一�
   }
 });
 
-test.each(["navy", "blue", "white"])("%s のテーマ 1 枚だけで同梱の HTML 見本を組める", name => {
+test.each(["navy", "blue", "white"])("%s の配色で同梱の HTML 見本を組める", name => {
   const files = readSkillBundle().get("kumu-slides")!.files;
   const dir = mkdtempSync(join(tmpdir(), "kumu-theme-"));
   try {
     const html = Buffer.from(files.get("examples/html/slides.html")!).toString();
     expect(html).not.toMatch(/<style| style=/);
     const path = join(dir, "slides.html");
-    writeFileSync(path, html.replace("blue.css", "theme.css"));
-    writeFileSync(join(dir, "theme.css"), files.get(`examples/html/${name}.css`)!);
+    const link = name === "navy" ? "" : `<link rel="stylesheet" href="${name}.css">`;
+    writeFileSync(path, html.replace('<link rel="stylesheet" href="blue.css">', link));
+    if (link) writeFileSync(join(dir, name + ".css"), files.get(`examples/html/${name}.css`)!);
     const lint = Bun.spawnSync([process.execPath, join(import.meta.dir, "../src/cli.ts"), "lint", path, "--brief"]);
     expect(lint.exitCode).toBe(0);
     expect(lint.stdout.toString().trim()).toBe("No findings");
 
-    writeFileSync(path, `<title>Routes</title><link rel="stylesheet" href="theme.css">
+    writeFileSync(path, `<title>Routes</title>${link}
       <section data-slide id="light" class="divider"><p class="chapter">01</p><h1>North</h1></section>
       <section data-slide id="dark" class="dark divider"><p class="chapter">02</p><h1>South</h1></section>`);
     const dividers = Bun.spawnSync([process.execPath, join(import.meta.dir, "../src/cli.ts"), "lint", path, "--brief"]);

@@ -77,39 +77,42 @@ export function hex(value: string): string {
   return fail("Use an opaque #RGB, #RRGGBB or rgb() color. Received " + value + ".");
 }
 
-export function cascade(doc: ReturnType<typeof readHtml>, defaults: Styles) {
+export function cascade(doc: ReturnType<typeof readHtml>, defaults: Styles, baseCss: string) {
   const { document } = parseHTML("<html><head></head><body>" + doc.pages.map(p => p.markup).join("") + "</body></html>");
   [document.documentElement, document.body].forEach((e, i) => Object.entries(doc.attrs[i]!).forEach(([k, v]) => e.setAttribute(k, v)));
-  const rules = new Map<Element, { rank: number; props: ReturnType<typeof declarations> }[]>();
-  let css = doc.css.replace(/\/\*[\s\S]*?\*\//g, "").trim();
-  while (css) {
-    const m = /^([^{}]+)\{([^{}]*)\}/.exec(css);
-    if (!m) fail("Invalid CSS. Use flat selector rules.");
-    const props = declarations(m[2]!);
-    for (let selector of m[1]!.split(",")) {
-      selector = selector.trim();
-      const low = selector === ":where(:root)";
-      if (low) selector = ":root";
-      if (!/^[\w. #*>:\[\]\s-]+$/.test(selector) || /:(?!root\b|first-child\b|last-child\b|only-child\b)|\[(?!data-slide\])/.test(selector))
-        fail("Unsupported CSS selector " + selector + ". Use classes, IDs and child or descendant selectors.");
-      const rank =
-        (selector.match(/#/g)?.length ?? 0) * 1000000 +
-        (selector.match(/[.\[:]/g)?.length ?? 0) * 1000 +
-        (selector.match(/(?:^|[\s>])[a-z]/gi)?.length ?? 0);
-      try {
-        document.querySelectorAll(selector).forEach(e => {
-          const list = rules.get(e) ?? [];
-          list.push({ rank: low ? 0 : rank, props });
-          rules.set(e, list);
-        });
-      } catch {
-        fail("Invalid CSS selector " + selector + ".");
+  const rules = new Map<Element, { layer: number; rank: number; props: ReturnType<typeof declarations> }[]>();
+  // 共通の詳細なセレクターも、原稿側では単純な指定で上書きできる。
+  for (const [layer, sheet] of [baseCss, doc.css].entries()) {
+    let css = sheet.replace(/\/\*[\s\S]*?\*\//g, "").trim();
+    while (css) {
+      const m = /^([^{}]+)\{([^{}]*)\}/.exec(css);
+      if (!m) fail("Invalid CSS. Use flat selector rules.");
+      const props = declarations(m[2]!);
+      for (let selector of m[1]!.split(",")) {
+        selector = selector.trim();
+        const low = selector === ":where(:root)";
+        if (low) selector = ":root";
+        if (!/^[\w. #*>:\[\]\s-]+$/.test(selector) || /:(?!root\b|first-child\b|last-child\b|only-child\b)|\[(?!data-slide\])/.test(selector))
+          fail("Unsupported CSS selector " + selector + ". Use classes, IDs and child or descendant selectors.");
+        const rank =
+          (selector.match(/#/g)?.length ?? 0) * 1000000 +
+          (selector.match(/[.\[:]/g)?.length ?? 0) * 1000 +
+          (selector.match(/(?:^|[\s>])[a-z]/gi)?.length ?? 0);
+        try {
+          document.querySelectorAll(selector).forEach(e => {
+            const list = rules.get(e) ?? [];
+            list.push({ layer, rank: low ? 0 : rank, props });
+            rules.set(e, list);
+          });
+        } catch {
+          fail("Invalid CSS selector " + selector + ".");
+        }
       }
+      css = css.slice(m[0].length).trimStart();
     }
-    css = css.slice(m[0].length).trimStart();
   }
   function style(e: Element, inherited: Styles) {
-    const entries = (rules.get(e) ?? []).sort((a, b) => a.rank - b.rank).flatMap(r => r.props);
+    const entries = (rules.get(e) ?? []).sort((a, b) => a.layer - b.layer || a.rank - b.rank).flatMap(r => r.props);
     entries.push(...declarations(e.getAttribute("style") ?? ""));
     const vars = { ...inherited };
     const local = new Map(entries.filter(([k]) => k.startsWith("--")));

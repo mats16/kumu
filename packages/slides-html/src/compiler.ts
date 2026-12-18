@@ -41,13 +41,11 @@ class HtmlBuilder extends SceneBuilder {
     this.note(sid, page.notes);
     const draft = this.draft(sid);
     if (m.background) draft.background = m.background;
-    if (m.footerStyles) {
-      const { copyright, pageNumber } = m.footerStyles;
-      draft.footerStyles = {
-        copyright: { fontSize: copyright.fontSize, color: copyright.color ?? draft.footColor! },
-        pageNumber: { fontSize: pageNumber.fontSize, color: pageNumber.color ?? draft.footColor! },
-      };
-    }
+    const { copyright, pageNumber } = m.footerStyles;
+    draft.footerStyles = {
+      copyright: { fontSize: copyright.fontSize, color: copyright.color ?? draft.footColor! },
+      pageNumber: { fontSize: pageNumber.fontSize, color: pageNumber.color ?? draft.footColor! },
+    };
     for (const [rule, msg, i] of m.warnings) this.warn(msg, formatOrigin(page.origins[i]!), this.slides.length, page.origins[i], rule);
     const frames = footerFrames(this.layoutDefs.footer);
     const visible = [...(this.theme.copyright ? [frames.copyright] : []), ...(this.slides.length > 1 ? [frames.pageNumber] : [])];

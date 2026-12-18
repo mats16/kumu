@@ -129,7 +129,7 @@ test("JSON のテキスト枠を HTML にして組み直しても座標・書式
   const r = shapeTextFrame(title.shapeType, title.rect),
     run = title.paragraphs[0]!.runs[0]!;
   const out = await html(
-    `<p style="position:absolute;left:${r.x / 0.75}px;top:${r.y / 0.75}px;width:${r.w / 0.75}px;height:${r.h / 0.75}px;font-size:${run.fontSize / 0.75}px;font-weight:${run.bold ? 700 : 400}">${run.text}</p>`,
+    `<p style="position:absolute;left:${r.x / 0.75}px;top:${r.y / 0.75}px;width:${r.w / 0.75}px;height:${r.h / 0.75}px;line-height:1.2;font-size:${run.fontSize / 0.75}px;font-weight:${run.bold ? 700 : 400}">${run.text}</p>`,
   );
   const actual = out.scene.pages[0]!.nodes[0]!;
   if (actual.kind !== "text") throw Error("テキストがない");
@@ -369,6 +369,37 @@ test("スタイルシートは原稿配下だけを読み、相対パスと記�
   expect(() => read("t.css", 'p{background:url("https://example.com")}')).toThrow();
 });
 
+test("共通の絶対配置はスライド直下だけに適用し、入れ子は縦に流す", async () => {
+  const doc = `<section data-slide id="p" class="body cover divider">
+    <section class="body"><h1>Title</h1><p class="row">Row</p><p class="result">Result</p>
+      <p class="meta">Meta</p><p class="chapter">Chapter</p></section>
+  </section>`;
+  const d = await prepareInput("/deck.html", { ...options, files: { "/deck.html": doc } });
+  expect(d.htmlPages![0]!.root.children[0]).toMatchObject({ style: { top: "180px" } });
+});
+
+test("本文中で共通クラス名を使ってもインラインにブロックの指定が付かない", async () => {
+  const doc = `<section data-slide id="p" class="dark cover">
+    <p class="body"><span class="lead">Lead</span> <b class="context">Context</b> <i class="card">Card</i></p>
+  </section>`;
+  const d = await prepareInput("/deck.html", { ...options, files: { "/deck.html": doc } });
+  expect(d.scene.pages[0]!.nodes[0]!.kind).toBe("text");
+  await expect(html('<p><span class="lead" style="line-height:1.2">X</span></p>')).rejects.toThrow(/line-height/);
+});
+
+test("差分だけのテーマで既定の配置を使い、組み込み配色と詳細なセレクターを上書きできる", async () => {
+  const doc = '<meta name="kumu-theme" content="blue"><link rel="stylesheet" href="red.css">' +
+    page('<h1>Title</h1><p class="body">Body</p>');
+  const d = await prepareInput("/deck.html", { ...options, files: {
+    "/deck.html": doc,
+    "/red.css": ":root{--accent:#dc2626;--title-font-size:36px;--content-left:48px}h1{top:50px}",
+  } });
+  expect(d.themeCtx.palette).toMatchObject({ HYPERLINK: "DC2626", DARK1: "0A4783" });
+  const [title, body] = d.htmlPages![0]!.root.children;
+  expect(title).toMatchObject({ style: { top: "50px", "font-size": "36px" }, children: [{ style: { color: "#0C559B" } }] });
+  expect(body).toMatchObject({ style: { left: "48px", top: "180px", "font-size": "24px" } });
+});
+
 test("CSS の変数と同値の固定色を区別し、マスター・字幅・角丸・箇条書きに反映する", async () => {
   const css = ":root{--custom:#123456;--accent:var(--custom);--background:#ffffff;--corner-radius:calc(8px + 4px);--accent-2:#56789a}";
   const doc =
@@ -453,7 +484,7 @@ test("表の行グループも検証し、行の背景と表の指定高を共�
     await expect(html(`<table><tr><td style="${style}">A</td></tr></table>`)).rejects.toThrow(/Unsupported/);
   }
   for (const size of ["height", "min-height"]) {
-    const d = await html(`<table style="${size}:160px"><tbody style="background:blue"><tr style="background:var(--inverse);color:white"><td>A</td></tr><tr><td>B</td></tr></tbody></table>`);
+    const d = await html(`<table style="${size}:160px"><tbody style="background:blue"><tr style="background:var(--inverse);color:white"><td style="background:transparent">A</td></tr><tr><td style="background:transparent">B</td></tr></tbody></table>`);
     const table = d.scene.pages[0]!.nodes[0]!;
     if (table.kind !== "table") throw Error("表がない");
     expect(table.rowHeights).toEqual([60, 60]);
@@ -466,7 +497,7 @@ test("表の行グループも検証し、行の背景と表の指定高を共�
 
 test("親で解決した変数、空白と固定行高を継承し、枠線の色の役割を保つ", async () => {
   const d = await html('<article style="--x:blue;--y:var(--x);--frame:2px solid var(--accent);white-space:pre-wrap;line-height:30px"><p style="--x:red;color:var(--y);border:var(--frame)">A   B\nC</p><pre style="white-space:normal">A   B</pre><p><span style="font-size:40px">Text</span></p></article>');
-  const [box, p, pre, last] = d.scene.pages[0]!.nodes;
+  const [box, p, , pre, last] = d.scene.pages[0]!.nodes;
   if (box?.kind !== "shape" || p?.kind !== "text" || pre?.kind !== "text" || last?.kind !== "text") throw Error("段落がない");
   expect(box.stroke?.color.role).toBe("HYPERLINK");
   expect(p.paragraphs[0]!.runs[0]).toMatchObject({ text: "A   B\vC", color: { hex: "0000FF" } });
@@ -521,7 +552,7 @@ test("空セル、改行だけの段落、保持する空白も指定された�
     const blank = await html(`<p style="white-space:pre-wrap">${space}</p><p>B</p>`);
     const next = blank.htmlPages![0]!.root.children[1];
     if (!next || typeof next === "string") throw Error("次の段落がない");
-    expect(parseFloat(next.style.top!)).toBeCloseTo(28.8);
+    expect(parseFloat(next.style.top!)).toBeCloseTo(33.6);
   }
 });
 
@@ -554,7 +585,7 @@ test("改行しない空白と全角空白の段落は span の有無によら�
     const d = await html(`<p>Before</p><p>${space}</p><p>After</p>`);
     const next = d.htmlPages![0]!.root.children[2]!;
     if (typeof next === "string") throw Error("段落がない");
-    expect(parseFloat(next.style.top!)).toBeCloseTo(space.includes("\t") ? 28.8 : 57.6);
+    expect(parseFloat(next.style.top!)).toBeCloseTo(space.includes("\t") ? 33.6 : 67.2);
   }
 });
 
@@ -565,7 +596,7 @@ test("同じ行に収まる語は書式や改行しない空白の位置で分�
   const blank = await html('<p><span>  </span></p><p><b><i> </i></b></p><p><span style="white-space:pre-wrap">  </span></p>');
   const heights = blank.htmlPages![0]!.root.children.slice(0, 3).map(c => typeof c === "string" ? -1 : parseFloat(c.style.height!));
   expect(heights.slice(0, 2)).toEqual([0, 0]);
-  expect(heights[2]).toBeCloseTo(28.8);
+  expect(heights[2]).toBeCloseTo(33.6);
 });
 
 test("細い角丸の塗り付き枠でも各部品の幅と高さを正に保つ", async () => {
@@ -604,7 +635,7 @@ test("HTML の初回組版で指定したテーマとフォント保存先を使
 });
 
 test("空行の高さは別の行の大きい文字に影響されない", async () => {
-  const d = await html('<p style="height:132px">Small<br><br><span style="font-size:60px">Big</span></p>');
+  const d = await html('<p style="height:132px;line-height:1.2">Small<br><br><span style="font-size:60px">Big</span></p>');
   const { metrics } = await encodeWithFonts(d, fontsCacheDir());
   const p = encodePreparedDeck(d, metrics).resolved.pages[0]!.nodes[0];
   if (p?.kind !== "text") throw Error("本文がない");
@@ -620,7 +651,7 @@ test("改行禁止文字を含む語とキリル文字の語を途中で分け�
 
 test("末尾の空行を閉じる改行の書式を残し、書き出しに余分な行を増やさない", async () => {
   for (const [css, tail] of [["", "<br><br>"], ["white-space:pre-wrap", "\n\n"]] as const) {
-    const d = await html(`<p style="height:102px;${css}"><span style="font-size:60px">Big</span>${tail}</p>`);
+    const d = await html(`<p style="height:102px;line-height:1.2;${css}"><span style="font-size:60px">Big</span>${tail}</p>`);
     const { loaded, metrics } = await encodeWithFonts(d, fontsCacheDir());
     const p = encodePreparedDeck(d, metrics).resolved.pages[0]!.nodes[0];
     if (p?.kind !== "text") throw Error("本文がない");
@@ -788,12 +819,12 @@ test("項目内の大きな文字に合わせて丸と本文の間を空ける",
 
 test("単独の項目と結合したリストで丸との重なりを検出し、字下げの空白は除く", async () => {
   const overlaps = async (items: string, left: number, top: number) => {
-    const d = await html(`<ul>${items}</ul><p style="position:absolute;left:${left}px;top:${top}px;width:24px;font-size:12px">字</p>`);
+    const d = await html(`<ul style="line-height:1.2">${items}</ul><p style="position:absolute;left:${left}px;top:${top}px;width:24px;font-size:12px">字</p>`);
     const { loaded, metrics } = await encodeWithFonts(d, fontsCacheDir());
     const { diagnostics } = await lintDeck(loaded, { copyright: options.copyright, metrics });
     return diagnostics.filter(d => d.rule === "html/text-overlap");
   };
-  const pair = "<li>甲</li><li>乙</li>";
+  const pair = '<li style="margin-bottom:0">甲</li><li>乙</li>';
   expect(await overlaps(pair, 13, 28.8)).toHaveLength(1);
   expect(await overlaps("<li>甲</li>", 13, 0)).toHaveLength(1);
   expect(await overlaps(pair, 26, 28.8)).toHaveLength(0);
@@ -804,7 +835,7 @@ test("CSS のフッターは HTML、画像、Google の本文・マスターと�
     --copyright-left: 80px; --copyright-top: 620px; --copyright-width: 640px;
     --copyright-font-size: 20px; --copyright-color: #005522; --copyright-dark-color: #EEFFBB;
     --page-number-left: 900px; --page-number-top: 596px; --page-number-width: 120px;
-    --page-number-height: 32px; --page-number-font-size: 24px; --page-number-color: #FF8855;
+    --page-number-height: 32px; --page-number-font-size: 24px; --page-number-dark-color: #FF8855;
   }`;
   const body = '<p style="position:absolute;left:920px;top:596px;width:90px;height:42px;font-size:20px">Test</p>';
   const source = `<link rel="stylesheet" href="theme.css">${page(body)}<section data-slide id="two" style="background:var(--inverse)">${body}</section>`;

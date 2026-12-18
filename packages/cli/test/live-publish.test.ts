@@ -243,9 +243,10 @@ test("ノートと説明の反映を知らせ、並べ替えでは移動前の�
 });
 
 test("ノートの取得中に共同編集でページが増えたら、差分の確認と更新をやり直す", async () => {
-  const { client, state, writes } = google();
+  const { client, state, writes, pages } = google();
   const { file, post } = await start(client, { deck: existing, content: '<aside data-notes>話すこと</aside>'  });
   const { loaded } = await loadDeckWithFonts(file, { company: "Acme" }, fontsCacheDir());
+  Object.assign(pages, loaded.pages);
   const { hashes } = indexPageRequests(loaded.deck, loaded.requests);
   state.slides = loaded.deck.slides.map(id => ({ objectId: id + "h" + hashes[id] }));
   const send = client.fetch;
@@ -283,7 +284,7 @@ test("テーマを省略した原稿でも保存先の別テーマで組み直�
   const changes = JSON.parse(writes[0]!).requests.flatMap((r: any) => r.updatePageElementTransform ?? []);
   expect(changes).toHaveLength(2);
   for (const change of changes)
-    expect(change.transform).toMatchObject({ translateX: Math.round(11.73 * 914400), translateY: Math.round(7.18 * 914400) });
+    expect(change.transform).toMatchObject({ translateX: 1124 * 9525, translateY: 688 * 9525 });
 });
 
 test("組版中の保存で、表示したページや保存先に後から読んだ原稿の版を付けない", async () => {

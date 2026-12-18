@@ -417,9 +417,9 @@ export async function layout(
     const raw = lum(background.hex) < 0.18 && vars[dark] ? vars[dark] : vars[name];
     return raw ? paint(root, raw, vars) : undefined;
   };
-  const footerStyles = theme.customFooter ? {
+  const footerStyles = {
     copyright: { fontSize: theme.copyright.fontSize, color: footerColor("copyright") },
     pageNumber: { fontSize: theme.pageNumber.fontSize, color: footerColor("page-number") },
-  } : undefined;
+  };
   return { view, nodes, warnings, textBounds, background, footerStyles };
 }

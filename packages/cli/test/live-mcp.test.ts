@@ -16,10 +16,12 @@ test("MCP は Live を起動せず、旧バージョンの Live が残っても�
   const state = join(home, "state/live.json");
   const token = "old-live-token";
   let connections = 0;
+  let accepted: (() => void) | undefined, respond: (() => void) | undefined;
   const old = createServer(socket => {
     connections++;
     socket.once("data", nonce => {
-      socket.end("salt " + proof(token, "server:" + nonce.toString().trim() + "salt") + "\n");
+      respond = () => socket.end("salt " + proof(token, "server:" + nonce.toString().trim() + "salt") + "\n");
+      accepted?.();
     });
   });
   await new Promise<void>(resolve => old.listen(0, "127.0.0.1", resolve));
@@ -45,14 +47,24 @@ test("MCP は Live を起動せず、旧バージョンの Live が残っても�
           expect(closing).toMatchObject({ isError: true });
           if (stale) {
             expect(readFileSync(state, "utf8")).toBe(saved);
-            const opening = await client.callTool({ name: "live_open", arguments: { file: "slide.html" } });
-            expect(opening).toMatchObject({ isError: true, content: [{ type: "text", text: expect.stringContaining("Live is running kumu 0.9.1") }] });
-            expect((await client.callTool({ name: "workflow_schema", arguments: {} })).isError).not.toBe(true);
+            for (let attempt = 0; attempt < 2; attempt++) {
+              const handshake = new Promise<void>(resolve => { accepted = resolve; });
+              const opening = client.callTool({ name: "live_open", arguments: { file: "slide.html" } });
+              await handshake;
+              try {
+                const listing = await client.callTool({ name: "live_list", arguments: {} }, undefined, { timeout: 1000 });
+                expect(listing.content).toEqual([{ type: "text", text: "[]" }]);
+                const closing = await client.callTool({ name: "live_close", arguments: { sessionId: crypto.randomUUID() } }, undefined, { timeout: 1000 });
+                expect(closing).toMatchObject({ isError: true, content: [{ type: "text", text: expect.stringContaining("Open the file with live_open") }] });
+              } finally { respond!(); }
+              expect(await opening).toMatchObject({ isError: true, content: [{ type: "text", text: expect.stringContaining("Live is running kumu 0.9.1") }] });
+              expect((await client.callTool({ name: "workflow_schema", arguments: {} })).isError).not.toBe(true);
+            }
           } else expect(existsSync(state)).toBe(false);
         } finally { await client.close(); }
       }
     }
-    expect(connections).toBe(2);
+    expect(connections).toBe(4);
   } finally {
     await new Promise<void>(resolve => old.close(() => resolve()));
     rmSync(cwd, { recursive: true, force: true });

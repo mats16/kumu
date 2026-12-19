@@ -4,7 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -163,6 +163,8 @@ import type { BuiltinElementJson } from "${entry}";
       assert.ok(!res.isError, res.content[0].text);
       return JSON.parse(res.content[0].text);
     };
+    assert.ok(!existsSync(join(searchEnv.KUMU_HOME, "state/live.json")));
+    assert.deepEqual(await call("live_list", {}), []);
     assert.deepEqual(await call("recipes_list", {}), menu);
     assert.deepEqual(await call("feedback_stats", {}), { runs: 0, groups: [] });
     assert.deepEqual(JSON.parse(run("npx", ["--no-install", "kumu", "feedback", "list"], { env: searchEnv })),
@@ -201,7 +203,16 @@ import type { BuiltinElementJson } from "${entry}";
     const revised = await call("workflow_status", { runId });
     assert.deepEqual(revised.ready, ["check"]);
     assert.equal(revised.states.issues.status, "done");
-  } finally { await mcp.close(); }
+    assert.ok(!existsSync(join(searchEnv.KUMU_HOME, "state/live.json")));
+    writeFileSync(join(d, "preview.html"), '<section data-slide id="one"><h1>Preview</h1></section>');
+    const preview = await call("live_open", { file: "preview.html" });
+    assert.ok((await fetch(preview.url)).ok);
+    await call("live_close", { sessionId: preview.sessionId });
+  } finally {
+    await mcp.close();
+    const state = join(searchEnv.KUMU_HOME, "state/live.json");
+    if (existsSync(state)) process.kill(JSON.parse(readFileSync(state, "utf8")).pid);
+  }
   assert.deepEqual(skillsRes.skills, ["kumu-canvas", "kumu-core", "kumu-docs", "kumu-flow-builder", "kumu-recipes", "kumu-slides", "kumu-slides-composers"]);
   assert.ok(files.includes("skills/kumu-flow-builder/SKILL.md"));
   assert.ok(files.includes("skills/kumu-flow-builder/examples/deck-workflow.md"));

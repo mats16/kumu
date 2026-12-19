@@ -11,6 +11,66 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { proof, readLine } from "../src/live/relay.ts";
 import { CHROME, openChrome, firstSession, japaneseHome, liveEvents, ROOT, startLive } from "./live-server.ts";
 
+test("MCP は Live を起動せず、旧バージョンの Live が残ってもローカルツールを使える", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kumu-mcp-standalone-")), home = japaneseHome(cwd);
+  const state = join(home, "state/live.json");
+  const token = "old-live-token";
+  let connections = 0;
+  let accepted: (() => void) | undefined, respond: (() => void) | undefined;
+  const old = createServer(socket => {
+    connections++;
+    socket.once("data", nonce => {
+      respond = () => socket.end("salt " + proof(token, "server:" + nonce.toString().trim() + "salt") + "\n");
+      accepted?.();
+    });
+  });
+  await new Promise<void>(resolve => old.listen(0, "127.0.0.1", resolve));
+  try {
+    for (const channel of [false, true]) {
+      for (const stale of [false, true]) {
+        mkdirSync(join(home, "state"), { recursive: true });
+        const saved = JSON.stringify({ port: (old.address() as { port: number }).port, token, version: "0.9.1", pid: process.pid });
+        if (stale) writeFileSync(state, saved);
+        else rmSync(state, { force: true });
+        const client = new Client({ name: "standalone-test", version: "1" });
+        try {
+          await client.connect(new StdioClientTransport({ command: process.execPath,
+            args: [join(ROOT, "packages/cli/src/cli.ts"), "mcp", ...(channel ? ["--claude-channel"] : [])],
+            cwd, env: { KUMU_HOME: home },
+          }));
+          expect((await client.listTools()).tools.some(t => t.name === "workflow_schema")).toBe(true);
+          expect((await client.callTool({ name: "workflow_schema", arguments: {} })).isError).not.toBe(true);
+          expect((await client.callTool({ name: "recipes_list", arguments: {} })).isError).not.toBe(true);
+          expect(await client.listResources()).toMatchObject({ resources: [] });
+          expect((await client.callTool({ name: "live_list", arguments: {} })).content).toEqual([{ type: "text", text: "[]" }]);
+          const closing = await client.callTool({ name: "live_close", arguments: { sessionId: crypto.randomUUID() } });
+          expect(closing).toMatchObject({ isError: true });
+          if (stale) {
+            expect(readFileSync(state, "utf8")).toBe(saved);
+            for (let attempt = 0; attempt < 2; attempt++) {
+              const handshake = new Promise<void>(resolve => { accepted = resolve; });
+              const opening = client.callTool({ name: "live_open", arguments: { file: "slide.html" } });
+              await handshake;
+              try {
+                const listing = await client.callTool({ name: "live_list", arguments: {} }, undefined, { timeout: 1000 });
+                expect(listing.content).toEqual([{ type: "text", text: "[]" }]);
+                const closing = await client.callTool({ name: "live_close", arguments: { sessionId: crypto.randomUUID() } }, undefined, { timeout: 1000 });
+                expect(closing).toMatchObject({ isError: true, content: [{ type: "text", text: expect.stringContaining("Open the file with live_open") }] });
+              } finally { respond!(); }
+              expect(await opening).toMatchObject({ isError: true, content: [{ type: "text", text: expect.stringContaining("Live is running kumu 0.9.1") }] });
+              expect((await client.callTool({ name: "workflow_schema", arguments: {} })).isError).not.toBe(true);
+            }
+          } else expect(existsSync(state)).toBe(false);
+        } finally { await client.close(); }
+      }
+    }
+    expect(connections).toBe(4);
+  } finally {
+    await new Promise<void>(resolve => old.close(() => resolve()));
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}, 15_000);
+
 test("Claude の会話 ID とツール結果を照合し、別の会話や曖昧な履歴を表示しない", async () => {
   const cwd = realpathSync.native(mkdtempSync(join(tmpdir(), "kumu-history-"))), home = japaneseHome(cwd);
   const config = join(cwd, "config"), project = join(config, "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"));
@@ -27,6 +87,7 @@ test("Claude の会話 ID とツール結果を照合し、別の会話や曖昧
       env: { KUMU_HOME: home, CLAUDE_CONFIG_DIR: profile, CLAUDE_CODE_SESSION_ID: claudeSessionId ?? "" },
     }));
     const result = await client.callTool({ name: "live_open", arguments: { file }, _meta: { "claudecode/toolUseId": toolId } });
+    expect(result.isError, JSON.stringify(result.content)).not.toBe(true);
     const { url, sessionId } = JSON.parse((result.content as { text: string }[])[0]!.text);
     const { previewId } = await firstSession(url);
     const endpoint = new URL("/api" + new URL(url).pathname + "/history", url);
@@ -110,12 +171,12 @@ test("Channels は接続と原稿ごとに通知を分け、同じ指示を一�
       await client.connect(new StdioClientTransport({
         command: process.execPath, args: [join(ROOT, "packages/cli/src/cli.ts"), "mcp", "--claude-channel"], cwd, env: { KUMU_HOME: home },
       }));
-      pid = JSON.parse(readFileSync(join(home, "state/live.json"), "utf8")).pid;
       expect(client.getServerCapabilities()?.experimental?.["claude/channel"]).toEqual({});
       expect((await client.listTools()).tools.some(t => t.name === "live_wait" || t.name === "live_ack")).toBe(false);
     }
     const [a, b] = clients;
     const board = await open(a, "board.json"), other = await open(b, "board.json");
+    pid = JSON.parse(readFileSync(join(home, "state/live.json"), "utf8")).pid;
     expect(other.url).not.toBe(board.url);
     expect(await open(a, "board.json")).toMatchObject({ reused: true, url: board.url });
     const slide = await open(a, "slide.html"), doc = await open(b, "doc.md");
@@ -163,9 +224,9 @@ test.skipIf(!existsSync(CHROME))("Live のチャット欄から画像付きの�
     await client.connect(new StdioClientTransport({
       command: process.execPath, args: [join(ROOT, "packages/cli/src/cli.ts"), "mcp", "--claude-channel"], cwd, env: { KUMU_HOME: home },
     }));
-    pid = JSON.parse(readFileSync(join(home, "state/live.json"), "utf8")).pid;
     const opened = await client.callTool({ name: "live_open", arguments: { file: "slide.html" } });
     const { url, sessionId } = JSON.parse((opened.content as { text: string }[])[0]!.text);
+    pid = JSON.parse(readFileSync(join(home, "state/live.json"), "utf8")).pid;
     await chrome.open(url);
     await chrome.until('!!document.querySelector(".live-chat-toggle")', "チャットがない");
     await chrome.click(".live-chat-toggle");
@@ -212,6 +273,8 @@ test("同時起動した MCP と CLI が一つの Live を共有し、別原稿�
     await Promise.all([a!, b!].map(client => client.connect(new StdioClientTransport({
       command: process.execPath, args: [join(ROOT, "packages/cli/src/cli.ts"), "mcp"], cwd, env: { KUMU_HOME: home },
     }))));
+    expect(existsSync(state)).toBe(false);
+    const [first, second] = await Promise.all([a!, b!].map(c => call(c, "live_open", { file: "a.json" })));
     const info = JSON.parse(readFileSync(state, "utf8"));
     pid = info.pid;
     if (process.platform !== "win32") expect(statSync(state).mode & 0o777).toBe(0o600);
@@ -219,7 +282,6 @@ test("同時起動した MCP と CLI が一つの Live を共有し、別原稿�
     const transport = new StreamableHTTPClientTransport(new URL(info.url), { requestInit: { headers: { authorization: "Bearer " + info.token } } });
     await http!.connect(transport);
     expect((await http!.listTools()).tools.map(t => t.name)).toContain("live_open");
-    const [first, second] = await Promise.all([a!, b!].map(c => call(c, "live_open", { file: "a.json" })));
     expect(first.sessionId).toBe(second.sessionId);
     expect(first.reused).not.toBe(second.reused);
     const other = await call(http!, "live_open", { file: join(cwd, "b.json") });

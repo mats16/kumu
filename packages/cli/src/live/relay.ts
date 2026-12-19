@@ -87,7 +87,7 @@ async function attach(argv: string[], docs: boolean) {
   return socket;
 }
 
-export async function relay(argv: string[], args: Args, docs: boolean) {
+export async function connectHost(argv: string[], args: Args, docs: boolean) {
   const port = one(args, "--port") ?? "0";
   if (!Number.isInteger(+port) || +port < 0 || +port > 65535) throw new KumuError("--port must be an integer from 0 to 65535");
   let socket = await attach(argv, docs);
@@ -108,12 +108,11 @@ export async function relay(argv: string[], args: Args, docs: boolean) {
     } finally { child.stderr.destroy(); }
   }
   if (!socket) throw new KumuError("Live did not start within 20 seconds. Check KUMU_HOME and retry.");
-  if (argv[0] === "mcp") {
-    socket.pipe(process.stdout);
-    process.stdin.pipe(socket);
-    socket.on("close", () => process.stdin.pause());
-    return;
-  }
+  return socket;
+}
+
+export async function relay(argv: string[], args: Args, docs: boolean) {
+  const socket = await connectHost(argv, args, docs);
   const { createInterface } = await import("node:readline");
   for await (const line of createInterface({ input: socket })) {
     const { error, url, file, next, warnings } = JSON.parse(line);

@@ -4,7 +4,7 @@ import type { readHtml } from "./source.ts";
 
 export type Styles = Record<string, string>;
 const fields = new Set(
-  "position left top width height min-height margin padding border border-radius background background-color color font font-size font-weight font-family font-style line-height text-align text-decoration display box-sizing white-space fill stroke stroke-width stroke-dasharray rx ry".split(
+  "position left top width height min-height margin padding border border-radius background background-color color font font-size font-weight font-family font-style line-height text-align align-content align-items align-self gap text-decoration display box-sizing white-space fill stroke stroke-width stroke-dasharray rx ry".split(
     " ",
   ),
 );
@@ -148,8 +148,10 @@ export function cascade(doc: ReturnType<typeof readHtml>, defaults: Styles, base
         values[k] = val;
       }
     }
-    if (values.display && !["block", "inline"].includes(values.display))
+    if (values.display && !["block", "inline", "flex"].includes(values.display))
       fail("Unsupported display: " + values.display + ". Use absolute parts with vertical flow inside.");
+    if (values.display !== "flex" && (values.gap || values["align-items"]))
+      fail("Set gap and align-items on the display:flex icon card only.");
     if (values["box-sizing"] && values["box-sizing"] !== "border-box") fail("Use box-sizing: border-box.");
     if (e.hasAttribute("hidden") || e.hasAttribute("data-raster")) fail("Remove hidden or data-raster. Use an SVG or PNG for decoration.");
     return { vars, raw, values };

@@ -2,6 +2,10 @@
 
 ## Next release notes
 
+- HTML slides support [icon cards](../skills/kumu-slides/references/html-slides.md#icon-cards) with `display:flex`. Set `align-self:flex-start` on the icon to align it with the first line while keeping the text vertically centered. A text-only label supports `align-content:center`.
+
+- HTML slides group filled or bordered boxes with their contents in Google Slides. This changes page hashes and can rebuild affected pages and detach comments. Review `plan` before applying. [Diagram arrows](../skills/kumu-slides/references/html-slides.md#diagram-boxes-and-arrows) can now route between named boxes. Lint checks row consistency, source clearance and connector placement.
+
 - [kumu-recipes](../skills/kumu-recipes/SKILL.md) now owns recipe selection, correction review and dreaming. Update links to the former flow-builder recipe guide and review template. Record [recipe outcomes](../skills/kumu-recipes/references/feedback.md) with the feedback CLI and MCP tools. Refresh autonomous-deck and install dreaming separately to propose changes for approval.
 
 - **Breaking (HTML slides).** Kumu automatically applies [base.css](../skills/kumu-slides/examples/html/base.css), including the navy palette, layout, typography and generated footer. Remove links to the former bundled navy.css after moving any edits to a [local stylesheet](../skills/kumu-slides/references/html-slides.md#css-themes). Blue and white now contain only overrides. Check custom block positions, line heights and footer clearance before sync. Changed pages can rebuild and lose comments.

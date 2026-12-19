@@ -93,6 +93,9 @@ Diagnostics with `estimate: true` are predictions. Confirm in the image that the
 | `layout/contrast` (text and background too close) | Choose contrasting CSS `color` and `background` values. |
 | `layout/text-on-image` (text on an image is hard to read) | Move text off the image or put it on a solid background. |
 | `layout/off-page` (outside the page) | Check `left`, `top`, `width` and `height` against the 1280 × 720 page. |
+| `html/row-height`, `html/row-icon` | Check the one box that differs in a top-aligned row of three or more. Compare icon insets and whether text begins below or beside the icon. |
+| `html/source-overlap` | Shorten or move the box above the source row, even if it clears the visible source text. |
+| `html/arrow-mid`, `html/arrow-clearance` | Check straight connectors more than 2px off center and lines within 6px of boxes. Use [data-arrow](html-slides.md#diagram-boxes-and-arrows) for automatic routing. |
 | `layout/arrow-mid`, `layout/axis-near` (arrows out of place) | Align the endpoints with their intended targets. |
 | `layout/box-padding` (text too close to the edge of a filled box) | Increase `padding` or shorten the text |
 | `layout/orphan-line` (1–2 characters alone on the last line) | Rephrase the sentence, insert `<br>` at a natural break or widen the column. |

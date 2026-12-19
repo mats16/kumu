@@ -8,6 +8,7 @@ import type { Rect } from "@kumu/slides-core/spec/geometry";
 import { tokens, type cssTheme } from "./theme.ts";
 import { fail, hex, px, resolve, type Styles } from "./css.ts";
 import { collapsible, inline, paragraph, typography, type Style } from "./text.ts";
+import { diagram, svgLines } from "./diagram.ts";
 import { asset, decoration, gradient } from "./decoration.ts";
 
 const pt = (x: number) => roundHalfEven(x * 0.75, 4);
@@ -32,6 +33,8 @@ export async function layout(
   }
   const nodes: SceneNode<"estimated">[] = [],
     warnings: [HtmlRule, string, number][] = [];
+  const figure = diagram(warnings);
+  const arrows: { e: Element; view: HtmlPart; color: string }[] = [];
   const textBounds: Record<string, Rect[]> = {};
   const itemHeights = new Map<string, number>();
   const literals = new Set<string>();
@@ -113,12 +116,39 @@ export async function layout(
     });
   }
   let background = colors.BACKGROUND!;
-  async function walk(e: Element, parent: Style, x0: number, y0: number, available: number, depth: number, previousBottom = 0) {
+  async function walk(e: Element, parent: Style, x0: number, y0: number, available: number, depth: number, previousBottom = 0, inCopy = false) {
     const tag = e.localName,
       s = childStyle(e, parent),
       v = s.values;
     const warn = (rule: HtmlRule, msg: string) => warnings.push([rule, msg, index(e)]);
     const len = (k: string) => px(v[k] ?? "0");
+    const hasText = Array.from(e.children).some(inline) || Array.from(e.childNodes).some(n =>
+      n.nodeType === 3 && (s.whiteSpace === "pre-wrap" && !e.children.length ? n.textContent : n.textContent?.replace(collapsible, "")));
+    const flex = v.display === "flex";
+    if (flex && (!depth || hasText || !/^(div|article|section|aside|header|footer|main|figure)$/.test(tag) ||
+      e.children.length !== 2 || !e.children[0]!.hasAttribute("data-icon")))
+      fail("Unsupported display:flex. Use one img with data-icon followed by one text block.");
+    if (flex && v["align-items"] && !["center", "flex-start"].includes(v["align-items"]))
+      fail("Use align-items: center or flex-start on the icon card.");
+    const self = v["align-self"];
+    if (self && (parent.values.display !== "flex" || !e.hasAttribute("data-icon") || !["center", "flex-start"].includes(self)))
+      fail("Use align-self: center or flex-start only on the img with data-icon in a display:flex card.");
+    if ((flex || inCopy || parent.values.display === "flex") && v["align-content"])
+      fail("Set align-items on the icon card instead of align-content on individual items.");
+    if (inCopy && (flex || v.height || v["min-height"] || v.background || v.border ||
+      !/^(div|p|h[1-6])$/.test(tag)))
+      fail("Use a text block with automatic height inside the icon card. Put the fill and border on the card.");
+    const centered = v["align-content"] === "center";
+    if (v["align-content"] && !centered && v["align-content"] !== "start")
+      fail("Use align-content: center or start on a text label.");
+    if (centered && (!hasText || tag === "li" || tag === "img" || tag === "svg" || tag === "table" || e.hasAttribute("data-arrow")))
+      fail("Use align-content: center on a block with direct text and inline formatting.");
+    if (e.hasAttribute("data-arrow")) {
+      const view = part("img", { position: "absolute" });
+      view.source = source(e);
+      arrows.push({ e, view, color: s.ink.color.hex });
+      return { view, advance: 0, bottom: 0, placed: true };
+    }
     if (depth > 1 && ((v.position && v.position !== "static") || v.left || v.top)) fail("Use vertical flow inside each slide part.");
     if (
       depth === 1 &&
@@ -149,6 +179,8 @@ export async function layout(
       mt = len("margin-top"),
       mr = len("margin-right"),
       mb = len("margin-bottom");
+    if (parent.values.display === "flex" && (ml || mt || mr || mb || len("padding-top") || len("padding-bottom")))
+      fail("Use gap and card padding to position the icon and its text block together.");
     // 隣り合う兄弟の上下マージンはブラウザが相殺する。前の下余白は加算済み。
     const overlap = Math.min(Math.max(previousBottom, 0), Math.max(mt, 0)) + Math.max(Math.min(previousBottom, 0), Math.min(mt, 0));
     const x = x0 + ml + len("left"),
@@ -168,6 +200,7 @@ export async function layout(
         : media && e.hasAttribute("width")
           ? Number(e.getAttribute("width"))
           : available - ml - mr;
+    if (parent.values.display === "flex" && w > available) fail("Fit both items within the icon card width.");
     const fixed = !depth ? 720 : v.height ? len("height") : media ? Number(e.getAttribute("height")) : undefined;
     const inner = w - l - r;
     if (!(inner > 0) || !Number.isFinite(w) || w > 16384 || (fixed !== undefined && (!Number.isFinite(fixed) || fixed < 0)))
@@ -193,7 +226,46 @@ export async function layout(
     if (tag === "ol") fail("Use unordered lists or write explicit numbers in paragraphs.");
     const at = nodes.length;
     let content = 0;
-    if (media) {
+    if (flex) {
+      const icon = e.children[0]!, copy = e.children[1]!;
+      const gap = len("gap");
+      if (gap < 0) fail("Use a non-negative gap on the icon card.");
+      const iconIndex = figure.icons.length;
+      const image = await walk(icon, s, x + l, y + t, inner, depth + 1);
+      const iconBox = figure.icons[iconIndex]!;
+      const column = iconBox.w + gap;
+      if (column >= inner) fail("Give the icon a width and leave space for the text after the gap.");
+      const body = await walk(copy, s, x + l + column, y + t, inner - column, depth + 1, 0, true);
+      const first = nodes[at + 1];
+      const line = first?.kind === "text" && textBounds[first.id]?.[0];
+      if (!line) fail("Add text to the block after the icon.");
+      const start = v["align-items"] === "flex-start";
+      const height = Math.max(fixed ?? 0, len("min-height")) - t - b;
+      const firstCenter = line[1] - y - t + line[3] / 2;
+      // 本文の位置はアイコン側の指定で変えない。余白が足りないときはアイコンを上端で止める。
+      const offsets = (textTop: number) => {
+        const first = Math.max(0, textTop + firstCenter - image.advance / 2);
+        const center = Math.max(0, textTop + body.advance / 2 - image.advance / 2);
+        return { textTop, iconTop: iconBox.firstLine ? first : center, gap: center - first };
+      };
+      const top = offsets(Math.max(0, image.advance / 2 - firstCenter));
+      const middle = offsets((Math.max(height, image.advance, body.advance) - body.advance) / 2);
+      const { textTop, iconTop } = start ? top : middle;
+      content = Math.max(iconTop + image.advance, textTop + body.advance);
+      view.style.display = "flex";
+      image.view.style["margin-top"] = iconTop + "px";
+      body.view.style["margin-top"] = textTop + "px";
+      body.view.style["margin-left"] = gap + "px";
+      view.children = [image.view, body.view];
+      figure.icons[iconIndex] = { ...iconBox, y: iconBox.y + iconTop, anchors: { start, top: top.gap, middle: middle.gap } };
+      for (let i = at; i < nodes.length; i++) {
+        const node = nodes[i]!;
+        if (node.kind !== "text" && node.kind !== "icon") fail("Use only an icon and text in the card.");
+        const dy = node.kind === "icon" ? iconTop : textTop;
+        nodes[i] = { ...node, rect: { ...node.rect, y: node.rect.y + pt(dy) } };
+        if (node.kind === "text") textBounds[node.id] = textBounds[node.id]!.map(([x, y, w, h]) => [x, y + dy, w, h]);
+      }
+    } else if (media) {
       if (v["border-radius"]) fail("Use an image with baked-in rounded corners.");
       if (!fixed || l + r + t + b || v.background)
         fail("Give images and SVG a height and put padding, borders and backgrounds on a wrapper.");
@@ -280,27 +352,30 @@ export async function layout(
         return pt(h / 0.75 + extra);
       });
       nodes.push({ ...table, rect: box(x + l, y + t, inner, content), rowHeights, minRowHeights: rowHeights });
-    } else if (Array.from(e.children).some(inline) || Array.from(e.childNodes).some(n =>
-      n.nodeType === 3 && (s.whiteSpace === "pre-wrap" && !e.children.length ? n.textContent : n.textContent?.replace(collapsible, "")))) {
+    } else if (hasText) {
       if (!depth) fail("Wrap slide text in a paragraph.");
       const result = text(e, s, inner);
       content = result.hasLine ? result.height / 0.75 : 0;
       const key = id(e, "text"), line = result.lines[0]!, para = result.p;
       const gutter = (para.indentStart ?? 0) / 0.75;
       const textWidth = inner - gutter;
-      const rect = box(x + l, y + t, inner, Math.max(content, (fixed ?? 0) - t - b));
+      const frameHeight = Math.max(content, Math.max(fixed ?? 0, centered ? len("min-height") : 0) - t - b);
+      const shift = centered ? (frameHeight - content) / 2 : 0;
+      // Slides は枠内で中央に寄せる。HTML と重なり検査だけ同じ量をずらす。
+      if (shift) view.style["padding-top"] = len("padding-top") + shift + "px";
+      const rect = box(x + l, y + t, inner, frameHeight);
       if (para.runs.some(run => run.text)) nodes.push({
         kind: "text",
         id: key,
         rect: { x: rect.x - TEXT_X, y: rect.y - 7.2, w: rect.w + 2 * TEXT_X, h: rect.h + 14.4 },
-        valign: "TOP",
+        valign: centered ? "MIDDLE" : "TOP",
         paragraphs: [para],
         ...(result.baseStyle && { baseStyle: result.baseStyle }),
         lines: undefined,
       });
       textBounds[key] = result.lines.map(line => [
         x + l + gutter + (textWidth - line.w / 0.75) * (para.align === "CENTER" ? 0.5 : para.align === "END" ? 1 : 0),
-        y + t + line.top / 0.75,
+        y + t + shift + line.top / 0.75,
         line.w / 0.75,
         line.height / 0.75,
       ]);
@@ -339,9 +414,9 @@ export async function layout(
     } else {
       let bottom = 0;
       for (const c of Array.from(e.children)) {
-        const child = await walk(c, s, x + l, y + t + content, inner, depth + 1, bottom);
+        const child = await walk(c, s, x + l, y + t + content, inner, depth + 1, bottom, inCopy);
         if (depth) bottom = child.bottom;
-        view.children.push(child.view);
+        if (!c.hasAttribute("data-arrow")) view.children.push(child.view);
         if (depth || !child.placed) content += child.advance;
       }
       if (tag === "ul" && e.children.length > 1 && Array.from(e.children).every(c => c.localName === "li"))
@@ -360,7 +435,11 @@ export async function layout(
     if (radius && Math.abs(radius - ctx.radius * 96) > 0.01)
       warn("html/corner-radius", "Custom corner radius differs from --corner-radius.");
     const name = e.getAttribute("data-icon");
+    const bounds = { x, y, w, h, index: index(e), element: e };
+    if (depth === 1 && e.classList.contains("src")) figure.sources.push(bounds);
+    let paintedBox = false;
     if (name) {
+      figure.icons.push({ ...bounds, firstLine: (self ?? parent.values["align-items"]) === "flex-start" });
       const color = s.ink.color;
       view.icon = { name, color: color.hex };
       view.alt = e.getAttribute("alt") ?? name;
@@ -372,11 +451,13 @@ export async function layout(
       if (bw || !h || w * h * scale * scale > 32000000) fail("Use an image without a border, up to 32 megapixels.");
       const data =
         tag === "img" ? e.getAttribute("src")! : tag === "svg" ? decoration(e, w, h, s.vars, styles.style, s.ink.color.hex) : gradient(bg!, w, h, radius);
+      if (tag === "svg") for (const points of svgLines(data, bounds)) figure.lines.push({ index: index(e), points });
       const ref = await asset(data, w, scale);
       if (media) {
         view.src = tag === "svg" ? "data:image/svg+xml;base64," + Buffer.from(data).toString("base64") : data;
         view.alt = e.getAttribute("alt") ?? "";
       } else {
+        paintedBox = true;
         view.style.background = bg!;
         view.style["border-radius"] = radius + "px";
       }
@@ -392,7 +473,8 @@ export async function layout(
       if (fill) view.style.background = "#" + fill.hex;
       if (stroke) view.style.border = bw + "px solid #" + stroke.color.hex;
       view.style["border-radius"] = radius + "px";
-      if (fill || stroke)
+      if (fill || stroke) {
+        paintedBox = true;
         nodes.splice(at, 0, {
           kind: "shape",
           id: id(e, "box"),
@@ -402,10 +484,30 @@ export async function layout(
           fill,
           stroke,
         });
+      }
+    }
+    if (paintedBox) {
+      if (w < 1280 || h < 720) figure.boxes.push(bounds);
+      const children = nodes.slice(at);
+      if (children.length > 1 && !children.some(c => c.kind === "table"))
+        nodes.splice(at, children.length, { kind: "group", id: id(e, "group"), role: "box", children });
     }
     return { view, advance: h + mt + mb - overlap, bottom: mb, placed: v.position === "absolute" || v.top !== undefined };
   }
   const { view } = await walk(root, body, 0, 0, 1280, 0);
+  view.children.push(...arrows.map(arrow => arrow.view));
+  for (const { e, view, color } of arrows) {
+    const { x, y, w, h, svg } = figure.arrow(e.getAttribute("data-arrow")!, index(e), color);
+    if (w * h * scale * scale > 32000000) fail("Reduce the arrow dimensions or decoration scale.");
+    Object.assign(view.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+    view.src = "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64");
+    view.alt = e.getAttribute("data-arrow")!;
+    nodes.push({ kind: "image", id: id(e, "arrow"), rect: box(x, y, w, h), ref: await asset(svg, w, scale), alt: view.alt });
+  }
+  for (const [firstLine] of Object.values(textBounds)) {
+    if (firstLine) figure.texts.push({ x: firstLine[0], y: firstLine[1], w: firstLine[2], h: firstLine[3] });
+  }
+  figure.lint();
   if (first !== undefined)
     warnings.push([
       "html/fixed-color",

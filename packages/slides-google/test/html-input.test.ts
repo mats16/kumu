@@ -1351,3 +1351,17 @@ test("32px の隙間で両端の中心から 2px 以内なら共通の軸を直�
   expect(blocked.htmlPages![0]!.root.children[3]).not.toMatchObject({ style: { height: "12px" } });
   expect(blocked.scene.diagnostics).toHaveLength(0);
 });
+
+test("細い箱の辺を外れる直線は避け、両方の辺に収まる軸があれば使う", async () => {
+  for (const ids of ["a b", "b a"]) {
+    const arrow = `<div data-arrow="${ids}"></div>`;
+    const thin = panel("a", 100, 139, 2);
+    const across = await html(thin + panel("b", 500, 104) + arrow);
+    expect(across.htmlPages![0]!.root.children[2]).not.toMatchObject({ style: { height: "12px" } });
+    const down = await html(panel("a", 139).replace("width:160px", "width:2px") + panel("b", 64, 400) + arrow);
+    expect(down.htmlPages![0]!.root.children[2]).not.toMatchObject({ style: { width: "12px" } });
+    const fits = await html(thin + panel("b", 292, 103) + arrow);
+    expect(fits.htmlPages![0]!.root.children[2]).toMatchObject({ style: { top: "135px", height: "12px" } });
+    for (const d of [across, down, fits]) expect(d.scene.diagnostics).toHaveLength(0);
+  }
+});

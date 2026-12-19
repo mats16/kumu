@@ -28,13 +28,23 @@ function connection(boxes: Box[], a: Box, b: Box) {
 
 function direct(a: Box, b: Box, walls: Box[]) {
   const from = center(a), to = center(b);
-  // 両端の余白と矢尻で 26px。中間の軸を通すと各端のずれは中心差の半分になる。
-  if (Math.abs(from.y - to.y) / 2 <= centerTolerance && Math.max(a.x - right(b), b.x - right(a)) >= 26 - epsilon) {
-    from.y = to.y = (from.y + to.y) / 2;
+  // 中心の中間点が細い箱の外に出るときは、両方の辺が重なる範囲に寄せる。
+  function axis(c1: number, c2: number, lo: number, hi: number) {
+    if (lo > hi) return null;
+    const value = Math.max(lo, Math.min(hi, (c1 + c2) / 2));
+    return Math.max(Math.abs(value - c1), Math.abs(value - c2)) <= centerTolerance ? value : null;
+  }
+  // 両端の余白と矢尻で 26px 必要。
+  if (Math.max(a.x - right(b), b.x - right(a)) >= 26 - epsilon) {
+    const y = axis(from.y, to.y, Math.max(a.y, b.y), Math.min(bottom(a), bottom(b)));
+    if (y === null) return null;
+    from.y = to.y = y;
     from.x = a.x < b.x ? right(a) : a.x;
     to.x = a.x < b.x ? b.x : right(b);
-  } else if (Math.abs(from.x - to.x) / 2 <= centerTolerance && Math.max(a.y - bottom(b), b.y - bottom(a)) >= 26 - epsilon) {
-    from.x = to.x = (from.x + to.x) / 2;
+  } else if (Math.max(a.y - bottom(b), b.y - bottom(a)) >= 26 - epsilon) {
+    const x = axis(from.x, to.x, Math.max(a.x, b.x), Math.min(right(a), right(b)));
+    if (x === null) return null;
+    from.x = to.x = x;
     from.y = a.y < b.y ? bottom(a) : a.y;
     to.y = a.y < b.y ? b.y : bottom(b);
   } else return null;

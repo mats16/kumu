@@ -2,6 +2,8 @@
 
 ## Next release notes
 
+- `kumu mcp` distributes all bundled skills, references and example assets through MCP Resources and the Skills extension, alongside installed workflow skills. See [reading skills through MCP](../skills/kumu-core/references/live.md#read-skills-through-mcp). Bundled skill names are reserved for discovery; rename any workflow with a conflicting name to expose it as a skill. Workflow tools still accept its original name.
+
 - `kumu mcp` starts independently of Live. Workflow, recipe and feedback tools work even while an older Live version is running. Only explicit `kumu live` or MCP `live_open` starts or reuses the preview server. A Live version mismatch fails the preview request without closing MCP.
 
 - HTML slides support [icon cards](../skills/kumu-slides/references/html-slides.md#icon-cards) with `display:flex`. Set `align-self:flex-start` on the icon to align it with the first line while keeping the text vertically centered. A text-only label supports `align-content:center`.

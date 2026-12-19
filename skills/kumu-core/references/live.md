@@ -12,6 +12,14 @@
 
 `kumu mcp` serves local workflow, recipe and feedback tools in its own process. Startup, discovery and these tools neither start nor connect to Live, so an older Live version cannot block them. `live_list` returns an empty list until this connection opens a preview.
 
+## Read skills through MCP
+
+The server distributes bundled skills, including `kumu-core` and `kumu-slides`, as well as installed workflow skills. No local skill installation is required. Use `resources/list` for descriptions and `resources/read` for `skill://kumu/<name>/SKILL.md`. Clients supporting the MCP Skills extension can use `skills/list` and `skills/get` for frontmatter and file digests, then read the files through `resources/read`.
+
+Resolve relative links against the resource URI. From `skill://kumu/kumu-slides/SKILL.md`, `references/visual-review.md` resolves to `skill://kumu/kumu-slides/references/visual-review.md`, and `../kumu-core/SKILL.md` resolves to `skill://kumu/kumu-core/SKILL.md`. Read these URIs through MCP rather than searching the filesystem. Text files retain their original content; images are returned as base64 blobs with their MIME type. To use an example locally, save its files and required assets in your working directory; the URI itself is not a local CLI input path.
+
+Bundled skill names are reserved in MCP discovery. A workflow with the same name remains callable through workflow tools but needs a different filename to appear as a skill.
+
 Explicit `kumu live` or MCP `live_open` starts or reuses the shared loopback server. Connections using the same `KUMU_HOME` (default `~/.kumu`) share that process and port. Each connection keeps its own working directory and build settings. The server inherits executable search paths and credentials from the first preview launch. Use separate homes for different accounts or trust boundaries. Close Live clients before using previews with a different version. A version mismatch fails the preview request; local MCP tools remain available. The server exits after 60 seconds without clients. A browser tab or an MCP connection that has never requested a preview does not keep it alive.
 
 ## Claude Code Channels

@@ -41,7 +41,12 @@ test("MCP は Live を起動せず、旧バージョンの Live が残っても�
           expect((await client.listTools()).tools.some(t => t.name === "workflow_schema")).toBe(true);
           expect((await client.callTool({ name: "workflow_schema", arguments: {} })).isError).not.toBe(true);
           expect((await client.callTool({ name: "recipes_list", arguments: {} })).isError).not.toBe(true);
-          expect(await client.listResources()).toMatchObject({ resources: [] });
+          const { resources } = await client.listResources();
+          for (const name of ["kumu-core", "kumu-slides"]) {
+            const uri = `skill://kumu/${name}/SKILL.md`;
+            expect(resources.some(r => r.uri === uri)).toBe(true);
+            expect((await client.readResource({ uri })).contents[0]).toHaveProperty("text");
+          }
           expect((await client.callTool({ name: "live_list", arguments: {} })).content).toEqual([{ type: "text", text: "[]" }]);
           const closing = await client.callTool({ name: "live_close", arguments: { sessionId: crypto.randomUUID() } });
           expect(closing).toMatchObject({ isError: true });

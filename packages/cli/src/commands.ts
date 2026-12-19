@@ -19,7 +19,7 @@ Author and preview
   pages        List slide numbers, titles and source files.
   lint         Check source and layout. Add Google checks with a remote ID.
   live         Preview a file or browse a folder. Use --feedback for an external agent on Canvas.
-  mcp          Connect an MCP client to shared Live over stdio.
+  mcp          Serve local tools over stdio; open Live previews on request.
   live-poll    Receive or acknowledge instructions from live --feedback.
   render       Save local preview images or return image data.
   html         Export a self-contained HTML viewer.
@@ -143,7 +143,8 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       Reply language, highest priority first: Claude Code managed policy, agent.reply_language (en or ja),
       Claude Code local settings, then user settings. If none sets a language, Claude chooses.
     mcp [--claude-channel]
-      Start or reuse Live under KUMU_HOME and relay MCP over stdio.
+      Serve local workflow, recipe and feedback tools over stdio without starting Live.
+      live_open starts or reuses Live under KUMU_HOME when a preview is requested.
       --claude-channel sends chat from live_open previews to this Claude Code connection.
       Open, list and close previews, receive feedback and manage local workflows.
     live-poll <URL> (--out <dir> | --ack <instruction-id> [--out <dir>])

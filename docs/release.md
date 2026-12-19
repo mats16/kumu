@@ -2,6 +2,8 @@
 
 ## Next release notes
 
+- `kumu mcp` starts independently of Live. Workflow, recipe and feedback tools work even while an older Live version is running. Only explicit `kumu live` or MCP `live_open` starts or reuses the preview server. A Live version mismatch fails the preview request without closing MCP.
+
 - HTML slides support [icon cards](../skills/kumu-slides/references/html-slides.md#icon-cards) with `display:flex`. Set `align-self:flex-start` on the icon to align it with the first line while keeping the text vertically centered. A text-only label supports `align-content:center`.
 
 - HTML slides group filled or bordered boxes with their contents in Google Slides. This changes page hashes and can rebuild affected pages and detach comments. Review `plan` before applying. [Diagram arrows](../skills/kumu-slides/references/html-slides.md#diagram-boxes-and-arrows) can now route between named boxes. Lint checks row consistency, source clearance and connector placement.

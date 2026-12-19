@@ -10,7 +10,9 @@
 }
 ```
 
-The first `kumu mcp` or `kumu live` starts a loopback server. Other connections using the same `KUMU_HOME` (default `~/.kumu`) share that process and port. Each connection keeps its own working directory and build settings. The server inherits executable search paths and credentials from the first launch. Use separate homes for different accounts or trust boundaries. Close all clients before switching versions. The server exits after 60 seconds without clients. A browser tab alone does not keep it alive.
+`kumu mcp` serves local workflow, recipe and feedback tools in its own process. Startup, discovery and these tools neither start nor connect to Live, so an older Live version cannot block them. `live_list` returns an empty list until this connection opens a preview.
+
+Explicit `kumu live` or MCP `live_open` starts or reuses the shared loopback server. Connections using the same `KUMU_HOME` (default `~/.kumu`) share that process and port. Each connection keeps its own working directory and build settings. The server inherits executable search paths and credentials from the first preview launch. Use separate homes for different accounts or trust boundaries. Close Live clients before using previews with a different version. A version mismatch fails the preview request; local MCP tools remain available. The server exits after 60 seconds without clients. A browser tab or an MCP connection that has never requested a preview does not keep it alive.
 
 ## Claude Code Channels
 

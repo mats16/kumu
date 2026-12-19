@@ -24,7 +24,7 @@ Source paths are relative to `packages/<name>/src/`. Paths beginning with `packa
 
 ## canvas-core
 
-`packages/canvas-core` compiles `canvas/v1` into `CanvasScene` (`@kumu/core/canvas`). `compile-canvas.ts` validates scopes and connections. `compile-node.ts`, `data-nodes.ts` and `text.ts` size each box from its contents. `layout-graph.ts` places groups and nodes with ELK and `route.ts` routes connections. Slides and Canvas are peers. Both compilers run in a browser and depend only on core and elements within this workspace. Canvas has no pages, Google line breaking or slide rendering.
+`packages/canvas-core` compiles `canvas/v1` into `CanvasScene` (`@kumu/core/canvas`). `compile-canvas.ts` validates scopes and connections. `compile-node.ts`, `data-nodes.ts` and `text.ts` size each box from its contents. `layout-graph.ts` places groups and nodes with ELK and `@kumu/core/route` routes connections for Canvas and HTML slides. Slides and Canvas are peers. Both compilers run in a browser and depend only on core and elements within this workspace. Canvas has no pages, Google line breaking or slide rendering.
 
 ## ui
 

@@ -16,7 +16,7 @@ The [SVG renderer](../../packages/render/src/page-svg.ts) and [Slides encoder](.
 
 ## Canvas places nodes before routing edges
 
-[Canvas](../../packages/canvas-core/src/compile-canvas.ts) shares element notation with Slides. It measures labels and boxes, places nodes and groups with [ELK](../../packages/canvas-core/src/layout-graph.ts), then [routes connections](../../packages/canvas-core/src/route.ts). The resulting `CanvasScene` uses board coordinates. The [viewer](../../packages/viewer/src/canvas/canvas-viewer.ts) changes the viewport as the reader pans and zooms.
+[Canvas](../../packages/canvas-core/src/compile-canvas.ts) shares element notation with Slides. It measures labels and boxes, places nodes and groups with [ELK](../../packages/canvas-core/src/layout-graph.ts), then [routes connections](../../packages/core/src/route.ts). The resulting `CanvasScene` uses board coordinates. The [viewer](../../packages/viewer/src/canvas/canvas-viewer.ts) changes the viewport as the reader pans and zooms.
 
 ## Check a change
 

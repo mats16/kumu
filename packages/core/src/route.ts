@@ -1,5 +1,4 @@
-// 単位をまたぐ線を、ほかの箱を避けて直角に引く。ELK は単位ごとに配置するので、単位の外の箱を知らない。
-import type { RectPt } from "@kumu/core/scene";
+import type { RectPt } from "./scene.ts";
 
 type Point = { x: number; y: number };
 /** 箱から離す距離。線どうしの間と、箱の縁から曲がるまでの長さを兼ねる。 */
@@ -15,20 +14,20 @@ const OFF_CENTER = 0.5;
 
 /** a から b へ、obstacles の内側を通らない直角の道。見つからなければ null。
  * borders（両端を含むグループ）の枠線は横切ってよいが、枠線に重ねて沿わせない。 */
-export function routeAround(a: RectPt, b: RectPt, obstacles: readonly RectPt[], borders: readonly RectPt[] = []): Point[] | null {
+export function routeAround(a: RectPt, b: RectPt, obstacles: readonly RectPt[], borders: readonly RectPt[] = [], centersOnly = false): Point[] | null {
   const all = [a, b, ...obstacles, ...borders];
   const extent = { l: Math.min(...all.map((r) => r.x)) - ARRIVE, r: Math.max(...all.map((r) => r.x + r.w)) + ARRIVE, t: Math.min(...all.map((r) => r.y)) - ARRIVE, b: Math.max(...all.map((r) => r.y + r.h)) + ARRIVE };
   // 近い箱の接続に遠くの箱の座標を混ぜない。道がなければ探索範囲を広げ、壁の外を回れるまで試す。
   for (let padding = ARRIVE * 2; ; padding *= 2) {
     const window = { l: Math.min(a.x, b.x) - padding, r: Math.max(a.x + a.w, b.x + b.w) + padding, t: Math.min(a.y, b.y) - padding, b: Math.max(a.y + a.h, b.y + b.h) + padding };
     const intersects = (r: RectPt, margin: number) => r.x - margin <= window.r && r.x + r.w + margin >= window.l && r.y - margin <= window.b && r.y + r.h + margin >= window.t;
-    const path = routeWithin(a, b, obstacles.filter((r) => intersects(r, MARGIN)), borders.filter((r) => intersects(r, MARGIN * 2)), window);
+    const path = routeWithin(a, b, obstacles.filter((r) => intersects(r, MARGIN)), borders.filter((r) => intersects(r, MARGIN * 2)), window, centersOnly);
     if (path) return path;
     if (window.l <= extent.l && window.r >= extent.r && window.t <= extent.t && window.b >= extent.b) return null;
   }
 }
 
-function routeWithin(a: RectPt, b: RectPt, obstacles: readonly RectPt[], borders: readonly RectPt[], window: { l: number; r: number; t: number; b: number }): Point[] | null {
+export function routeWithin(a: RectPt, b: RectPt, obstacles: readonly RectPt[], borders: readonly RectPt[], window: { l: number; r: number; t: number; b: number }, centersOnly = false): Point[] | null {
   const grown = [...obstacles, a, b].map((r) => ({ l: r.x - MARGIN, r: r.x + r.w + MARGIN, t: r.y - MARGIN, b: r.y + r.h + MARGIN }));
   // 重なる範囲があれば、その中央でも出入りできるようにして、横並びの箱を曲がらずにつなぐ。
   const lo = { x: Math.max(a.x, b.x), y: Math.max(a.y, b.y) }, hi = { x: Math.min(a.x + a.w, b.x + b.w), y: Math.min(a.y + a.h, b.y + b.h) };
@@ -45,7 +44,7 @@ function routeWithin(a: RectPt, b: RectPt, obstacles: readonly RectPt[], borders
   // 出入り口は辺の中央、重なりの中央、辺に当たる格子の線（角から CORNER 以上内側）。通ってきた線のまま入れるようにする。
   const ports = (r: RectPt, out: number) => {
     const along = (lo: number, hi: number, extra: number | undefined, values: number[]) =>
-      [...new Set([(lo + hi) / 2, ...(extra === undefined ? [] : [extra]), ...values.filter((v) => v >= lo + CORNER && v <= hi - CORNER)])];
+      centersOnly ? [(lo + hi) / 2] : [...new Set([(lo + hi) / 2, ...(extra === undefined ? [] : [extra]), ...values.filter((v) => v >= lo + CORNER && v <= hi - CORNER)])];
     const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
     return [
       ...along(r.y, r.y + r.h, align.y, lanes.y).flatMap((y) => [
@@ -56,7 +55,12 @@ function routeWithin(a: RectPt, b: RectPt, obstacles: readonly RectPt[], borders
         { side: { x, y: r.y }, stub: { x, y: r.y - out }, axis: 1, off: Math.abs(x - cx) * OFF_CENTER },
         { side: { x, y: r.y + r.h }, stub: { x, y: r.y + r.h + out }, axis: 1, off: Math.abs(x - cx) * OFF_CENTER },
       ]),
-    ];
+    ].filter(({ side, stub }) =>
+      stub.x >= window.l && stub.x <= window.r && stub.y >= window.t && stub.y <= window.b &&
+      // 格子の外にある、箱の辺から最初の格子点までの区間も検査する。
+      !grown.some((o, i) => i < obstacles.length &&
+        Math.min(side.x, stub.x) < o.r && Math.max(side.x, stub.x) > o.l &&
+        Math.min(side.y, stub.y) < o.b && Math.max(side.y, stub.y) > o.t));
   };
   const from = ports(a, MARGIN), to = ports(b, ARRIVE);
   const xs = [...new Set([...lanes.x, ...[...from, ...to].map((p) => p.stub.x)])].sort((p, q) => p - q);

@@ -188,7 +188,13 @@ test("絶対配置のカード内で日本語の自動折り返しと縦フロ�
   const d = await html(
     '<article style="position:absolute;left:48px;top:48px;width:310px;min-height:80px;background:var(--panel);padding:12px"><p style="margin-bottom:6px">各拠点の観測結果を月末にまとめて確認します。異常値があれば翌月に再測定します。</p><p style="margin-top:8px">次の段落</p></article>',
   );
-  const [card, first, next] = d.scene.pages[0]!.nodes;
+  const group = d.scene.pages[0]!.nodes[0];
+  if (group?.kind !== "group") throw Error("カードがグループになっていない");
+  const [card, first, next] = group.children;
+  const { loaded } = await encodeWithFonts(d, fontsCacheDir());
+  expect(loaded.requests.find(r => r.groupObjects)?.groupObjects.childrenObjectIds).toEqual(
+    group.children.map(c => loaded.deck.encoded.idMap.get(c.id)),
+  );
   if (card?.kind !== "shape" || first?.kind !== "text" || next?.kind !== "text") throw Error("段落がない");
   expect(first.paragraphs[0]!.measuredWraps!.length).toBeGreaterThan(0);
   expect(next.rect.y - first.rect.y).toBeCloseTo(first.rect.h - 14.4 + 6, 1);
@@ -330,7 +336,7 @@ test("背景の撮影では文字だけを消し currentColor は残す", async 
       .map(c => `<p style="width:200px;height:60px;color:red;background:linear-gradient(${c},white)">${c === "red" ? "" : "Label"}</p>`)
       .join(""),
   );
-  const refs = p.scene.pages[0]!.nodes.flatMap(n => (n.kind === "image" ? [n.ref] : []));
+  const refs = p.scene.pages[0]!.nodes.flatMap(n => n.kind === "group" ? n.children : [n]).flatMap(n => n.kind === "image" ? [n.ref] : []);
   expect(refs).toHaveLength(2);
   const [a, b] = await Promise.all(refs.map(ref => imagePixels(readFileSync(ref))));
   expect(a!.rgba.length).toBe(b!.rgba.length);
@@ -523,7 +529,7 @@ test("表の塗りと文字色は個別に既定値へ戻り、セルの指定�
 
 test("親で解決した変数、空白と固定行高を継承し、枠線の色の役割を保つ", async () => {
   const d = await html('<article style="--x:blue;--y:var(--x);--frame:2px solid var(--accent);white-space:pre-wrap;line-height:30px"><p style="--x:red;color:var(--y);border:var(--frame)">A   B\nC</p><pre style="white-space:normal">A   B</pre><p><span style="font-size:40px">Text</span></p></article>');
-  const [box, p, , pre, last] = d.scene.pages[0]!.nodes;
+  const [box, p, , pre, last] = d.scene.pages[0]!.nodes.flatMap(n => n.kind === "group" ? n.children : [n]);
   if (box?.kind !== "shape" || p?.kind !== "text" || pre?.kind !== "text" || last?.kind !== "text") throw Error("段落がない");
   expect(box.stroke?.color.role).toBe("HYPERLINK");
   expect(p.paragraphs[0]!.runs[0]).toMatchObject({ text: "A   B\vC", color: { hex: "0000FF" } });
@@ -916,5 +922,446 @@ test("フッターの不正な文字サイズ、枠の高さ、範囲外、色�
     ["--page-number-color: transparent", "opaque"],
   ] as const) {
     await expect(prepareInput("/deck.html", { ...options, files: { "/deck.html": `<style>:root{${rule}}</style>` + page("") } })).rejects.toThrow(message);
+  }
+});
+
+const panel = (id: string, x: number, y = 100, h = 80, body = "") =>
+  `<div id="${id}" style="position:absolute;left:${x}px;top:${y}px;width:160px;height:${h}px;background:var(--panel)">${body}</div>`;
+
+test("同じ列の箱とアイコンの外れ値、出典の横まで伸びた箱を指摘する", async () => {
+  const icon = '<img data-icon="tabler:database" style="width:24px;height:24px">';
+  const card = (id: string, x: number, odd = false) => panel(id, x, 100, odd ? 80 : 100,
+    (odd ? icon : icon.replace("width:", "margin-left:16px;width:")) + "<p>Text</p>");
+  const d = await html(card("a", 50, true) + card("b", 300) + card("c", 550) +
+    panel("note", 900, 200, 470) + '<p class="src">Source</p>');
+  expect(d.scene.diagnostics.map(d => d.rule)).toEqual(["html/source-overlap", "html/row-height", "html/row-icon"]);
+});
+
+test("SVG の中央ずれと別の箱への接近は、表示倍率と折れ線を考慮して指摘する", async () => {
+  const boxes = panel("a", 100) + panel("b", 500);
+  const svg = (y: number) => `<svg style="position:absolute;left:260px;top:100px;width:240px;height:80px" viewBox="0 0 120 40">
+    <path d="M5 ${y} H115" stroke="red"/></svg>`;
+  const d = await html(boxes + svg(26) + panel("wall", 300, 156));
+  const { loaded, metrics } = await encodeWithFonts(d, fontsCacheDir());
+  const { diagnostics } = await lintDeck(loaded, { copyright: options.copyright, metrics });
+  expect(diagnostics.filter(d => d.rule.startsWith("html/arrow")).map(d => d.rule).sort()).toEqual(["html/arrow-clearance", "html/arrow-mid"]);
+  expect((await html(boxes + svg(20))).scene.diagnostics.map(d => d.rule)).toEqual(["html/raster"]);
+});
+
+test("接続先の指定で箱の中央に矢印を引き、第三の箱を迂回する", async () => {
+  const body = '<div data-arrow="a b"></div>' + panel("a", 100) + panel("b", 600);
+  const direct = await html(body);
+  expect(direct.htmlPages![0]!.root.children[2]).toMatchObject({ tag: "img", style: { left: "262px", top: "134px", height: "12px" } });
+  expect(direct.scene.diagnostics).toHaveLength(0);
+  const around = await html(body + panel("c", 350));
+  expect(around.scene.diagnostics).toHaveLength(0);
+  const image = around.scene.pages[0]!.nodes.at(-1)!;
+  if (image.kind !== "image") throw Error("矢印がない");
+  // 中心から箱の端まで40px、迂回の余白24px、画像の上下に各6px。
+  expect(image.rect.h).toBe((40 + 24 + 12) * 0.75);
+  await expect(html(body.replace("a b", "a unknown"))).rejects.toThrow(/two distinct/);
+});
+
+test("縦矢印の中央ずれと、迂回できない自動矢印の接触も見逃さない", async () => {
+  const boxes = panel("a", 100) + panel("b", 100, 400);
+  const svg = '<svg style="position:absolute;left:180px;top:190px;width:20px;height:200px"><line x1="10" x2="10" y2="200" stroke="red"/></svg>';
+  expect((await html(boxes + svg)).scene.diagnostics.map(d => d.rule)).toContain("html/arrow-mid");
+  const blocked = await html(boxes + panel("wall", 60, 60, 180).replace("160px", "240px") + '<div data-arrow="a b"></div>');
+  expect(blocked.scene.diagnostics.map(d => d.rule)).toContain("html/arrow-clearance");
+});
+
+test("ラベルの縦中央を HTML・Google・重なり検査で揃え、既定の上揃えを保つ", async () => {
+  const label = (css: string, body = "<strong>中央</strong>") =>
+    `<div style="position:absolute;left:60px;top:100px;width:240px;padding:10px;border:2px solid var(--rule);line-height:32px;${css}">${body}</div>`;
+  for (const height of ["height", "min-height"]) {
+    const d = await html(label(`${height}:112px;align-content:center`) +
+      '<p style="position:absolute;left:72px;top:100px;width:180px;height:32px;line-height:32px">上</p>');
+    expect(d.htmlPages![0]!.root.children[0]).toMatchObject({ style: { "padding-top": "38px" } });
+    expect(d.scene.diagnostics.map(d => d.rule)).not.toContain("html/text-overlap");
+    const { loaded } = await encodeWithFonts(d, fontsCacheDir());
+    expect(loaded.requests.some(r => r.updateShapeProperties?.shapeProperties.contentAlignment === "MIDDLE")).toBeTrue();
+  }
+  const top = await html(label("height:112px"));
+  expect(top.htmlPages![0]!.root.children[0]).toMatchObject({ style: { "padding-top": "10px" } });
+  expect(top.scene.pages[0]!.nodes[0]).toMatchObject({ children: [{ kind: "shape" }, { valign: "TOP" }] });
+  const two = await html(label("height:112px;align-content:center", "上<br>下"));
+  expect(two.htmlPages![0]!.root.children[0]).toMatchObject({ style: { "padding-top": "22px" } });
+  await expect(html(label("align-content:middle"))).rejects.toThrow(/align-content/);
+  await expect(html(label("align-content:center", "<p>本文</p>"))).rejects.toThrow(/align-content/);
+});
+
+const iconCard = (style: string, body: string) =>
+  `<div style="position:absolute;left:40px;top:60px;width:320px;height:160px;padding:20px;background:var(--panel);display:flex;gap:16px;line-height:32px;${style}">
+    <img data-icon="tabler:database" width="40" height="40" alt="">${body}</div>`;
+
+test("アイコンと本文は行数で切り替えず、カードの指定で中央か先頭行に揃える", async () => {
+  for (const rows of [1, 2, 3]) {
+    for (const start of [false, true]) {
+      const d = await html(iconCard(start ? "align-items:flex-start" : "", "<p>" + Array(rows).fill("本文").join("<br>") + "</p>"));
+      const group = d.scene.pages[0]!.nodes[0];
+      if (group?.kind !== "group") throw Error("グループがない");
+      const [, icon, text] = group.children;
+      if (icon?.kind !== "icon" || text?.kind !== "text") throw Error("アイコンか本文がない");
+      const frame = shapeTextFrame(text.shapeType, text.rect);
+      const mid = start ? 100 : 140;
+      expect(icon.rect.y + icon.rect.h / 2).toBeCloseTo(mid * 0.75);
+      expect(frame.y + (start ? 16 : 16 * rows) * 0.75).toBeCloseTo(mid * 0.75);
+      expect(frame.x).toBeCloseTo((60 + 40 + 16) * 0.75);
+      expect(frame.w).toBeCloseTo(224 * 0.75);
+      expect(d.htmlPages![0]!.root.children[0]).toMatchObject({ style: { display: "flex" }, children: [
+        { style: { "margin-top": start ? "0px" : "40px" } },
+        { style: { "margin-left": "16px", "margin-top": (start ? 4 : 60 - 16 * rows) + "px" } },
+      ] });
+    }
+  }
+});
+
+test("見出しの行高でアイコンを揃え、Google でも本文と一緒にグループにする", async () => {
+  const d = await html(iconCard("align-items:flex-start", '<div><h2 style="line-height:48px">見出し</h2><p>説明</p></div>'));
+  const group = d.scene.pages[0]!.nodes[0];
+  if (group?.kind !== "group") throw Error("グループがない");
+  expect(group.children[1]).toMatchObject({ kind: "icon", rect: { y: 63 } });
+  const { loaded } = await encodeWithFonts(d, fontsCacheDir());
+  expect(loaded.requests.find(r => r.groupObjects)?.groupObjects.childrenObjectIds).toEqual(
+    group.children.map(c => loaded.deck.encoded.idMap.get(c.id)),
+  );
+  await expect(html(iconCard("align-items:end", "<p>本文</p>"))).rejects.toThrow(/align-items/);
+  await expect(html(iconCard("gap:-2px", "<p>本文</p>"))).rejects.toThrow(/gap/);
+  await expect(html(iconCard("", '<p style="align-content:center">本文</p>'))).rejects.toThrow(/align-items/);
+  await expect(html(iconCard("", "<p>本文</p><p>説明</p>"))).rejects.toThrow(/display:flex/);
+});
+
+test("アイコンの幅と間隔を引いて折り返し、移動後の本文だけを重なり検査に使う", async () => {
+  const card = iconCard("align-items:center", "<p>あいうえおかきくけこ</p>");
+  const label = (top: number) => `<p style="position:absolute;left:116px;top:${top}px;width:90px;height:26px;font-size:16px">注記</p>`;
+  const d = await html(card + label(80));
+  expect(d.htmlPages![0]!.root.children[0]).toMatchObject({ children: [{}, { style: { "margin-top": "28px" } }] });
+  expect(d.scene.diagnostics.map(d => d.rule)).not.toContain("html/text-overlap");
+  expect((await html(card + label(144))).scene.diagnostics.map(d => d.rule)).toContain("html/text-overlap");
+});
+
+test("アイコンカードは明暗どちらも本文色を継承し、明示した色だけを上書きする", async () => {
+  const card = iconCard("", "<p>本文</p>");
+  for (const [style, hex] of [["", "303F47"], ["dark", "FFFFFF"]] as const) {
+    const source = page(card).replace("<section", `<section class="${style}"`);
+    const d = await prepareInput("/deck.html", { ...options, files: { "/deck.html": source } });
+    const group = d.scene.pages[0]!.nodes[0];
+    if (group?.kind !== "group") throw Error("グループがない");
+    const [, icon, text] = group.children;
+    if (icon?.kind !== "icon" || text?.kind !== "text") throw Error("アイコンか本文がない");
+    expect(icon.color).toEqual(text.paragraphs[0]!.runs[0]!.color);
+    expect(icon.color.hex).toBe(hex);
+  }
+  const d = await html(card.replace("<img", '<img style="color:var(--accent)"'));
+  expect(d.htmlPages![0]!.root.children[0]).toMatchObject({ children: [{ icon: { color: "FF3621" } }, {}] });
+});
+
+test("アイコンだけを先頭行に寄せても3〜4行の本文は中央から動かない", async () => {
+  for (const rows of [3, 4]) {
+    const card = iconCard("height:200px", "<p>" + Array(rows).fill("本文").join("<br>") + "</p>");
+    const normal = await html(card);
+    const d = await html(card.replace("<img", '<img style="align-self:flex-start"'));
+    const before = normal.scene.pages[0]!.nodes[0], after = d.scene.pages[0]!.nodes[0];
+    if (before?.kind !== "group" || after?.kind !== "group") throw Error("グループがない");
+    const [, icon, text] = after.children;
+    if (icon?.kind !== "icon" || text?.kind !== "text") throw Error("アイコンか本文がない");
+    expect(before.children[2]).toMatchObject({ kind: "text", rect: text.rect });
+    const frame = shapeTextFrame(text.shapeType, text.rect);
+    expect(frame.y + frame.h / 2).toBeCloseTo(160 * 0.75);
+    expect(icon.rect.y + icon.rect.h / 2).toBeCloseTo(frame.y + 16 * 0.75);
+    const top = 80 - rows * 16;
+    expect(d.htmlPages![0]!.root.children[0]).toMatchObject({ children: [
+      { style: { "margin-top": top - 4 + "px" } }, { style: { "margin-top": top + "px" } },
+    ] });
+  }
+});
+
+test("上揃えのカードでアイコンだけ本文の中央に戻せる。本文や単独の画像への指定は拒む", async () => {
+  const card = iconCard("align-items:flex-start", "<p>上<br>下</p>");
+  const d = await html(card.replace("<img", '<img style="align-self:center"'));
+  expect(d.htmlPages![0]!.root.children[0]).toMatchObject({ children: [
+    { style: { "margin-top": "16px" } }, { style: { "margin-top": "4px" } },
+  ] });
+  await expect(html(card.replace("<img", '<img style="align-self:end"'))).rejects.toThrow(/align-self/);
+  await expect(html(card.replace("<p>", '<p style="align-self:center">'))).rejects.toThrow(/align-self/);
+  await expect(html('<img style="align-self:center" data-icon="tabler:database" width="40" height="40">')).rejects.toThrow(/align-self/);
+});
+
+test("先頭行に合わせたアイコンの高さが本文量で変わっても行の不揃いに数えない", async () => {
+  const cards = [1, 1, 3].map((rows, i) =>
+    iconCard(`left:${40 + i * 360}px`, "<p>" + Array(rows).fill("本文").join("<br>") + "</p>")
+      .replace("<img", '<img style="align-self:flex-start"'));
+  expect((await html(cards.join(""))).scene.diagnostics.map(d => d.rule)).not.toContain("html/row-icon");
+});
+
+test("標準カードの32pxの隙間は縦横どちらも直線で結ぶ", async () => {
+  for (const ids of ["a b", "b a"]) {
+    const arrow = `<div data-arrow="${ids}"></div>`;
+    const across = await html(arrow + '<div id="a" class="card">左</div><div id="b" class="card right">右</div>');
+    expect(across.htmlPages![0]!.root.children[2]).toMatchObject({ tag: "img", style: { width: "28px", height: "12px" } });
+    const down = await html(arrow + panel("a", 100) + panel("b", 100, 212));
+    expect(down.htmlPages![0]!.root.children[2]).toMatchObject({ tag: "img", style: { width: "12px", height: "28px" } });
+  }
+});
+
+test("端に近い箱の迂回路をスライド内に収める", async () => {
+  for (const [dx, dy, x, y] of [[200, 0, 100, 10], [200, 0, 100, 630], [0, 140, 10, 100], [0, 140, 1110, 100]] as const) {
+    const d = await html('<div data-arrow="a b"></div>' + panel("a", x, y) + panel("wall", x + dx, y + dy) + panel("b", x + 2 * dx, y + 2 * dy));
+    expect(d.scene.diagnostics).toHaveLength(0);
+  }
+});
+
+test("グラデーションの背景も本文とまとめ、矢印の接続と出典の検査に使う", async () => {
+  const d = await html(panel("a", 100, 600, 70, "本文").replace("var(--panel)", "linear-gradient(red,blue)") +
+    panel("b", 500, 600, 40) + '<div data-arrow="a b"></div><p class="src">Source</p>');
+  expect(d.scene.pages[0]!.nodes[0]).toMatchObject({ kind: "group", children: [{ kind: "image" }, { kind: "text" }] });
+  expect(d.scene.diagnostics.map(d => d.rule)).toContain("html/source-overlap");
+});
+
+test("塗りのある見出しとカードを分けて高さと接続先を判定する", async () => {
+  const header = (width: number) => `<div style="width:${width}px;height:60px;background:var(--panel)"></div>`;
+  const a = panel("a", 100, 100, 80, header(160));
+  const b = panel("b", 292, 100, 80, header(144));
+  const d = await html('<div data-arrow="a b"></div>' + a + b);
+  expect(d.htmlPages![0]!.root.children[2]).toMatchObject({ tag: "img", style: { width: "28px", height: "12px" } });
+  expect(d.scene.diagnostics.map(d => d.rule)).toEqual([]);
+  const svg = '<svg style="position:absolute;left:260px;top:100px;width:32px;height:80px"><line x1="8" y1="40" x2="24" y2="40" stroke="red"/></svg>';
+  expect((await html(a + b + svg)).scene.diagnostics.map(d => d.rule)).toEqual(["html/raster"]);
+  const row = await html(a + panel("b", 292, 100, 100, header(160)) + panel("c", 484, 100, 100, header(160)));
+  expect(row.scene.diagnostics.map(d => d.rule)).toEqual(["html/row-height"]);
+});
+
+test("共通の親の中でも小数の中心を揃え、直線でつなぐ", async () => {
+  const arrow = '<div data-arrow="a b"></div>';
+  const nested = await html(arrow + '<div style="position:absolute;left:80px;top:80px;width:200px;height:232px;padding:20px;background:var(--panel)">' +
+    '<div id="a" style="height:80px;background:var(--accent)"></div><div id="b" style="margin-top:32px;height:80px;background:var(--accent)"></div></div>');
+  expect(nested.htmlPages![0]!.root.children[1]).toMatchObject({ tag: "img", style: { width: "12px", height: "28px" } });
+  expect(nested.scene.diagnostics).toHaveLength(0);
+  const decimal = await html(arrow + panel("a", 100, 100.1) + panel("b", 292, 100.4, 79.4));
+  expect(decimal.htmlPages![0]!.root.children[2]).toMatchObject({ tag: "img", style: { width: "28px", height: "12px" } });
+  expect(decimal.scene.diagnostics).toHaveLength(0);
+});
+
+test("同じ本文量で一つだけ先頭行に寄ったアイコンを指摘する", async () => {
+  const cards = [0, 1, 2].map(i => {
+    const card = iconCard(`left:${40 + i * 360}px`, "<p>一<br>二<br>三</p>");
+    return i ? card : card.replace("<img", '<img style="align-self:flex-start"');
+  });
+  expect((await html(cards.join(""))).scene.diagnostics.map(d => d.rule)).toEqual(["html/row-icon"]);
+});
+
+test("行数が異なるときも多数派の揃え方で一つだけずれたアイコンを検出する", async () => {
+  for (const first of [true, false]) {
+    const cards = [1, 3, 3].map((rows, i) => {
+      const card = iconCard(`left:${40 + i * 360}px`, "<p>" + Array(rows).fill("本文").join("<br>") + "</p>");
+      return (i < 2) === first ? card.replace("<img", '<img style="align-self:flex-start"') : card;
+    });
+    expect((await html(cards.join(""))).scene.diagnostics.map(d => d.rule)).toEqual(["html/row-icon"]);
+  }
+});
+
+test("途中に点がある SVG 直線も両端の箱の中央と比べる", async () => {
+  for (const line of ['<path d="M8 50 H112 H232"/>', '<polyline points="8,50 112,50 232,50"/>']) {
+    const svg = `<svg style="position:absolute;left:260px;top:100px;width:240px;height:80px" stroke="red">${line}</svg>`;
+    expect((await html(panel("a", 100) + panel("b", 500) + svg)).scene.diagnostics.map(d => d.rule)).toContain("html/arrow-mid");
+  }
+});
+
+test("上端で止まった先頭行アイコンを外れ値にせず、中央指定のずれは検出する", async () => {
+  const cards = [1, 1, 4].map((rows, i) =>
+    iconCard(`left:${40 + i * 360}px;height:152px;line-height:28px`, "<p>" + Array(rows).fill("本文").join("<br>") + "</p>")
+      .replaceAll('"40"', '"48"').replace("<img", '<img style="align-self:flex-start"'));
+  expect((await html(cards.join(""))).scene.diagnostics).toHaveLength(0);
+  cards[2] = cards[2]!.replace("flex-start", "center");
+  expect((await html(cards.join(""))).scene.diagnostics.map(d => d.rule)).toEqual(["html/row-icon"]);
+});
+
+test("SVG の既定の縦横比を明記しても中央ずれと接近を検査する", async () => {
+  for (const ratio of ["xMidYMid", "xMidYMid meet"]) {
+    const svg = `<svg style="position:absolute;left:260px;top:100px;width:240px;height:80px" viewBox="0 0 240 80" preserveAspectRatio="${ratio}"><path d="M8 50 H232" stroke="red"/></svg>`;
+    const d = await html(panel("a", 100) + panel("b", 500) + panel("wall", 300, 154) + svg);
+    expect(d.scene.diagnostics.map(d => d.rule)).toEqual(expect.arrayContaining(["html/arrow-mid", "html/arrow-clearance"]));
+  }
+});
+
+test("インラインや表の中でも data-arrow の置き場所を検証する", async () => {
+  for (const body of ['<p class="lead">Label<span data-arrow="a b"></span></p>', '<table><tr><td data-arrow="a b">セル</td></tr></table>', '<div data-arrow="a b">本文</div>'])
+    await expect(html(body)).rejects.toThrow(/empty <div data-arrow=.*directly inside the slide/);
+});
+
+test("同じ行数でもカードの余白や本文位置でアイコンがずれたら指摘する", async () => {
+  for (const style of ["padding-top:60px", "align-items:flex-start"]) {
+    const cards = [0, 1, 2].map(i => iconCard(`left:${40 + i * 360}px;${i ? "" : style}`, "<p>本文</p>"));
+    expect((await html(cards.join(""))).scene.diagnostics.map(d => d.rule)).toEqual(["html/row-icon"]);
+  }
+});
+
+test("中心のずれた箱は重なる区間の直線より中央を結ぶ折れ線を優先する", async () => {
+  for (const [x, y] of [[500, 170], [220, 400]] as const) {
+    const d = await html(panel("a", 100) + panel("b", x, y) + '<div data-arrow="a b"></div>');
+    expect(d.scene.diagnostics).toHaveLength(0);
+  }
+});
+
+test("手描きの折れ線では両端を囲む親を除き、途中の障害物は検査する", async () => {
+  const boxes = '<div style="position:absolute;left:100px;top:100px;width:300px;height:320px;padding:20px;background:var(--panel)">' +
+    '<div style="width:120px;height:80px;background:var(--accent)"></div><div style="width:120px;margin-top:120px;height:80px;background:var(--accent)"></div></div>';
+  const svg = '<svg style="position:absolute;left:240px;top:100px;width:100px;height:320px"><path d="M8 60 H60 V260 H8" stroke="red" fill="none"/></svg>';
+  expect((await html(boxes + svg)).scene.diagnostics.map(d => d.rule)).toEqual(["html/raster"]);
+  expect((await html(boxes + svg + panel("wall", 280, 220))).scene.diagnostics.map(d => d.rule)).toContain("html/arrow-clearance");
+});
+
+test("解決済みの SVG 座標で px や変数を含む直線を検査する", async () => {
+  for (const axis of ["50px", "var(--axis)"]) {
+    const svg = `<svg style="position:absolute;left:260px;top:100px;width:240px;height:80px;--axis:50"><line x1="8px" y1="${axis}" x2="232px" y2="${axis}" stroke="red"/></svg>`;
+    expect((await html(panel("a", 100) + panel("b", 500) + svg)).scene.diagnostics.map(d => d.rule)).toContain("html/arrow-mid");
+  }
+});
+
+test("余白を狭めれば中央を結べる場合は端に寄せず、小さい箱でも矢尻をページ内に収める", async () => {
+  const arrow = '<div data-arrow="a b"></div>';
+  const tight = await html(arrow + panel("a", 0, 0) + panel("b", 500, 0) + panel("c", 0, 96) +
+    panel("wall", 190, 32, 16).replace("width:160px", "width:110px"));
+  expect(tight.scene.diagnostics.map(d => d.rule)).not.toContain("html/arrow-mid");
+  for (const y of [0, 716]) {
+    const edge = await html(arrow + panel("a", 100, y, 4) + panel("b", 500, y, 4));
+    expect(edge.scene.diagnostics.map(d => d.rule)).not.toContain("html/off-page");
+  }
+});
+
+test("上揃えの本文に対してアイコンだけ中央揃えにしても行数で警告しない", async () => {
+  const cards = [1, 1, 3].map((rows, i) =>
+    iconCard(`left:${40 + i * 360}px;align-items:flex-start`, "<p>" + Array(rows).fill("本文").join("<br>") + "</p>")
+      .replace("<img", '<img style="align-self:center"'));
+  expect((await html(cards.join(""))).scene.diagnostics).toHaveLength(0);
+});
+
+test("パーセント座標の線も SVG の幅と高さに合わせて検査する", async () => {
+  const svg = '<svg style="position:absolute;left:260px;top:100px;width:240px;height:80px" viewBox="0 0 120 40"><line x1="5%" y1="60%" x2="95%" y2="60%" stroke="red"/></svg>';
+  const d = await html(panel("a", 100) + panel("b", 500) + panel("wall", 300, 153) + svg);
+  expect(d.scene.diagnostics.map(d => d.rule)).toEqual(expect.arrayContaining(["html/arrow-mid", "html/arrow-clearance"]));
+});
+
+test("SVG の負数の前に空白がなくても指数の符号と区別して直線を検査する", async () => {
+  for (const path of ["M8-30H232", "M8-3e1L2.32e+2-30"]) {
+    const svg = `<svg style="position:absolute;left:260px;top:100px;width:240px;height:80px" viewBox="0 -80 240 80"><path d="${path}" stroke="red"/></svg>`;
+    const d = await html(panel("a", 100) + panel("b", 500) + panel("wall", 300, 154) + svg);
+    expect(d.scene.diagnostics.map(d => d.rule)).toEqual(expect.arrayContaining(["html/arrow-mid", "html/arrow-clearance"]));
+  }
+});
+
+test("矢尻を別のサブパスにしても軸線の中央ずれと接近を検査する", async () => {
+  for (const path of ["M8 50 H232 m-10 -5 l10 5 -10 5 z", "M8 50 H232 M222 45 L232 50 L222 55", "M222 45 L232 50 L222 55 Z M8 50 H232"]) {
+    const svg = `<svg style="position:absolute;left:260px;top:100px;width:240px;height:80px"><path d="${path}" stroke="red"/></svg>`;
+    const d = await html(panel("a", 100) + panel("b", 500) + panel("wall", 300, 154) + svg);
+    expect(d.scene.diagnostics.map(d => d.rule)).toEqual(expect.arrayContaining(["html/arrow-mid", "html/arrow-clearance"]));
+  }
+});
+
+test("出典行の内側の塗りは除き、外から出典にかかる箱だけ指摘する", async () => {
+  const src = '<div class="src"><p style="background:var(--panel)">Source</p></div>';
+  const d = await html(src + panel("external", 100, 620, 50));
+  expect(d.scene.diagnostics.filter(d => d.rule === "html/source-overlap")).toHaveLength(1);
+  expect((await html(src)).scene.diagnostics.map(d => d.rule)).not.toContain("html/source-overlap");
+});
+
+test("SVG の表示範囲を横切る線は見える両端で判定し、範囲外や再入時に線を補わない", async () => {
+  const boxes = panel("a", 100) + panel("b", 500);
+  const rules = async (line: string) => {
+    const svg = `<svg style="position:absolute;left:268px;top:100px;width:224px;height:80px" fill="none" stroke="red">${line}</svg>`;
+    return (await html(boxes + svg)).scene.diagnostics.map(d => d.rule).filter(r => r.startsWith("html/arrow"));
+  };
+  expect(await rules('<line x1="-20" x2="244" y1="50" y2="50"/>')).toEqual(["html/arrow-mid"]);
+  expect(await rules('<path d="M-20 -10 H244 M-20 40 H0"/>')).toEqual([]);
+  expect(await rules('<polyline points="-20,40 244,40 244,50 -20,50"/>')).toEqual(["html/arrow-mid"]);
+});
+
+test("別の表示領域を持つ入れ子の SVG は外側の座標で検査せず、同じ領域の線は残す", async () => {
+  const boxes = panel("a", 100) + panel("b", 500);
+  const line = '<line x1="8" y1="50" x2="232" y2="50" stroke="red"/>';
+  const svg = `<svg style="position:absolute;left:260px;top:100px;width:240px;height:80px"><svg y="-10" width="240" height="80">${line}</svg><g>${line}</g></svg>`;
+  const d = await html(boxes + svg);
+  expect(d.scene.diagnostics.filter(d => d.rule === "html/arrow-mid")).toHaveLength(1);
+});
+
+test("箱の手前の短い区間に細い障害物があれば別の辺から接続する", async () => {
+  const boxes = panel("a", 700, 0) + panel("b", 1110, 0) + panel("c", 1110, 120) +
+    panel("divider", 1100, 15, 50).replace("width:160px", "width:2px");
+  for (const ids of ["a b", "b a"]) {
+    const d = await html(boxes + `<div data-arrow="${ids}"></div>`);
+    expect(d.scene.diagnostics.map(d => d.rule)).not.toContain("html/arrow-clearance");
+  }
+});
+
+test("見えない SVG の補助線は除き、親の線色を継承した線だけを検査する", async () => {
+  const line = '<line x1="8" y1="50" x2="232" y2="50"/>';
+  const svg = `<svg style="position:absolute;left:260px;top:100px;width:240px;height:80px">${line}
+    <g stroke="red"><g opacity="0">${line}</g><g stroke-opacity="0%">${line}</g>
+    <g stroke="hsla(0,100%,50%,0)">${line}</g>
+    <g stroke-opacity="0">${line.replace("<line", '<line stroke-opacity="inherit"')}</g>
+    <g stroke-width="0">${line}</g><g stroke="rgba(0,0,0,0)">${line}</g><g stroke="none">${line}</g>${line}</g></svg>`;
+  const d = await html(panel("a", 100) + panel("b", 500) + svg);
+  expect(d.scene.diagnostics.filter(d => d.rule === "html/arrow-mid")).toHaveLength(1);
+});
+
+test("SVG の点列の負号と単位変換の端数で水平・垂直の判定を変えない", async () => {
+  const boxes = panel("a", 100, 0) + panel("b", 500, 0) + panel("wall", 300, 25);
+  for (const line of ['<polyline points="8-30 232-30"/>', '<line x1="8" x2="232" y1="29%" y2="29px"/>']) {
+    const view = line.startsWith("<polyline") ? 'viewBox="0 -80 240 100"' : "";
+    const svg = `<svg style="position:absolute;left:260px;top:0;width:240px;height:100px" ${view} stroke="red">${line}</svg>`;
+    expect((await html(boxes + svg)).scene.diagnostics.map(d => d.rule)).toEqual(expect.arrayContaining(["html/arrow-mid", "html/arrow-clearance"]));
+  }
+  const diagonal = '<svg style="position:absolute;left:260px;top:0;width:240px;height:100px"><line x1="8" x2="232" y1="29%" y2="30px" stroke="red"/></svg>';
+  expect((await html(boxes + diagonal)).scene.diagnostics.some(d => d.rule.startsWith("html/arrow"))).toBe(false);
+});
+
+test("手描き矢印はバッジの描画順にかかわらず最も近い箱の辺を選ぶ", async () => {
+  const card = panel("a", 100), badge = panel("badge", 210, 110, 40).replace("width:160px", "width:40px");
+  const svg = '<svg style="position:absolute;left:260px;top:100px;width:240px;height:80px"><line x1="8" y1="40" x2="232" y2="40" stroke="red"/></svg>';
+  for (const left of [card + badge, badge + card]) {
+    const d = await html(left + panel("b", 500) + svg);
+    expect(d.scene.diagnostics.map(d => d.rule)).not.toContain("html/arrow-mid");
+  }
+});
+
+test("手描き矢印の接続距離・中心ずれ・余白の境界で単位による誤差を許容する", async () => {
+  for (const [end, axis] of [["57%", "29%"], ["684px", "29px"]]) {
+    const svg = `<svg style="position:absolute;left:0;top:0;width:1200px;height:100px"><line x1="268" y1="${axis}" x2="${end}" y2="${axis}" stroke="red"/></svg>`;
+    for (const center of [31, 39]) {
+      const d = await html(panel("a", 100, 0, 2 * center) + panel("b", 716, 0, 2 * center) + panel("wall", 350, 3, 20) + svg);
+      expect(d.scene.diagnostics.map(d => d.rule).filter(r => r.startsWith("html/arrow"))).toEqual(center === 31 ? [] : ["html/arrow-mid"]);
+    }
+  }
+});
+
+test("32px の隙間で両端の中心から 2px 以内なら共通の軸を直線で結ぶ", async () => {
+  for (const ids of ["a b", "b a"]) {
+    const arrow = `<div data-arrow="${ids}"></div>`;
+    const across = await html(panel("a", 100) + panel("b", 292, 100, 82) + arrow);
+    expect(across.htmlPages![0]!.root.children[2]).toMatchObject({ style: { top: "134.5px", width: "28px", height: "12px" } });
+    expect(across.scene.diagnostics).toHaveLength(0);
+    const down = await html(panel("a", 100) + panel("b", 104, 212) + arrow);
+    expect(down.htmlPages![0]!.root.children[2]).toMatchObject({ style: { left: "176px", width: "12px", height: "28px" } });
+    expect(down.scene.diagnostics).toHaveLength(0);
+  }
+  const arrow = '<div data-arrow="a b"></div>';
+  const offset = await html(panel("a", 100) + panel("b", 292, 105) + arrow);
+  expect(offset.htmlPages![0]!.root.children[2]).not.toMatchObject({ style: { height: "12px" } });
+  const blocked = await html(panel("a", 100) + panel("b", 600, 100, 82) + panel("wall", 350) + arrow);
+  expect(blocked.htmlPages![0]!.root.children[3]).not.toMatchObject({ style: { height: "12px" } });
+  expect(blocked.scene.diagnostics).toHaveLength(0);
+});
+
+test("細い箱の辺を外れる直線は避け、両方の辺に収まる軸があれば使う", async () => {
+  for (const ids of ["a b", "b a"]) {
+    const arrow = `<div data-arrow="${ids}"></div>`;
+    const thin = panel("a", 100, 139, 2);
+    const across = await html(thin + panel("b", 500, 104) + arrow);
+    expect(across.htmlPages![0]!.root.children[2]).not.toMatchObject({ style: { height: "12px" } });
+    const down = await html(panel("a", 139).replace("width:160px", "width:2px") + panel("b", 64, 400) + arrow);
+    expect(down.htmlPages![0]!.root.children[2]).not.toMatchObject({ style: { width: "12px" } });
+    const fits = await html(thin + panel("b", 292, 103) + arrow);
+    expect(fits.htmlPages![0]!.root.children[2]).toMatchObject({ style: { top: "135px", height: "12px" } });
+    for (const d of [across, down, fits]) expect(d.scene.diagnostics).toHaveLength(0);
   }
 });

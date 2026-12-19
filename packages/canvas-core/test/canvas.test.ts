@@ -295,7 +295,7 @@ test("文字 lint は表・リスト・値・図の表示文字と composer の�
 });
 
 test("単位をまたぐ線は、間の箱を避けて直角に引き、並んだ箱は曲がらずにつなぐ", async () => {
-  const { routeAround } = await import("../src/route.ts");
+  const { routeAround } = await import("@kumu/core/route");
   const a = { x: 0, y: 0, w: 100, h: 60 }, b = { x: 400, y: 10, w: 100, h: 60 }, wall = { x: 200, y: -20, w: 60, h: 120 };
   expect(routeAround(a, b, [])).toEqual([{ x: 100, y: 35 }, { x: 400, y: 35 }]);
   const around = routeAround(a, b, [wall])!;
@@ -445,7 +445,7 @@ test("上からグループへ入る線は複数行の見出しを避ける", as
 });
 
 test("近い箱の接続は遠くの箱に影響されず、長い壁では探索範囲を広げて迂回する", async () => {
-  const { routeAround } = await import("../src/route.ts");
+  const { routeAround } = await import("@kumu/core/route");
   const a = { x: 0, y: 0, w: 100, h: 60 }, b = { x: 400, y: 10, w: 100, h: 60 };
   const distant = Array.from({ length: 120 }, (_, i) => ({ x: 10000 + i * 137, y: 5000 + i * 53, w: 100 + i, h: 40 + i }));
   expect(routeAround(a, b, distant)).toEqual(routeAround(a, b, []));

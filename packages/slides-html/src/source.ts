@@ -239,6 +239,8 @@ export function readHtml(file: string, fs: VirtualFS) {
           named.set(key, origins.length);
         }
         for (const a of el.attrs) {
+          if (a.name === "data-arrow" && (el.parentNode !== child || el.tagName !== "div" || elements(el).length || plain(el).trim()))
+            throw error('Use an empty <div data-arrow="fromId toId"></div> directly inside the slide.');
           if (a.name === "data-facts" && el !== child) throw error("Put data-facts on the slide section.");
           if (/^on|^data-kumu-index$|^srcset$|^is$/i.test(a.name)) throw error(`Remove unsupported attribute ${a.name}.`);
           if (a.name === "style") checkCss(a.value);

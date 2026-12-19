@@ -5,7 +5,7 @@ import { KumuError } from "@kumu/core/errors";
 import { getOrigin } from "@kumu/core/origin";
 import { type CanvasText, type CanvasItem, type CanvasEdge } from "@kumu/core/canvas";
 import { type RectPt } from "@kumu/core/scene";
-import { routeAround } from "./route.ts";
+import { routeAround } from "@kumu/core/route";
 import { textWidth } from "./text.ts";
 import type { createNodeCompiler } from "./compile-node.ts";
 

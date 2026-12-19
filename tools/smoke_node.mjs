@@ -164,6 +164,15 @@ import type { BuiltinElementJson } from "${entry}";
       return JSON.parse(res.content[0].text);
     };
     assert.ok(!existsSync(join(searchEnv.KUMU_HOME, "state/live.json")));
+    for (const name of ["kumu-core", "kumu-slides"]) {
+      const uri = `skill://kumu/${name}/SKILL.md`;
+      assert.ok(mcp.getInstructions().includes(uri));
+      assert.ok((await mcp.listResources()).resources.some(r => r.uri === uri));
+      assert.equal((await mcp.readResource({ uri })).contents[0].text,
+        readFileSync(join(d, "skills-out", name, "SKILL.md"), "utf8"));
+    }
+    assert.equal((await mcp.readResource({ uri: "skill://kumu/kumu-slides/references/visual-review.md" })).contents[0].text,
+      readFileSync(join(d, "skills-out/kumu-slides/references/visual-review.md"), "utf8"));
     assert.deepEqual(await call("live_list", {}), []);
     assert.deepEqual(await call("recipes_list", {}), menu);
     assert.deepEqual(await call("feedback_stats", {}), { runs: 0, groups: [] });

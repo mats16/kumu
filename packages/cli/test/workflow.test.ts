@@ -3,6 +3,7 @@ import { symlinkSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { readSkillBundle } from "../src/skills.ts";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { z } from "zod";
 import { parseGraph, workflowSchema } from "../src/workflow/definition.ts";
@@ -71,6 +72,54 @@ function install(home: string, definition: unknown = graph) {
 }
 
 const name = "review";
+test("ワークフロー未登録でも同梱スキルと相対リンク先を MCP だけで読み、バイト列とダイジェストが一致する", async () => {
+  const cwd = mkdtempSync(join(tmpdir(), "kumu-bundled-skills-")), home = japaneseHome(cwd);
+  const { client } = await connect(cwd, home);
+  try {
+    const bundle = readSkillBundle();
+    const listed = (await client.listResources()).resources;
+    const schema = z.object({ uri: z.string(), frontmatter: z.object({ name: z.string(), description: z.string() }),
+      resources: z.array(z.object({ uri: z.string(), digest: z.string(), size: z.number() })) });
+    const { skills } = await client.request({ method: "skills/list" }, z.object({ skills: z.array(schema) }));
+    expect(skills.map(s => s.frontmatter.name)).toEqual([...bundle.keys()]);
+    expect(listed).toHaveLength([...bundle.values()].reduce((n, s) => n + s.files.size, 0));
+    for (const skill of skills) {
+      expect(client.getInstructions()).toContain(skill.uri);
+      expect((await client.request({ method: "skills/get", params: { uri: skill.uri } }, z.object({ skill: schema }))).skill).toEqual(skill);
+      const files = bundle.get(skill.frontmatter.name)!.files;
+      for (const resource of skill.resources) {
+        expect(listed.some(r => r.uri === resource.uri)).toBe(true);
+        const content = (await client.readResource({ uri: resource.uri })).contents[0]!;
+        const bytes = "text" in content ? Buffer.from(content.text) : Buffer.from(content.blob, "base64");
+        const path = decodeURIComponent(new URL(resource.uri).pathname).split("/").slice(2).join("/");
+        expect(bytes).toEqual(Buffer.from(files.get(path)!));
+        expect(resource.size).toBe(bytes.byteLength);
+        expect(resource.digest).toBe("sha256:" + new Bun.CryptoHasher("sha256").update(bytes).digest("hex"));
+        if (path === "SKILL.md") expect(Bun.YAML.parse(bytes.toString().split("---\n")[1]!)).toMatchObject(skill.frontmatter);
+      }
+    }
+    const slides = "skill://kumu/kumu-slides/SKILL.md";
+    for (const link of ["references/visual-review.md", "../kumu-core/SKILL.md", "../kumu-recipes/SKILL.md#select-recipes",
+      "references/html-slides.md#icon-cards"]) {
+      expect((await client.readResource({ uri: new URL(link, slides).href })).contents[0]).toHaveProperty("text");
+    }
+    const anchored = new URL("../kumu-recipes/SKILL.md#select-recipes", slides).href;
+    expect((await client.request({ method: "skills/get", params: { uri: anchored } }, z.object({ skill: schema }))).skill)
+      .toEqual(skills.find(s => s.frontmatter.name === "kumu-recipes")!);
+    for (const path of ["../config.json", "%2e%2e/config.json", "/etc/passwd", "SKILL.md?extra=1", "missing.md", "missing.md#section"]) {
+      await expect(client.readResource({ uri: `skill://kumu/kumu-slides/${path}` })).rejects.toMatchObject({ code: -32602 });
+    }
+    install(home);
+    writeFileSync(join(home, "workflows/kumu-slides.workflow.json"), JSON.stringify(graph));
+    expect((await client.listResources()).resources.filter(r => r.uri === slides)).toHaveLength(1);
+    expect((await client.readResource({ uri: slides })).contents[0]).toMatchObject({ text: expect.stringContaining("# Create slides with HTML and CSS") });
+    expect(existsSync(join(home, "state/live.json"))).toBe(false);
+  } finally {
+    await client.close();
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}, 15000);
+
 test("MCP スキルとリソースは同じ定義を公開し、再接続せず変更と削除を反映する", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "kumu-skills-")), home = japaneseHome(cwd);
   const definition = { ...graph, description: "原稿: #1\n---\n確認\x7f\x80\x9f\ufffe\uffff" };
@@ -85,7 +134,7 @@ test("MCP スキルとリソースは同じ定義を公開し、再接続せず�
     expect(client.getServerCapabilities()?.extensions?.["io.modelcontextprotocol/skills"]).toEqual({});
     expect(client.getInstructions()).toContain(uri);
     const frontmatter = { name: "review", description: "Check — 原稿: #1 --- 確認\x7f\x80\x9f\ufffe\uffff" };
-    expect((await client.listResources()).resources).toEqual([{ uri, mimeType: "text/markdown", ...frontmatter }]);
+    expect((await client.listResources()).resources.filter(r => r.uri === uri)).toEqual([{ uri, mimeType: "text/markdown", ...frontmatter }]);
     const content = (await client.readResource({ uri })).contents[0]!;
     if (!("text" in content)) throw Error("スキル本文がない");
     const { text } = content;
@@ -103,7 +152,10 @@ test("MCP スキルとリソースは同じ定義を公開し、再接続せず�
       cached.extend({ supportedVersions: z.array(z.string()), capabilities: z.object({ extensions: z.record(z.string(), z.unknown()) }) }));
     expect(discovery.supportedVersions).toContain("2026-07-28");
     expect(discovery.capabilities.extensions["io.modelcontextprotocol/skills"]).toEqual({});
-    const list = () => client.request({ method: "skills/list", params: { _meta } }, cached.extend({ skills: z.array(z.unknown()) }));
+    const list = async () => {
+      const result = await client.request({ method: "skills/list", params: { _meta } }, cached.extend({ skills: z.array(z.object({ uri: z.string() }).passthrough()) }));
+      return { ...result, skills: result.skills.filter(s => s.uri === uri) };
+    };
     const get = () => client.request({ method: "skills/get", params: { uri, _meta } }, cached.extend({ skill: z.unknown() }));
     expect(await list()).toMatchObject({ skills: [skill] });
     expect(await get()).toMatchObject({ skill });

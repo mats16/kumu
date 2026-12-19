@@ -8,7 +8,7 @@ See [autonomous slide production](autonomous-deck.md) for the AI approval policy
 
 ## Discovery
 
-`live/workflow-skills.ts` exposes reviewed, runnable definitions through the MCP Skills extension and ordinary Markdown resources. Both use the same generated text for `skill://kumu/<name>/SKILL.md`. The server advertises URIs at connection time and rereads installed definitions for list and read requests. The client chooses when to read a skill. Reading one creates no run. See the [filename rules and connection instructions](../skills/kumu-flow-builder/references/runs.md#start-a-run).
+`live/mcp-skills.ts` exposes bundled skills and reviewed, runnable workflow definitions through the MCP Skills extension and ordinary resources. Workflow skills use the same generated text for `skill://kumu/<name>/SKILL.md`; bundled skills also expose their references and assets at relative URIs. The server advertises skill URIs at connection time and rereads installed workflow definitions for list and read requests. The client chooses when to read a skill. Reading one creates no run. See [reading skills through MCP](../skills/kumu-core/references/live.md#read-skills-through-mcp) and the [filename rules and connection instructions](../skills/kumu-flow-builder/references/runs.md#start-a-run).
 
 ## Execution
 

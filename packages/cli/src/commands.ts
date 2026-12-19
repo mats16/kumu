@@ -19,7 +19,7 @@ Author and preview
   pages        List slide numbers, titles and source files.
   lint         Check source and layout. Add Google checks with a remote ID.
   live         Preview a file or browse a folder. Use --feedback for an external agent on Canvas.
-  mcp          Serve local tools over stdio; open Live previews on request.
+  mcp          Serve skills and local tools over stdio; open Live previews on request.
   live-poll    Receive or acknowledge instructions from live --feedback.
   render       Save local preview images or return image data.
   html         Export a self-contained HTML viewer.
@@ -144,6 +144,7 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       Claude Code local settings, then user settings. If none sets a language, Claude chooses.
     mcp [--claude-channel]
       Serve local workflow, recipe and feedback tools over stdio without starting Live.
+      Read bundled skills at skill://kumu/<name>/SKILL.md and their relative references with MCP resources/read.
       live_open starts or reuses Live under KUMU_HOME when a preview is requested.
       --claude-channel sends chat from live_open previews to this Claude Code connection.
       Open, list and close previews, receive feedback and manage local workflows.

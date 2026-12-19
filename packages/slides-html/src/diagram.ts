@@ -12,6 +12,7 @@ const bottom = (b: RectPt) => b.y + b.h;
 const center = (b: RectPt) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
 const epsilon = 1e-6;
+const centerTolerance = 2 + epsilon;
 const inside = (b: Box, r: RectPt) => r.x >= b.x - epsilon && r.y >= b.y - epsilon && right(r) <= right(b) + epsilon && bottom(r) <= bottom(b) + epsilon;
 const includes = (parent: Box, child: Box) => parent.element.contains(child.element) && inside(parent, child);
 
@@ -27,12 +28,12 @@ function connection(boxes: Box[], a: Box, b: Box) {
 
 function direct(a: Box, b: Box, walls: Box[]) {
   const from = center(a), to = center(b);
-  // 両端の余白と矢尻で 26px。端を短くする前に小数誤差を消し、軸を一本に揃える。
-  if (Math.abs(from.y - to.y) < epsilon && Math.max(a.x - right(b), b.x - right(a)) >= 26 - epsilon) {
+  // 両端の余白と矢尻で 26px。中間の軸を通すと各端のずれは中心差の半分になる。
+  if (Math.abs(from.y - to.y) / 2 <= centerTolerance && Math.max(a.x - right(b), b.x - right(a)) >= 26 - epsilon) {
     from.y = to.y = (from.y + to.y) / 2;
     from.x = a.x < b.x ? right(a) : a.x;
     to.x = a.x < b.x ? b.x : right(b);
-  } else if (Math.abs(from.x - to.x) < epsilon && Math.max(a.y - bottom(b), b.y - bottom(a)) >= 26 - epsilon) {
+  } else if (Math.abs(from.x - to.x) / 2 <= centerTolerance && Math.max(a.y - bottom(b), b.y - bottom(a)) >= 26 - epsilon) {
     from.x = to.x = (from.x + to.x) / 2;
     from.y = a.y < b.y ? bottom(a) : a.y;
     to.y = a.y < b.y ? b.y : bottom(b);
@@ -108,7 +109,7 @@ export function diagram(warnings: Warning[]) {
         if (!z || (a.x !== z.x && a.y !== z.y)) continue;
         const horizontal = a.y === z.y;
         const x = Math.min(a.x, z.x), y = Math.min(a.y, z.y), w = Math.abs(a.x - z.x), h = Math.abs(a.y - z.y);
-        if (points.length === 2 && left && rightBox && [left, rightBox].some(b => Math.abs(horizontal ? center(b).y - y : center(b).x - x) > 2 + epsilon))
+        if (points.length === 2 && left && rightBox && [left, rightBox].some(b => Math.abs(horizontal ? center(b).y - y : center(b).x - x) > centerTolerance))
           warnings.push(["html/arrow-mid", "Arrow misses a box center by more than 2px. Check the offset or use data-arrow.", index]);
         if (obstacles.some(b => x < right(b) + clearanceLimit && x + w > b.x - clearanceLimit &&
           y < bottom(b) + clearanceLimit && y + h > b.y - clearanceLimit)) {

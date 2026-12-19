@@ -1333,3 +1333,21 @@ test("手描き矢印の接続距離・中心ずれ・余白の境界で単位�
     }
   }
 });
+
+test("32px の隙間で両端の中心から 2px 以内なら共通の軸を直線で結ぶ", async () => {
+  for (const ids of ["a b", "b a"]) {
+    const arrow = `<div data-arrow="${ids}"></div>`;
+    const across = await html(panel("a", 100) + panel("b", 292, 100, 82) + arrow);
+    expect(across.htmlPages![0]!.root.children[2]).toMatchObject({ style: { top: "134.5px", width: "28px", height: "12px" } });
+    expect(across.scene.diagnostics).toHaveLength(0);
+    const down = await html(panel("a", 100) + panel("b", 104, 212) + arrow);
+    expect(down.htmlPages![0]!.root.children[2]).toMatchObject({ style: { left: "176px", width: "12px", height: "28px" } });
+    expect(down.scene.diagnostics).toHaveLength(0);
+  }
+  const arrow = '<div data-arrow="a b"></div>';
+  const offset = await html(panel("a", 100) + panel("b", 292, 105) + arrow);
+  expect(offset.htmlPages![0]!.root.children[2]).not.toMatchObject({ style: { height: "12px" } });
+  const blocked = await html(panel("a", 100) + panel("b", 600, 100, 82) + panel("wall", 350) + arrow);
+  expect(blocked.htmlPages![0]!.root.children[3]).not.toMatchObject({ style: { height: "12px" } });
+  expect(blocked.scene.diagnostics).toHaveLength(0);
+});

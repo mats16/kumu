@@ -106,6 +106,17 @@ test("ワークフロー未登録でも同梱スキルと相対リンク先を M
     const anchored = new URL("../kumu-recipes/SKILL.md#select-recipes", slides).href;
     expect((await client.request({ method: "skills/get", params: { uri: anchored } }, z.object({ skill: schema }))).skill)
       .toEqual(skills.find(s => s.frontmatter.name === "kumu-recipes")!);
+    const componentsUri = "skill://kumu/kumu-slides-composers/references/components.md";
+    const components = (await client.readResource({ uri: componentsUri })).contents[0]!;
+    if (!("text" in components)) throw Error("部品のガイド本文がない");
+    const galleryLink = components.text.match(/\]\((\.\.\/examples\/gallery\/[^)]*)\)/)?.[1];
+    expect(galleryLink).toBeDefined();
+    const galleryUri = new URL(galleryLink!, componentsUri).href;
+    const gallery = (await client.readResource({ uri: galleryUri })).contents[0]!;
+    if (!("text" in gallery)) throw Error("ギャラリーの一覧本文がない");
+    const pages = JSON.parse(gallery.text).pages as string[];
+    expect(pages.length).toBeGreaterThan(0);
+    for (const page of pages) expect(listed.some(r => r.uri === new URL(page, galleryUri).href)).toBe(true);
     for (const path of ["../config.json", "%2e%2e/config.json", "/etc/passwd", "SKILL.md?extra=1", "missing.md", "missing.md#section"]) {
       await expect(client.readResource({ uri: `skill://kumu/kumu-slides/${path}` })).rejects.toMatchObject({ code: -32602 });
     }

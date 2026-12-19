@@ -1,6 +1,6 @@
 # Page types and components
 
-Every page type and component, with the keys it takes, a short example, and a rendered sample page. Each sample is a page of [examples/gallery/](../examples/gallery/). Open the image to see how the component looks, and the JSON file to see a full page that uses it. The [paired examples](../../kumu-slides/references/reading-examples.md) compare ways to show the same system, customer situation, figures and rules in Japanese and English.
+Every page type and component, with the keys it takes, a short example, and a rendered sample page. Each sample is a page of the [gallery deck](../examples/gallery/deck.json). Open the image to see how the component looks, and the JSON file to see a full page that uses it. The [paired examples](../../kumu-slides/references/reading-examples.md) compare ways to show the same system, customer situation, figures and rules in Japanese and English.
 
 See [authoring](authoring.md) for the trade-offs between components.
 

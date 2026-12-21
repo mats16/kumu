@@ -37,6 +37,21 @@ test("幅で縮めた CSS 見出しを実フォントでも枠に収め、Google
   expect(loaded.requests.filter(req => req.insertText?.text.startsWith("Business")).map(req => req.insertText.text)).toEqual([title, lead, `${title}\nNext`, title]);
 });
 
+test("実測だけで縮んだ見出しと二段階で縮んだリードを確定サイズで一度ずつ警告する", async () => {
+  const title = "Market Outlook ⸻ FY27 Investment Priorities ⸻ Product and Operations";
+  const lead = "Business Review — Q3 Results and Q4 Outlook by Business Unit by Business Unit and Region";
+  const input = prepareDeck({ title, lead }, { theme: "title { font-size: 24.5pt } lead { font-size: 48pt; font-weight: 700 }", logWarnings: false });
+  const metrics = fontMetrics(await sceneFonts(join(import.meta.dir, "../../../tmp/fonts"), input.scene));
+  const { loaded } = encodePreparedDeck(input, metrics);
+  const { diagnostics } = await sceneDiagnostics(loaded, metrics, OPTS.copyright);
+  const warnings = diagnostics.filter(item => item.rule === "build/warning" && item.message.startsWith("Reduced"));
+  expect(warnings).toHaveLength(2);
+  expect(warnings.find(item => item.path === "/title")?.message).toBe(`Reduced heading to 22.5 pt: "${title}"`);
+  expect(warnings.find(item => item.path === "/lead")?.message).toBe(`Reduced lead to 19 pt: "${lead}"`);
+  expect(encodePreparedDeck(loaded, metrics).loaded.deck.warnings).toEqual(loaded.deck.warnings);
+  expect(input.meta.warnings).toHaveLength(1);
+});
+
 test("画像参照と同じ本文の文字列は、画像の有無によらず比較用の正規化で保つ", () => {
   const scene = resolveTextLayout(fromGooglePresentation({ slides: [{ objectId: "slide", pageElements: [{ objectId: "text",
     size: { width: { magnitude: 200, unit: "PT" }, height: { magnitude: 50, unit: "PT" } }, transform: { scaleX: 1, scaleY: 1, unit: "PT" },

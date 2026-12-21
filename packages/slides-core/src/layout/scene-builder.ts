@@ -45,12 +45,12 @@ function blockWidth(b: Block, fallback: number, where: string, field: string): n
 
 export type SceneMeta = Readonly<Pick<SceneBuilder,
   "name" | "fs" | "layoutDefs" | "pageFiles" | "pageBases" | "pageReads" | "pageLayouts" | "pageBackgrounds"
-  | "textBounds" | "readFiles" | "resolved" | "warnings" | "warningSources" | "nodeLocs" | "codeIds" | "textSources"
+  | "textBounds" | "readFiles" | "resolved" | "warnings" | "warningSources" | "nodeLocs" | "codeIds" | "textSources" | "headerFits"
 >> & { readonly description?: string; readonly referenceMeta?: DeckReferenceMeta; readonly suppressions?: readonly DeckSuppressionItem[] };
 
 export function sceneMeta(b: SceneBuilder): SceneMeta {
   const { name, fs, layoutDefs, pageFiles, pageBases, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, warnings, warningSources, nodeLocs, codeIds, textSources } = b;
-  return { name, fs, layoutDefs, pageFiles, pageBases, pageReads: b.pageReads, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, warnings, warningSources, nodeLocs, codeIds, textSources };
+  return { name, fs, layoutDefs, pageFiles, pageBases, pageReads: b.pageReads, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, warnings, warningSources, nodeLocs, codeIds, textSources, headerFits: b.headerFits };
 }
 
 export type PageDraft = {
@@ -75,6 +75,7 @@ export type PageDraft = {
 };
 
 export class SceneBuilder extends ElementBuilder implements SpecDeck {
+  readonly headerFits = new Map<string, { requested: number; label: string; text: string; warningIndex?: number }>();
   readonly layoutDefs: LayoutDefs;
   readonly name: string;
   composer = "default";
@@ -250,9 +251,12 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
       if (width > 0) size = Math.min(requested, Math.max(minDefaultSize, Math.floor(avail * IN_PT / width * 2) / 2));
     }
     const where = this.at ? `${this.at}.${field}` : null;
-    if (size < requested) this.warn(`Reduced ${field === "title" ? "heading" : "lead"} to ${style?.size !== undefined ? "at most " : ""}${size} pt: "${parts}"`, where, undefined, this.pageAt(field));
+    const label = field === "title" ? "heading" : "lead";
+    const warningIndex = size < requested ? this.warningSources.length : undefined;
+    if (size < requested) this.warn(`Reduced ${label} to ${style?.size !== undefined ? "at most " : ""}${size} pt: "${parts}"`, where, undefined, this.pageAt(field));
     if (field === "lead" && estLines(parts, avail, size, false, bold, metrics) > 1) this.warn(`Lead may wrap onto a second line: "${parts}"`, where, undefined, this.pageAt(field));
-    this.fieldText(sid, field, { ...frame, ...style, size, fitHeader: style?.size !== undefined });
+    const id = this.fieldText(sid, field, { ...frame, ...style, size, fitHeader: style?.size !== undefined });
+    if (id && style?.size !== undefined) this.headerFits.set(id, { requested, label, text: parts, warningIndex });
   }
 
   page({ title, css, bg, lead = null, kicker = null, pageLayout = null, background = null, badges = null, badgePlacement = "slot" }: { title: string; css?: PageStyle; bg?: string; lead?: string | null; kicker?: string | KickerSpec | null; pageLayout?: string | null; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement }): string {

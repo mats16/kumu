@@ -50,22 +50,6 @@
     "apiVersion",
     "kind"
    ]
-  },
-  {
-   "allOf": [
-    {
-     "$ref": "#/$defs/theme"
-    }
-   ],
-   "properties": {
-    "kind": {
-     "const": "theme"
-    }
-   },
-   "required": [
-    "apiVersion",
-    "kind"
-   ]
   }
  ],
  "$defs": {
@@ -261,6 +245,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -404,6 +392,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -686,6 +678,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -882,6 +878,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -981,6 +981,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -1451,6 +1455,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -1593,6 +1601,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -1666,6 +1678,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -1752,6 +1768,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -1941,6 +1961,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -2070,6 +2094,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -2211,6 +2239,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -2359,6 +2391,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -2569,6 +2605,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -2748,6 +2788,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -2809,6 +2853,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -2875,6 +2923,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -2937,6 +2989,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -3172,6 +3228,10 @@
      "type": "number",
      "minimum": 0,
      "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
     }
    },
    "required": [
@@ -3241,894 +3301,6 @@
      "$ref": "#/$defs/el_flow"
     }
    ]
-  },
-  "theme": {
-   "type": "object",
-   "properties": {
-    "$schema": {
-     "type": "string",
-     "description": "JSON Schema location for editor completion. Ignored during builds"
-    },
-    "apiVersion": {
-     "const": "slides/v1"
-    },
-    "kind": {
-     "const": "theme"
-    },
-    "description": {
-     "type": "string"
-    },
-    "font": {
-     "type": "string"
-    },
-    "mono": {
-     "type": "string"
-    },
-    "copyright": {
-     "type": "string"
-    },
-    "company": {
-     "type": "string"
-    },
-    "cornerRadius": {
-     "type": "number",
-     "minimum": 0,
-     "description": "Corner radius in inches for round-rectangle and default filled boxes. Defaults to 0.1. Does not affect pill"
-    },
-    "colors": {
-     "type": "object",
-     "properties": {
-      "INVERSE": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "BACKGROUND": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "INVERSE_ACCENT": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "PANEL": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "INVERSE_BLOCK": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "STAGE_GA": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "ACCENT_TEXT": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "STAGE_PREVIEW": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "MUTED": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "STAGE_OSS": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "ACCENT": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "TEXT": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "RULE": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "ACCENT_SOFT": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "ON_STAGE": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "DECORATION": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "HEADING": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "CARD": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "ON_INVERSE_MUTED": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "ON_ACCENT": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      }
-     },
-     "additionalProperties": false,
-     "description": "Map color roles to six-digit hex values without #. Omitted roles use navy or the built-in defaults for colors outside the theme"
-    },
-    "footer": {
-     "type": "object",
-     "properties": {
-      "copyright": {
-       "type": "object",
-       "properties": {
-        "x": {
-         "type": "number",
-         "minimum": 0
-        },
-        "y": {
-         "type": "number",
-         "minimum": 0
-        },
-        "w": {
-         "type": "number",
-         "exclusiveMinimum": 0
-        }
-       },
-       "additionalProperties": false
-      },
-      "pageNumber": {
-       "type": "object",
-       "properties": {
-        "x": {
-         "type": "number",
-         "minimum": 0
-        },
-        "y": {
-         "type": "number",
-         "minimum": 0
-        },
-        "w": {
-         "type": "number",
-         "exclusiveMinimum": 0
-        }
-       },
-       "additionalProperties": false
-      }
-     },
-     "additionalProperties": false,
-     "description": "Deck footer. copyright and pageNumber set the left edge, top and width in inches. Defaults are (0.6, 7.08, 10.73) and (11.73, 7.08, 1.0)"
-    },
-    "badgeSlot": {
-     "type": "object",
-     "properties": {
-      "x": {
-       "type": "number",
-       "minimum": 0
-      },
-      "y": {
-       "type": "number",
-       "minimum": 0
-      },
-      "w": {
-       "type": "number",
-       "exclusiveMinimum": 0
-      }
-     },
-     "additionalProperties": false,
-     "description": "Upper-right slot in inches. Badges align right. Defaults to the right end of the body page kicker row at x=9.73, y=0.4, w=3.0"
-    },
-    "pageLayouts": {
-     "type": "object",
-     "propertyNames": {
-      "pattern": "^[a-z0-9-]+$",
-      "not": {
-       "const": "section"
-      }
-     },
-     "additionalProperties": {
-      "type": "object",
-      "properties": {
-       "extends": {
-        "enum": [
-         "page",
-         "cover",
-         "divider"
-        ],
-        "description": "Built-in layout to extend. Omit when overriding a built-in name"
-       },
-       "title": {
-        "type": "object",
-        "properties": {
-         "x": {
-          "type": "number",
-          "minimum": 0
-         },
-         "y": {
-          "type": "number",
-          "minimum": 0
-         },
-         "w": {
-          "type": "number",
-          "exclusiveMinimum": 0
-         }
-        },
-        "additionalProperties": false
-       },
-       "body": {
-        "type": "object",
-        "properties": {
-         "x": {
-          "type": "number",
-          "minimum": 0
-         },
-         "y": {
-          "type": "number",
-          "minimum": 0
-         },
-         "w": {
-          "type": "number",
-          "exclusiveMinimum": 0
-         },
-         "h": {
-          "type": "number",
-          "exclusiveMinimum": 0
-         }
-        },
-        "additionalProperties": false
-       },
-       "citation": {
-        "type": "object",
-        "properties": {
-         "x": {
-          "type": "number",
-          "minimum": 0
-         },
-         "y": {
-          "type": "number",
-          "minimum": 0
-         },
-         "w": {
-          "type": "number",
-          "exclusiveMinimum": 0
-         }
-        },
-        "additionalProperties": false
-       },
-       "company": {
-        "type": "object",
-        "properties": {
-         "x": {
-          "type": "number",
-          "minimum": 0
-         },
-         "y": {
-          "type": "number",
-          "minimum": 0
-         },
-         "w": {
-          "type": "number",
-          "exclusiveMinimum": 0
-         }
-        },
-        "additionalProperties": false
-       },
-       "speaker": {
-        "type": "object",
-        "properties": {
-         "x": {
-          "type": "number",
-          "minimum": 0
-         },
-         "y": {
-          "type": "number",
-          "minimum": 0
-         },
-         "w": {
-          "type": "number",
-          "exclusiveMinimum": 0
-         }
-        },
-        "additionalProperties": false
-       },
-       "areas": {
-        "type": "object",
-        "propertyNames": {
-         "pattern": "^[a-z0-9-]+$"
-        },
-        "additionalProperties": {
-         "type": "object",
-         "properties": {
-          "x": {
-           "type": "number",
-           "minimum": 0
-          },
-          "y": {
-           "type": "number",
-           "minimum": 0
-          },
-          "w": {
-           "type": "number",
-           "exclusiveMinimum": 0
-          },
-          "h": {
-           "type": "number",
-           "exclusiveMinimum": 0
-          },
-          "content": {
-           "type": "array",
-           "items": {
-            "$ref": "#/$defs/element"
-           },
-           "description": "Default content for the area, such as logos, decorative images or shapes. A matching page area replaces it. Use [] to clear it. Image paths are relative to the theme file"
-          }
-         },
-         "required": [
-          "x",
-          "y",
-          "w",
-          "h"
-         ],
-         "additionalProperties": false
-        }
-       }
-      },
-      "additionalProperties": false
-     },
-     "description": "Named layouts. Reuse a built-in name (page, cover, divider, image-left, image-right) to override it. New names require extends. In inches, x is the visible text's left edge and y is the text box's top edge"
-    },
-    "cover": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "properties": {
-       "pageLayout": {
-        "type": "string",
-        "not": {
-         "const": "section"
-        },
-        "description": "Name of the cover or divider layout for this variant. Defaults to cover or divider. Set decorative content in the layout's areas"
-       },
-       "tone": {
-        "enum": [
-         "dark",
-         "accent",
-         "light"
-        ],
-        "description": "Background tone determining text and footer colors. Defaults to dark"
-       },
-       "backgroundColor": {
-        "enum": [
-         "TEXT",
-         "BACKGROUND",
-         "INVERSE",
-         "PANEL",
-         "ACCENT",
-         "ACCENT_TEXT",
-         "INVERSE_BLOCK",
-         "MUTED",
-         "STAGE_GA",
-         "STAGE_PREVIEW",
-         "STAGE_OSS",
-         "STAGE_PUBLIC_PREVIEW",
-         "ON_STAGE",
-         "INVERSE_ACCENT",
-         "ACCENT_SOFT",
-         "ON_ACCENT",
-         "HEADING",
-         "CARD",
-         "RULE",
-         "ON_INVERSE_MUTED",
-         "ON_INVERSE",
-         "DECORATION"
-        ],
-        "description": "Background color. Defaults to INVERSE"
-       }
-      },
-      "additionalProperties": false
-     },
-     "description": "Cover or divider variants in index order. The default is a single dark variant with INVERSE background and the cover or divider layout"
-    },
-    "divider": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "properties": {
-       "pageLayout": {
-        "type": "string",
-        "not": {
-         "const": "section"
-        },
-        "description": "Name of the cover or divider layout for this variant. Defaults to cover or divider. Set decorative content in the layout's areas"
-       },
-       "tone": {
-        "enum": [
-         "dark",
-         "accent",
-         "light"
-        ],
-        "description": "Background tone determining text and footer colors. Defaults to dark"
-       },
-       "backgroundColor": {
-        "enum": [
-         "TEXT",
-         "BACKGROUND",
-         "INVERSE",
-         "PANEL",
-         "ACCENT",
-         "ACCENT_TEXT",
-         "INVERSE_BLOCK",
-         "MUTED",
-         "STAGE_GA",
-         "STAGE_PREVIEW",
-         "STAGE_OSS",
-         "STAGE_PUBLIC_PREVIEW",
-         "ON_STAGE",
-         "INVERSE_ACCENT",
-         "ACCENT_SOFT",
-         "ON_ACCENT",
-         "HEADING",
-         "CARD",
-         "RULE",
-         "ON_INVERSE_MUTED",
-         "ON_INVERSE",
-         "DECORATION"
-        ],
-        "description": "Background color. Defaults to INVERSE"
-       }
-      },
-      "additionalProperties": false
-     },
-     "description": "Cover or divider variants in index order. The default is a single dark variant with INVERSE background and the cover or divider layout"
-    }
-   },
-   "required": [],
-   "additionalProperties": false
-  },
-  "themeInline": {
-   "type": "object",
-   "properties": {
-    "description": {
-     "type": "string"
-    },
-    "font": {
-     "type": "string"
-    },
-    "mono": {
-     "type": "string"
-    },
-    "copyright": {
-     "type": "string"
-    },
-    "company": {
-     "type": "string"
-    },
-    "cornerRadius": {
-     "type": "number",
-     "minimum": 0,
-     "description": "Corner radius in inches for round-rectangle and default filled boxes. Defaults to 0.1. Does not affect pill"
-    },
-    "colors": {
-     "type": "object",
-     "properties": {
-      "INVERSE": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "BACKGROUND": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "INVERSE_ACCENT": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "PANEL": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "INVERSE_BLOCK": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "STAGE_GA": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "ACCENT_TEXT": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "STAGE_PREVIEW": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "MUTED": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "STAGE_OSS": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "ACCENT": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "TEXT": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "RULE": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "ACCENT_SOFT": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "ON_STAGE": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "DECORATION": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "HEADING": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "CARD": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "ON_INVERSE_MUTED": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      },
-      "ON_ACCENT": {
-       "type": "string",
-       "pattern": "^[0-9A-Fa-f]{6}$"
-      }
-     },
-     "additionalProperties": false,
-     "description": "Map color roles to six-digit hex values without #. Omitted roles use navy or the built-in defaults for colors outside the theme"
-    },
-    "footer": {
-     "type": "object",
-     "properties": {
-      "copyright": {
-       "type": "object",
-       "properties": {
-        "x": {
-         "type": "number",
-         "minimum": 0
-        },
-        "y": {
-         "type": "number",
-         "minimum": 0
-        },
-        "w": {
-         "type": "number",
-         "exclusiveMinimum": 0
-        }
-       },
-       "additionalProperties": false
-      },
-      "pageNumber": {
-       "type": "object",
-       "properties": {
-        "x": {
-         "type": "number",
-         "minimum": 0
-        },
-        "y": {
-         "type": "number",
-         "minimum": 0
-        },
-        "w": {
-         "type": "number",
-         "exclusiveMinimum": 0
-        }
-       },
-       "additionalProperties": false
-      }
-     },
-     "additionalProperties": false,
-     "description": "Deck footer. copyright and pageNumber set the left edge, top and width in inches. Defaults are (0.6, 7.08, 10.73) and (11.73, 7.08, 1.0)"
-    },
-    "badgeSlot": {
-     "type": "object",
-     "properties": {
-      "x": {
-       "type": "number",
-       "minimum": 0
-      },
-      "y": {
-       "type": "number",
-       "minimum": 0
-      },
-      "w": {
-       "type": "number",
-       "exclusiveMinimum": 0
-      }
-     },
-     "additionalProperties": false,
-     "description": "Upper-right slot in inches. Badges align right. Defaults to the right end of the body page kicker row at x=9.73, y=0.4, w=3.0"
-    },
-    "pageLayouts": {
-     "type": "object",
-     "propertyNames": {
-      "pattern": "^[a-z0-9-]+$",
-      "not": {
-       "const": "section"
-      }
-     },
-     "additionalProperties": {
-      "type": "object",
-      "properties": {
-       "extends": {
-        "enum": [
-         "page",
-         "cover",
-         "divider"
-        ],
-        "description": "Built-in layout to extend. Omit when overriding a built-in name"
-       },
-       "title": {
-        "type": "object",
-        "properties": {
-         "x": {
-          "type": "number",
-          "minimum": 0
-         },
-         "y": {
-          "type": "number",
-          "minimum": 0
-         },
-         "w": {
-          "type": "number",
-          "exclusiveMinimum": 0
-         }
-        },
-        "additionalProperties": false
-       },
-       "body": {
-        "type": "object",
-        "properties": {
-         "x": {
-          "type": "number",
-          "minimum": 0
-         },
-         "y": {
-          "type": "number",
-          "minimum": 0
-         },
-         "w": {
-          "type": "number",
-          "exclusiveMinimum": 0
-         },
-         "h": {
-          "type": "number",
-          "exclusiveMinimum": 0
-         }
-        },
-        "additionalProperties": false
-       },
-       "citation": {
-        "type": "object",
-        "properties": {
-         "x": {
-          "type": "number",
-          "minimum": 0
-         },
-         "y": {
-          "type": "number",
-          "minimum": 0
-         },
-         "w": {
-          "type": "number",
-          "exclusiveMinimum": 0
-         }
-        },
-        "additionalProperties": false
-       },
-       "company": {
-        "type": "object",
-        "properties": {
-         "x": {
-          "type": "number",
-          "minimum": 0
-         },
-         "y": {
-          "type": "number",
-          "minimum": 0
-         },
-         "w": {
-          "type": "number",
-          "exclusiveMinimum": 0
-         }
-        },
-        "additionalProperties": false
-       },
-       "speaker": {
-        "type": "object",
-        "properties": {
-         "x": {
-          "type": "number",
-          "minimum": 0
-         },
-         "y": {
-          "type": "number",
-          "minimum": 0
-         },
-         "w": {
-          "type": "number",
-          "exclusiveMinimum": 0
-         }
-        },
-        "additionalProperties": false
-       },
-       "areas": {
-        "type": "object",
-        "propertyNames": {
-         "pattern": "^[a-z0-9-]+$"
-        },
-        "additionalProperties": {
-         "type": "object",
-         "properties": {
-          "x": {
-           "type": "number",
-           "minimum": 0
-          },
-          "y": {
-           "type": "number",
-           "minimum": 0
-          },
-          "w": {
-           "type": "number",
-           "exclusiveMinimum": 0
-          },
-          "h": {
-           "type": "number",
-           "exclusiveMinimum": 0
-          },
-          "content": {
-           "type": "array",
-           "items": {
-            "$ref": "#/$defs/element"
-           },
-           "description": "Default content for the area, such as logos, decorative images or shapes. A matching page area replaces it. Use [] to clear it. Image paths are relative to the theme file"
-          }
-         },
-         "required": [
-          "x",
-          "y",
-          "w",
-          "h"
-         ],
-         "additionalProperties": false
-        }
-       }
-      },
-      "additionalProperties": false
-     },
-     "description": "Named layouts. Reuse a built-in name (page, cover, divider, image-left, image-right) to override it. New names require extends. In inches, x is the visible text's left edge and y is the text box's top edge"
-    },
-    "cover": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "properties": {
-       "pageLayout": {
-        "type": "string",
-        "not": {
-         "const": "section"
-        },
-        "description": "Name of the cover or divider layout for this variant. Defaults to cover or divider. Set decorative content in the layout's areas"
-       },
-       "tone": {
-        "enum": [
-         "dark",
-         "accent",
-         "light"
-        ],
-        "description": "Background tone determining text and footer colors. Defaults to dark"
-       },
-       "backgroundColor": {
-        "enum": [
-         "TEXT",
-         "BACKGROUND",
-         "INVERSE",
-         "PANEL",
-         "ACCENT",
-         "ACCENT_TEXT",
-         "INVERSE_BLOCK",
-         "MUTED",
-         "STAGE_GA",
-         "STAGE_PREVIEW",
-         "STAGE_OSS",
-         "STAGE_PUBLIC_PREVIEW",
-         "ON_STAGE",
-         "INVERSE_ACCENT",
-         "ACCENT_SOFT",
-         "ON_ACCENT",
-         "HEADING",
-         "CARD",
-         "RULE",
-         "ON_INVERSE_MUTED",
-         "ON_INVERSE",
-         "DECORATION"
-        ],
-        "description": "Background color. Defaults to INVERSE"
-       }
-      },
-      "additionalProperties": false
-     },
-     "description": "Cover or divider variants in index order. The default is a single dark variant with INVERSE background and the cover or divider layout"
-    },
-    "divider": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "properties": {
-       "pageLayout": {
-        "type": "string",
-        "not": {
-         "const": "section"
-        },
-        "description": "Name of the cover or divider layout for this variant. Defaults to cover or divider. Set decorative content in the layout's areas"
-       },
-       "tone": {
-        "enum": [
-         "dark",
-         "accent",
-         "light"
-        ],
-        "description": "Background tone determining text and footer colors. Defaults to dark"
-       },
-       "backgroundColor": {
-        "enum": [
-         "TEXT",
-         "BACKGROUND",
-         "INVERSE",
-         "PANEL",
-         "ACCENT",
-         "ACCENT_TEXT",
-         "INVERSE_BLOCK",
-         "MUTED",
-         "STAGE_GA",
-         "STAGE_PREVIEW",
-         "STAGE_OSS",
-         "STAGE_PUBLIC_PREVIEW",
-         "ON_STAGE",
-         "INVERSE_ACCENT",
-         "ACCENT_SOFT",
-         "ON_ACCENT",
-         "HEADING",
-         "CARD",
-         "RULE",
-         "ON_INVERSE_MUTED",
-         "ON_INVERSE",
-         "DECORATION"
-        ],
-        "description": "Background color. Defaults to INVERSE"
-       }
-      },
-      "additionalProperties": false
-     },
-     "description": "Cover or divider variants in index order. The default is a single dark variant with INVERSE background and the cover or divider layout"
-    }
-   },
-   "required": [],
-   "additionalProperties": false
   },
   "page_page": {
    "type": "object",
@@ -5152,8 +4324,8 @@
      "description": "Google Drive description for the outermost deck only. Omit to preserve it or set an empty string to clear it"
     },
     "theme": {
-     "$ref": "#/$defs/themeInline",
-     "description": "Inline theme. Mutually exclusive with theme_name and theme_file"
+     "type": "string",
+     "description": "Inline CSS string. Mutually exclusive with theme_name and theme_file"
     },
     "theme_name": {
      "type": "string",
@@ -5161,7 +4333,7 @@
     },
     "theme_file": {
      "type": "string",
-     "description": "Theme file relative to deck.json. Mutually exclusive with theme and theme_name"
+     "description": "CSS theme file relative to deck.json. Mutually exclusive with theme and theme_name"
     },
     "authorNotes": {
      "type": "array",

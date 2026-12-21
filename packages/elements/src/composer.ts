@@ -15,7 +15,7 @@ type Common<K> = { id?: string; x?: number; y?: number } & (K extends (typeof NO
 export type BuiltinElement<K extends keyof SpecEl> = { type: K } & Fields<SpecEl[K]> & Common<K>;
 /** 組み込みの部品だけの ElementJson。expand が新しく書く部品に satisfies で付けると、キーの書き間違い（fontSzie）を tsc が止める。
  * 返り値の型にはしない: 継いだ composer が使うキーを付けて返すこともあるため */
-export type BuiltinElementJson = { [K in keyof SpecEl]: BuiltinElement<K> }[keyof SpecEl];
+export type BuiltinElementJson = { [K in keyof SpecEl]: BuiltinElement<K> }[keyof SpecEl] & { class?: string };
 
 /** 直前の章の扉の情報 */
 export type Chapter = { readonly num: string; readonly title: string };

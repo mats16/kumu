@@ -1,3 +1,4 @@
+import { cssFixture, readCss } from "../../../tools/css-fixture.ts";
 // slides/v1（色を使い方の名前で書く）: 見本が期待値（fixtures/slides）と同じ要求になるか、古い名前・古い版を止めるか、raw の昇格が 役割の名前で書くか。
 import { expect, test } from "bun:test";
 import { nodeFs } from "@kumu/core/fs-node";
@@ -86,7 +87,7 @@ test("schema は色を使い方の名前で並べる", () => {
 
 test("テーマの pageLayouts・footer とページの pageLayout・areas・background を読み、背景の overlay の色を使い方の名前で書ける", async () => {
   const d = mkdtempSync(join(tmpdir(), "kumu-roles-"));
-  writeFileSync(join(d, "lay.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "theme", footer: { pageNumber: { x: 11.5 } }, pageLayouts: { photo: { extends: "page", areas: { a: { x: 0, y: 0, w: 6, h: 6 } } } } }));
+  writeFileSync(join(d, "lay.css"), cssFixture({ apiVersion: "slides/v1", kind: "theme", footer: { pageNumber: { x: 11.5 } }, pageLayouts: { photo: { extends: "page", areas: { a: { x: 0, y: 0, w: 6, h: 6 } } } } }));
   const img = join(root, "fixtures/assets/gcp/bigquery.png");
   const page = (color: string) => ({ apiVersion: "slides/v1", kind: "page", type: "page", title: "見出し", pageLayout: "photo", areas: { a: [{ type: "image", src: img }] },
     background: { src: img, overlay: { color, opacity: 0.5 } } });
@@ -94,7 +95,7 @@ test("テーマの pageLayouts・footer とページの pageLayout・areas・bac
   const inverse = await loadDeck(page("INVERSE"), o), accent = await loadDeck(page("ACCENT"), o);
   expect(inverse.requests).not.toEqual(accent.requests);
   await expect(loadDeck(page("NAVY"), o)).rejects.toThrow('"overlay":{"color":"NAVY","opacity":0.5}} (expected');
-  expect(readTheme(join(d, "lay.json"), nodeFs()).footer).toEqual({ pageNumber: { x: 11.5 } });
+  expect(readCss(join(d, "lay.css"), nodeFs()).footer).toEqual({ pageNumber: { x: 11.5 } });
 });
 
 test("存在しない旧キーと旧型はスキーマ検証で止める", async () => {

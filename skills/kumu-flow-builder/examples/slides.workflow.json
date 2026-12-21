@@ -4,9 +4,9 @@
   "steps": [
     {"id": "outline", "name": "Plan slides", "goal": "Before planning or drafting new material, follow kumu-recipes/SKILL.md#select-recipes, including the required header check. Record the audience, question and sequence in outline.md."},
     {"id": "sources", "name": "Verify sources", "depends_on": ["outline"], "goal": "Check the planned claims against original sources."},
-    {"id": "draft", "name": "Write slides", "depends_on": ["outline"], "goal": "Write or correct slides.html from outline.md."},
-    {"id": "check", "name": "Lint slides", "depends_on": ["draft"], "goal": "Run kumu lint slides.html --brief. Correct errors and rerun lint here."},
-    {"id": "render", "name": "Render slides", "depends_on": ["check"], "goal": "Run kumu render slides.html --out render and check every page was rendered."},
+    {"id": "draft", "name": "Write slides", "depends_on": ["outline"], "goal": "Write or correct deck.json and the page JSON files from outline.md."},
+    {"id": "check", "name": "Lint slides", "depends_on": ["draft"], "goal": "Run kumu lint deck.json --brief. Correct errors and rerun lint here."},
+    {"id": "render", "name": "Render slides", "depends_on": ["check"], "goal": "Run kumu render deck.json --out render and check every page was rendered."},
     {"id": "review", "name": "Review slides", "depends_on": ["render", "sources"], "goal": "Have an independent AI reader inspect every image against the outline and original evidence. Report slide numbers and reasons. Correct visual issues here and verify the new render. For structural changes, stop and release review before reopening outline."},
     {"id": "signoff", "name": "Request signoff", "depends_on": ["review"], "goal": "Show the reviewed version and wait for user acceptance via needs_input. If rejected, reopen draft with feedback before resuming signoff."}
   ]

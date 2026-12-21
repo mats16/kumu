@@ -22,15 +22,15 @@ function Section({ title, hint }: { title: string; hint?: string }) {
   return <div class="live-section"><span>{title}</span>{hint && <span class="live-sub">{hint}</span>}</div>;
 }
 
-export function PageChecks({ page, count, diagnostics, html, previewOnly, feedback, onClose }: {
-  page: number; count: number; diagnostics: SceneDiagnostic[]; html: boolean; previewOnly: boolean; feedback: boolean; onClose(): void;
+export function PageChecks({ page, count, diagnostics, feedback, onClose }: {
+  page: number; count: number; diagnostics: SceneDiagnostic[]; feedback: boolean; onClose(): void;
 }) {
   const checks = diagnostics.filter((d) => d.page === page + 1 || d.page === 0);
   return (
     <aside class="live-side">
       <PanelHead icon={PAGE_ICON} title={tr(`Page ${page + 1} / ${count}`, `ページ ${page + 1} / ${count}`)} onClose={onClose} />
       <div class="live-panel-body">
-        {!previewOnly && <div class="live-hint">{html ? tr("Click an element to attach it to the chat.", "要素をクリックすると、チャットで編集対象に指定できます。") : tr("Click an element to compare and apply variants.", "ページの要素をクリックすると選べます。選んだ要素の案を見比べ、反映できます。")}{feedback ? tr(" You can also send instructions to the agent.", "Agent に指示を送ることもできます。") : ""}</div>}
+        <div class="live-hint">{tr("Click an element to compare and apply variants.", "ページの要素をクリックすると選べます。選んだ要素の案を見比べ、反映できます。")}{feedback ? tr(" You can also send instructions to the agent.", "Agent に指示を送ることもできます。") : ""}</div>
         <Section title={tr(`Checks (${checks.length})`, `点検 ${checks.length}`)} />
         <DiagnosticList items={checks} />
       </div>

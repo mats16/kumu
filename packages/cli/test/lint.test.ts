@@ -5,13 +5,16 @@ import { nodeFs } from "@kumu/core/fs-node";
 import { Faces, resolveTextLayout } from "@kumu/core/scene";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { main } from "../src/slides.ts";
+import { GoogleClient } from "@kumu/google";
 import { fetchFonts, fontMetrics } from "@kumu/render/raster";
 import { join } from "node:path";
 import { fromGooglePresentation } from "@kumu/slides-google/presentation/decode";
 import { renderScenePageToSvg } from "@kumu/render/page-svg";
 import { makeDeck } from "@kumu/slides-google/presentation/deck";
 import { deckContext } from "@kumu/slides-core/theme";
-import { resolveRequests } from "@kumu/slides-google/presentation/theme";
+import { loadTheme } from "@kumu/elements/theme";
+import { resolveRequests, resolveBuild } from "@kumu/slides-google/presentation/theme";
 import { structureDiff } from "@kumu/slides-google/compare/structure";
 import { indexPageRequests, pageKey } from "@kumu/slides-google/presentation/page-identity";
 import { breakLines, loadDeck, presentationOf } from "@kumu/slides-google/prepare-deck";
@@ -249,6 +252,97 @@ test("楕円の内接する文字領域で行を決め、実際に描く下端�
   expect((await lint({ slides: [{ objectId: "page", pageElements: [rect] }] })).filter((d) => d.rule === "layout/text-overflow")).toEqual([]);
 });
 
+test("CLI の Google lint は保存先のテーマ・レイアウトで照合し、並べ替えと全文置換のあとも元の場所を返す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-lint-target-"));
+  const print = console.log, printErr = console.error, exitCode = process.exitCode;
+  try {
+    const file = join(dir, "deck.json");
+    await fetchFonts(join(process.env.KUMU_HOME!, "cache/fonts"));
+    writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "点検", pages: ["first.json", "second.json"] }));
+    for (const [name, title, text] of [["first", "長い見出し".repeat(20), "元の本文"], ["second", "後のページ", "別の本文"]])
+      writeFileSync(join(dir, `${name}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "page", title, body: [{ type: "text", text }] }));
+    for (const theme of ["blue", "navy"] as const) {
+      const l = await loadDeck(file, { ...OPTS, themeName: theme, run: "saved" });
+      const target = structuredClone(l.pages);
+      const blank = target.layouts.find((x: any) => x.layoutProperties.displayName === "Content E - Blank");
+      expect(blank).toBeDefined();
+      blank!.objectId = "copied_blank";
+      const { reqs } = resolveBuild(l.deck, target, [theme, loadTheme(theme, [], nodeFs())!]);
+      const { hashes } = indexPageRequests(l.deck, reqs);
+      const { hashes: localHashes } = indexPageRequests(l.deck, l.requests);
+      expect(hashes[l.deck.slides[0]!]).not.toBe(localHashes[l.deck.slides[0]!]);
+      const google = presentationOf({ ...l, pages: target, requests: reqs });
+      google.slides.forEach((s: any) => { s.objectId += `h${hashes[s.objectId]}`; });
+      const changed = google.slides[0].pageElements.find((e: any) => l.deck.specLocs[e.objectId] === "first.json.body[0]");
+      expect(changed).toBeDefined();
+      changed.shape.text.textElements.find((t: any) => t.textRun).textRun.content = "要確認 全面的に書き換えた文章\n";
+      google.slides.reverse();
+      const calls: string[] = [], logs: string[] = [], errs: string[] = [];
+      const client = new GoogleClient({
+        token: "test",
+        fetch: async (url, init) => {
+          calls.push(url);
+          expect(init.method).toBe("GET");
+          return Response.json(google);
+        },
+      });
+      console.log = (s: string) => { logs.push(s); };
+      console.error = (...args: unknown[]) => { errs.push(args.join(" ")); };
+      await main(["lint", file, "--presentation", "target_deck", "--copyright", "© Example", "--company", "Example"], client);
+      console.log = print;
+      expect(calls).toEqual(["https://slides.googleapis.com/v1/presentations/target_deck"]);
+      const ds: Diagnostic[] = JSON.parse(logs.join("\n")).diagnostics;
+      expect(errs).toEqual([]);
+      const edits = ds.filter((d) => d.rule === "google/edited-text");
+      expect(edits.map((d) => [d.page, d.objectId, d.sourcePage, d.where])).toEqual([[2, changed.objectId, 1, "first.json.body[0]"]]);
+      expect(edits[0]!.sourceObjectId).toBeTruthy();
+      expect(ds.find((d) => d.rule === "text/tbd" && d.objectId === changed.objectId)?.where).toBe("first.json.body[0]");
+      const build = ds.find((d) => d.rule === "build/warning" && d.message.startsWith("Reduced heading to"));
+      expect(build).toBeDefined();
+      expect([build!.page, build!.sourcePage, build!.where]).toEqual([2, 1, "first.json.title"]);
+      for (const page of [1, 2]) {
+        logs.length = 0;
+        errs.length = 0;
+        console.log = (s: string) => { logs.push(s); };
+        await main(["lint", file, "--presentation", "target_deck", "--copyright", "© Example", "--company", "Example", "--pages", String(page), "--brief"], client);
+        console.log = print;
+        expect(logs.join("\n").includes(build!.message)).toBe(page === 2);
+        expect(errs.join("\n")).not.toContain("Warning:");
+      }
+      google.slides.push({ objectId: "added_page", pageElements: [] });
+      logs.length = 0;
+      console.log = (s: string) => { logs.push(s); };
+      await main(["lint", file, "--presentation", "target_deck", "--copyright", "© Example", "--company", "Example", "--pages", "3"], client);
+      console.log = print;
+      const selected = JSON.parse(logs.join("\n"));
+      expect([selected.slides, selected.pages]).toEqual([3, [3]]);
+      expect(selected.diagnostics.some((d: Diagnostic) => d.rule === "google/added-page" && d.page === 3)).toBe(true);
+      google.slides.pop();
+      if (theme === "navy") {
+        // apply できない保存先も、読み取りだけの点検は続ける。
+        for (const m of google.masters) for (const e of m.pageElements ?? []) delete e.description;
+        google.layouts = [];
+        for (const marker of [null, "kumu theme=unknown-for-lint"]) {
+          google.masters[0].pageElements[0].description = marker;
+          logs.length = 0;
+          console.log = (s: string) => { logs.push(s); };
+          await main(["lint", file, "--presentation", "target_deck", "--copyright", "© Example", "--company", "Example"], client);
+          console.log = print;
+          const ds: Diagnostic[] = JSON.parse(logs.join("\n")).diagnostics;
+          expect(ds.some((d) => d.rule === "google/theme-mark")).toBe(marker === null);
+          expect(ds.some((d) => d.rule === "text/tbd")).toBe(true);
+          expect(ds.find((d) => d.rule === "text/tbd")?.where).toBeUndefined();
+        }
+      }
+    }
+  } finally {
+    console.log = print;
+    console.error = printErr;
+    process.exitCode = exitCode;
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 120_000);
+
 test("保存先の複製には各ページの組版警告を出し、対応先のない警告は出典を保ってデッキ全体に出す", async () => {
   const local = { deck: { slides: [{ objectId: "first", pageElements: [] }] }, hashes: { first: "0123456789abcdef" } };
   const warnings = [{ page: 1, message: "元ページの警告", where: null }, { page: 0, message: "デッキ全体の警告", where: null }];
@@ -313,6 +407,56 @@ test("同じ中身でもファイル名キーで元ページを区別し、一�
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("CLI の lint --pages は全ページを点検して出すものだけを絞り、--brief は 1 件 1 行で出す", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-lint-pages-"));
+  const print = console.log, printErr = console.error, exitCode = process.exitCode;
+  const run = async (...args: string[]) => {
+    const logs: string[] = [], errs: string[] = [];
+    console.log = (s: string) => { logs.push(s); };
+    console.error = (...args: unknown[]) => { errs.push(args.join(" ")); };
+    process.exitCode = 0;
+    try { await main(["lint", file, "--copyright", "© Example Confidential", ...args]); } finally { console.log = print; console.error = printErr; }
+    return { out: logs.join("\n"), err: errs.join("\n"), code: process.exitCode };
+  };
+  const file = join(dir, "deck.json");
+  try {
+    await fetchFonts(join(process.env.KUMU_HOME!, "cache/fonts"));
+    writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "点検", pages: ["a.json", "b.json", "c.json"] }));
+    for (const [name, title] of [["a", "長い見出し".repeat(20) + "。"], ["b", "直したページ"], ["c", "もう一つの見出し。"]])
+      writeFileSync(join(dir, `${name}.json`), JSON.stringify({ apiVersion: "slides/v1", kind: "page", type: "page", title, body: [{ type: "text", text: "本文" }] }));
+    const all = await run();
+    const ds: Diagnostic[] = JSON.parse(all.out).diagnostics;
+    expect(ds.filter((d) => d.rule === "structure/head-period").map((d) => d.page)).toEqual([1, 3]);
+    expect(JSON.parse(all.out).pages).toBeUndefined();
+    expect(all.code).toBe(1);
+    expect(all.err).toBe("");
+    expect(ds.some((d) => d.rule === "build/warning" && d.page === 1)).toBe(true);
+
+    const two = await run("--pages", "2");
+    const shown: Diagnostic[] = JSON.parse(two.out).diagnostics;
+    expect(JSON.parse(two.out).pages).toEqual([2]);
+    expect(shown).toEqual(ds.filter((d) => d.page === 0 || d.page === 2));
+    expect(shown.some((d) => d.page === 0)).toBe(true); // デッキ全体の指摘（フッターの社外秘）は絞っても出す
+    expect(two.err).toBe("2 errors on other pages (p1, p3). Omit --pages to see them.");
+    expect(two.code).toBe(0);
+
+    const one = await run("--pages", "1", "--brief");
+    expect(one.code).toBe(1);
+    expect(one.err).toBe("1 error on other pages (p3). Omit --pages to see them.");
+    const lines = one.out.split("\n");
+    expect(lines.map((s) => s.split(/ {2,}/)[0])).toEqual([...ds.filter((d) => d.page === 0).map(() => "deck"), ...ds.filter((d) => d.page === 1).map(() => "p1")]);
+    const p1 = lines.filter((s) => s.startsWith("p1"));
+    expect(p1[0]!.split(/ +/).slice(0, 3)).toEqual(["p1", "error", "structure/head-period"]);
+    expect(p1[0]).toContain("a.json.title");
+    expect(new Set(lines.map((s) => s.indexOf(s.split(/ {2,}/)[4]!))).size).toBe(1); // where のない指摘も - で列をそろえる
+
+    await expect(run("--pages", "4")).rejects.toThrow("--pages 4: the deck has 3 pages");
+  } finally {
+    process.exitCode = exitCode;
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 120_000);
 
 test("出典と事実の 6 規則は同じ fixtures から再現できる", async () => {
   const l = await loadDeck(join(ROOT, "fixtures/lint/reference-deck.json"), OPTS);

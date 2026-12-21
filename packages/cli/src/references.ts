@@ -1,3 +1,4 @@
+import { assertPageRange } from "@kumu/slides-google/presentation/page-selection";
 import { writeFileAtomic } from "@kumu/core/home";
 import { lstatSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -9,9 +10,13 @@ import { refsDump } from "@kumu/core/refs-dump";
 import { refsMerge, selectFacts } from "@kumu/core/refs-merge";
 import { isRefsFile, referenceLinkKey, validateReferences, type ReferenceScope } from "@kumu/core/references";
 import { attachOrigins } from "@kumu/core/origin";
+import { resolveReferences } from "@kumu/slides-core/spec/references";
+import type { Dict } from "@kumu/elements/theme";
 import { one, type Args } from "./args.ts";
 import { today, out } from "./runtime.ts";
 import { need } from "./commands.ts";
+import { pages } from "./slide-options.ts";
+import { readDeckPages } from "./slide-pages.ts";
 
 /** 台帳のファイル（refs/v1）を読んで確かめる。資料など台帳でないファイルは、台帳を渡すように止める */
 export function readLedger(file: string): { file: string; scope: ReferenceScope } {
@@ -23,19 +28,25 @@ export function readLedger(file: string): { file: string; scope: ReferenceScope 
   return { file: canonical, scope: validateReferences(data, { file: canonical, pointer: "" }, file) };
 }
 
-export async function dumpReferences(a: Args) {
+export function dumpReferences(a: Args): void {
   need(a, 2);
-  const file = a.pos[1]!;
-  if (/\.html$/i.test(file)) {
-    const { readHtml } = await import("@kumu/slides-html/source");
-    const { ledger, pages } = readHtml(resolve(file), nodeFs());
-    if (!ledger.scope) throw new KumuError('Link a ledger with <meta name="kumu-refs" content="refs.json"> or pass refs.json directly.');
-    return out(refsDump(pages.map((page, i) => ({
-      name: "p" + (i + 1), title: page.title ?? page.id, factIds: page.reference?.factIds ?? [],
-      parts: [{ lang: "text", text: page.fields().join("\n") }, ...(page.notes ? [{ label: "Notes", lang: "text", text: page.notes }] : [])],
-    })), { file, today: today(), ledgers: [{ scope: ledger.scope }] }));
+  const sel = pages(a), input = readJson(a.pos[1]!, nodeFs());
+  if (isRefsFile(input)) {
+    if (sel) throw new KumuError("--pages selects pages from deck.json. Omit it when dumping a ledger alone.");
+    return out(refsDump(null, { file: a.pos[1]!, today: today(), ledgers: [readLedger(a.pos[1]!)] }));
   }
-  return out(refsDump(null, { file, today: today(), ledgers: [readLedger(file)] }));
+  const { rows, referenceScopes: ledgers } = readDeckPages(a.pos[1]!), root = realpathSync.native(dirname(resolve(a.pos[1]!)));
+  assertPageRange(sel, rows.length);
+  const written = (json: Dict) => JSON.stringify(Object.fromEntries(Object.entries(json).filter(([k]) => !["apiVersion", "kind", "$schema"].includes(k))), null, 2);
+  const units = rows.filter((r) => !sel || sel.includes(r.json.page)).map((r) => {
+    const meta = resolveReferences(r.page, r.references).meta; // 組むときと同じ検証（型・未知の ID）で止める
+    // spotlight は自分の JSON（text・authorNotes）と、事実と出典を持つ元のページの JSON を並べる
+    const own = r.spot?.source;
+    const base = { label: own?.file ? `Original page before overlay (${r.baseFile}, including factIds and citation):` : undefined, lang: "json", text: written(readJson(resolve(root, r.baseFile), nodeFs())) };
+    return { name: `p${r.json.page}`, title: own?.file ? `${r.json.file}, spotlight` : r.json.file, factIds: meta?.factIds ?? [],
+      parts: own?.file ? [{ lang: "json", text: written(own.json as Dict) }, base] : [{ ...base, label: undefined }] };
+  });
+  return out(refsDump(units, { file: a.pos[1]!, today: today(), filtered: !!sel, ledgers: ledgers.flatMap((l) => l.scope ? [{ scope: l.scope, origin: l.origin }] : []) }));
 }
 
 export function mergeReferences(a: Args): void {

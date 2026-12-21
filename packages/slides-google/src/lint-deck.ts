@@ -1,5 +1,5 @@
 import type { Metrics } from "@kumu/core/font";
-import { formatOrigin, type SourceOrigin } from "@kumu/core/origin";
+import type { SourceOrigin } from "@kumu/core/origin";
 import type { SceneDiagnostic, SceneNode, SceneSuppressedDiagnostic } from "@kumu/core/scene";
 import { enrichDiagnostic } from "@kumu/slides-core/compile-deck";
 import { presentationOf, type LoadedDeck } from "./prepare-deck.ts";
@@ -34,24 +34,6 @@ export async function lintDeck(loaded: LoadedDeck, options: DeckLintOptions) {
     textSource: { deck: presentation, paragraphs: deck.textSources },
   }, matched);
   const diagnostics = [...(options.extra ?? []), ...locate(findings, deck)];
-  if (deck.scene.pages.some(p => p.origin && "range" in p.origin)) {
-    const origins = new Map<string, SourceOrigin>();
-    const visit = (node: SceneNode) => {
-      const id = deck.encoded.idMap.get(node.id);
-      if (id && node.origin) origins.set(id, node.origin);
-      if (node.kind === "group") node.children.forEach(visit);
-    };
-    for (const page of deck.scene.pages) page.nodes.forEach(visit);
-    for (const d of diagnostics) {
-      const id = d.sourceObjectId ?? (google ? undefined : d.objectId);
-      const page = d.sourcePage ?? (google ? undefined : d.page);
-      const origin = d.origin ?? (id ? origins.get(id) : undefined) ?? (page ? deck.scene.pages[page - 1]?.origin : undefined);
-      if (!origin || !("range" in origin)) continue;
-      d.origin = origin;
-      d.file = origin.file;
-      d.where ??= formatOrigin(origin);
-    }
-  }
   if (options.noSuppress) return { diagnostics, suppressed: [] };
   return suppressDiagnostics(diagnostics, deck, { hasGoogle: !!google, pageMap: matched && sourcePageMap(matched) });
 }
@@ -71,7 +53,7 @@ export async function sceneDiagnostics(l: LoadedDeck, metrics: Metrics[], copyri
     for (const n of [...(pg.backgroundNodes ?? []), ...pg.nodes, ...(pg.overlayNodes ?? [])]) walk(n);
   }
   const pageOrigin = (d: Diagnostic) => (d.page ? scene.pages[(d.sourcePage ?? d.page) - 1]?.origin : undefined);
-  const extra = scene.diagnostics.filter((d) => d.rule !== "build/warning" && !d.rule.startsWith("html/")).map((d): Diagnostic => ({ ...d, rule: d.rule as Diagnostic["rule"] }));
+  const extra = scene.diagnostics.filter((d) => d.rule !== "build/warning").map((d): Diagnostic => ({ ...d, rule: d.rule as Diagnostic["rule"] }));
   const { diagnostics, suppressed } = await lintDeck(l, { metrics, copyright, today, extra });
   const toScene = (d: Diagnostic): SceneDiagnostic => {
     const id = d.objectId ? logical.get(d.objectId) ?? d.objectId : undefined;

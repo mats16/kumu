@@ -1,3 +1,4 @@
+import { pageStyles } from "../css/style.ts";
 import { AUTHOR_FIELDS, type Author } from "@kumu/core/author";
 import { KumuError } from "@kumu/core/errors";
 import { childOrigin, cloneWithOrigins, getOrigin, setOrigin, type SourceOrigin } from "@kumu/core/origin";
@@ -163,6 +164,12 @@ export function layoutPage(d: SpecDeck, source: PageSource, chapter: Chapter | n
   const paged = kind === "page" || kind === "blank";
   if (paged) pageLayoutOf(d.layoutDefs, p.pageLayout, loc); // ない版面・本文のページに使えない版面なら、場所を付けて止める
   const sp = new ElementLayout(base, p.backgroundColor ?? null, env, [0, 0, PAGE_W, PAGE_H]);
+  if (env.sheet) {
+    sp.styles = pageStyles(env.sheet, p, kind);
+    sp.styles.add(p.body);
+    kw.css = sp.styles.style;
+    if (kw.bg === undefined && kw.css.bg) kw.bg = kw.css.bg;
+  }
   const origins = sp.origins;
   if (composer) origins.push(composer.origins);
   if (composer) sp.quiet = composer.quiet;
@@ -191,7 +198,7 @@ export function layoutPage(d: SpecDeck, source: PageSource, chapter: Chapter | n
   // 組み込みの本文の下端と出典の行は同じ高さなので、既存の警告の文を残す
   const edge = limit === bandLimit ? "the takeaway band" : limit === srcLimit || Math.abs(limit - (srcY - 0.08)) <= 0.005 ? "the citation line" : "the bottom of the layout body";
   const areaBottoms = placeAreas(sp, p, lay, d.pageLayouts[sid] ?? "page", d.layoutDefs, kind, loc, prepareContent, origins, chapter, env);
-  const bottom = placeItems(sp, p.body ?? [], body.x, p.lead ? snap(body.y + LEAD_GAP) : body.y, body.w, GAP_BODY, `${loc}.body`, {
+  const bottom = placeItems(sp, p.body ?? [], body.x, p.lead ? snap(body.y + LEAD_GAP) : body.y, body.w, sp.styles?.style.gap ?? GAP_BODY, `${loc}.body`, {
     fitLast(element, y, height) {
       // 固定の本文枠の余りは、最後の部品だけが使える。
       const room = limit - y;
@@ -330,12 +337,16 @@ function placeAreas(sp: ElementLayout, p: Obj, lay: PageLayout, layName: string,
   const out: Record<string, [number, Area]> = {};
   const have = Object.keys(lay.areas);
   const name = (p.pageLayout as string | undefined) ?? (kind === "page" || kind === "blank" ? "page" : kind === "cover" ? "cover variant layout" : "divider variant layout");
-  const fill = (items: Obj[], a: Area) => items.map((e) => {
-    if (!(isDict(e) && e.type === "image" && !has(e, "w") && !has(e, "h"))) return e;
-    const sized = { ...e, h: a.h }, o = getOrigin(e);
-    if (o) setOrigin(sized, o);
-    return sized;
-  });
+  const fill = (items: Obj[], a: Area) => {
+    const filled = items.map((e) => {
+      if (!(isDict(e) && e.type === "image" && !has(e, "w") && !has(e, "h"))) return e;
+      const sized = { ...e, h: a.h }, o = getOrigin(e);
+      if (o) setOrigin(sized, o);
+      return sized;
+    });
+    sp.styles?.add(filled);
+    return filled;
+  };
   for (const [n, items] of Object.entries((p.areas ?? {}) as Record<string, Obj[]>)) {
     const a = lay.areas[n];
     if (!a) throw new KumuError(`${loc}.areas.${n}: layout ${name} has no area named ${n} (${have.length ? `available areas: ${have.join(", ")}` : "this layout has no areas. Define areas in the theme pageLayouts or choose a layout such as image-left."})`, getOrigin(p.areas) && childOrigin(getOrigin(p.areas)!, n));

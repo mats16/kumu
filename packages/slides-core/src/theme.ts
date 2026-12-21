@@ -1,4 +1,6 @@
 // プレゼンテーションのマスター・レイアウトとテーマの相互変換。
+import { cssTheme, type SlideTheme } from "./css/theme.ts";
+import { KumuError } from "@kumu/core/errors";
 import type { Author } from "@kumu/core/author";
 import { defaultCopyright } from "@kumu/core/copyright";
 import { type VirtualFS } from "@kumu/core/fs";
@@ -10,7 +12,7 @@ import { INVERSE, FIXED, NAMED, ROLE } from "@kumu/elements/palette";
 import { footerFrames, layoutDefs, type LayoutDefs, type Footer } from "@kumu/elements/layouts";
 import { layoutWarnings } from "./layout/page-layout.ts";
 
-import { createElementTheme, resolveTheme, rgb, themeSlots, type Dict, type Theme, type ElementTheme, type ElementThemeOptions, type Pattern, type ThemeSelection, type ResolvedTheme } from "@kumu/elements/theme";
+import { createElementTheme, rgb, themeSlots, type Dict, type Theme, type ElementTheme, type ElementThemeOptions, type Pattern, type ThemeSelection, type ResolvedTheme } from "@kumu/elements/theme";
 
 /** 組むときのパターン（書かない値を既定にしたもの） */
 export type Variant = { tone: string; pageLayout: string | null; bg: string };
@@ -115,7 +117,7 @@ export function themeExtras(t: Theme): Dict {
   const c: Dict = {};
   for (const k of [...Object.keys(FIXED), ...Object.keys(NAMED)]) if (k in t) c[k] = t[k];
   const out: Dict = {};
-  for (const k of ["description", "mono", "copyright", "company", "cornerRadius"]) if (k in t) out[k] = t[k];
+  for (const k of ["description", "mono", "copyright", "company", "cornerRadius", "requiresCss"]) if (k in t) out[k] = t[k];
   if (Object.keys(c).length) out.colors = c;
   for (const k of ["footer", "badgeSlot", "pageLayouts", "cover", "section"]) if (k in t) out[k] = t[k]; // 書いたとおりに（組み込みと合わせない。書いたかどうかで動きが変わる項目がある）
   return out;
@@ -160,16 +162,25 @@ export type ContextOptions = {
   segmentJa?: (text: string) => ReadonlySet<number> | null;
 };
 
-export function resolveDeckTheme(input: ThemeSelection = {}, o: Pick<ContextOptions, "deckFile" | "themeDirs" | "themeFromDeck" | "fs"> & { origin?: SourceOrigin } = {}): ResolvedTheme {
+export class MissingThemeCssError extends KumuError {}
+
+export function checkSavedCss(remote: Dict, selection: ThemeSelection, localFile?: string) {
+  if (localFile || selection.theme !== undefined || selection.theme_file !== undefined) return;
+  if (selection.theme_name !== undefined && selection.theme_name !== deckTheme(remote)) return;
+  if (markValues(remote).requiresCss) throw new MissingThemeCssError("This presentation uses CSS component rules. Restore the original inline CSS in theme or supply its stylesheet via theme_file or --theme-dir before updating it.");
+}
+
+export function resolveDeckTheme(input: ThemeSelection = {}, o: Pick<ContextOptions, "deckFile" | "themeDirs" | "themeFromDeck" | "fs"> & { origin?: SourceOrigin } = {}): SlideTheme {
+  if (o.themeFromDeck) checkSavedCss(o.themeFromDeck, {});
   const preset = o.themeFromDeck && {
     name: typeof input.theme_name === "string" ? input.theme_name : deckTheme(o.themeFromDeck) ?? "navy",
     table: themeFrom(o.themeFromDeck), baseDir: null, label: "deck theme (theme)",
   };
-  return resolveTheme(input, { sourceFile: o.deckFile, themeDirs: o.themeDirs, fs: o.fs, origin: o.origin, preset });
+  return preset ?? cssTheme(input, o);
 }
 
 /** 組む・見るデッキのテーマを決める（Google を読まない。テーマはファイルから。themeFromDeck を渡せば、そのデッキが持つ値から）。戻り: [テーマの名前, テーマの表, masters・layouts, ThemeContext, 解決元]。 */
-export function deckContext(input: ThemeSelection = {}, o: ContextOptions = {}): [string, Theme, Pages, ThemeContext, ResolvedTheme] {
+export function deckContext(input: ThemeSelection = {}, o: ContextOptions = {}): [string, Theme, Pages, ThemeContext, SlideTheme] {
   const resolved = resolveDeckTheme(input, { ...o, origin: o.deckOrigin });
   const { name, table: t } = resolved;
   const p: Pages = { title: o.title ?? "", ...(o.themeFromDeck ?? themePages(name, t)) };

@@ -1,5 +1,4 @@
 // レイアウトや外部の composer は実行せず、書かれた本文とファイル間の参照を別々に保存する。
-import { htmlSummary } from "@kumu/slides-html/source";
 import { defaultFs } from "@kumu/core/fs";
 import { isRefsFile, validateReferences, type ReferenceScope } from "@kumu/core/references";
 import { Doc } from "@kumu/docs-core/doc";
@@ -9,8 +8,11 @@ import { defaultTheme } from "@kumu/docs-core/theme";
 import { isDict } from "@kumu/elements/spec/schema";
 import { inlineFields, jsonFields, type Field } from "./source-text.ts";
 
+type DeckLinks = { type: "deck"; pages: string[]; refs?: string };
+type PageLinks = { type: "page"; base?: string };
 export type Metadata = { title: string } & (
-  | { kind: "slides"; type: "html"; pageCount: number; refs?: string; pageFacts?: string[][] }
+  | (DeckLinks & { kind: "slides" })
+  | (PageLinks & { kind: "slides"; factIds: string[] })
   | { kind: "canvas"; type: "canvas"; nodeCount: number }
   | { kind: "docs"; type: "document"; factIds: string[]; refs?: string; subtitle: string }
   | { kind: "refs"; type: "ledger"; scope: ReferenceScope }
@@ -21,7 +23,16 @@ export type Extracted = { meta: Metadata; entries: Entry[] };
 
 const ledgerFields = (...values: (string | undefined)[]): Field[] => values.flatMap((text) => text ? [{ text }] : []);
 
+const strings = (v: unknown) => Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 const string = (v: unknown) => typeof v === "string" ? v : "";
+
+// 探索範囲の内外を問わず同じ参照をたどる。範囲外では本文と事実 ID を読み取らない。
+export function slideLinks(v: unknown): DeckLinks | PageLinks | undefined {
+  if (!isDict(v) || v.apiVersion !== "slides/v1") return;
+  if (v.kind === "deck") return { type: "deck", pages: strings(v.pages), refs: string(v.refs) || undefined };
+  if (v.kind === "page" || v.kind === "element")
+    return { type: "page", base: v.type === "spotlight" ? string(v.base) : undefined };
+}
 
 type DocumentMetadata = Extract<Metadata, { type: "document" }>;
 
@@ -33,21 +44,16 @@ export function documentMetadata(v: Record<string, unknown>): DocumentMetadata |
   };
 }
 
-export function jsonMetadata(v: unknown): Exclude<Metadata, { type: "document" | "ledger" | "html" }> | undefined {
+export function jsonMetadata(v: unknown): Exclude<Metadata, { type: "document" | "ledger" }> | undefined {
   if (!isDict(v)) return;
   const title = string(v.title) || string(v.name);
-  if (v.apiVersion === "canvas/v1" && v.kind === "canvas") {
+  const links = slideLinks(v);
+  if (links) {
+    return links.type === "deck" ? { kind: "slides", title, ...links }
+      : { kind: "slides", title, ...links, factIds: strings(v.factIds) };
+  } else if (v.apiVersion === "canvas/v1" && v.kind === "canvas") {
     return { kind: "canvas", type: "canvas", title, nodeCount: Array.isArray(v.nodes) ? v.nodes.length : 0 };
   }
-}
-
-export function htmlSource(text: string): Extracted | undefined {
-  const doc = htmlSummary(text);
-  if (!doc) return;
-  return {
-    meta: { kind: "slides", type: "html", title: doc.title, pageCount: doc.pageCount, refs: doc.refs, pageFacts: doc.pageFacts },
-    entries: [{ fields: ledgerFields(doc.title) }, ...doc.fields().map((page, i) => ({ key: String(i + 1), fields: page.map(text => ({ text })) }))],
-  };
 }
 
 export function jsonSource(v: unknown, file: string): Extracted | undefined {
@@ -63,7 +69,7 @@ export function jsonSource(v: unknown, file: string): Extracted | undefined {
   }
   const meta = jsonMetadata(v);
   if (!meta) return;
-  const fields = jsonFields(v, meta.type);
+  const fields = jsonFields(v, v.kind === "element" ? "element" : meta.type);
   return { meta, entries: [{ fields }] };
 }
 

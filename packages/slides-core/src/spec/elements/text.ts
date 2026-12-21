@@ -33,6 +33,9 @@ export function measureText(sp: ElementLayout, e: TextLike, w: number, loc: stri
 
 export function placeText(sp: ElementLayout, e: TextLike, x: number, y: number, w: number, h: number, loc: string): void {
   const kind: string = e.type, fill = e.backgroundColor ?? null;
+  const defaults = sp.styles?.elements.get(e)?.values;
+  if (fill && has(e, "color") && !defaults?.color && !defaults?.backgroundColor)
+    throw new KumuError(`${loc} (${kind}).color: backgroundColor determines text color. Remove color. Highlight part of the text with <mark>…</mark>.`);
   const ground = fill || (kind === "text" ? sp.bg : null); // 文字の下の地
   const [on, emph] = onGround(ground).map((c) => specColor(c)) as [string, string];
   const [s, bul] = kind === "text" ? specBullets(e.text!, `${loc} (text)`) : [e.text!, false];

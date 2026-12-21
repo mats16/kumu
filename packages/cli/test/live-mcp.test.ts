@@ -80,8 +80,8 @@ test("Claude の会話 ID とツール結果を照合し、別の会話や曖昧
   const cwd = realpathSync.native(mkdtempSync(join(tmpdir(), "kumu-history-"))), home = japaneseHome(cwd);
   const config = join(cwd, "config"), project = join(config, "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"));
   mkdirSync(project, { recursive: true });
-  const file = "slide.html", toolId = "toolu_1";
-  writeFileSync(join(cwd, file), '<section data-slide id="p"><h1>題</h1></section>');
+  const file = "page.json", toolId = "toolu_1";
+  writeFileSync(join(cwd, file), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題" }));
   const host = await startLive(["live", "--no-open"], { cwd, home });
   const clients: Client[] = [];
   async function open(claudeSessionId?: string, profile = config) {
@@ -169,7 +169,7 @@ test("Channels は接続と原稿ごとに通知を分け、同じ指示を一�
   let pid: number | undefined;
   try {
     writeFileSync(join(cwd, "board.json"), JSON.stringify({ apiVersion: "canvas/v1", kind: "canvas", name: "図", nodes: [{ id: "a", type: "card", title: "案" }] }));
-    writeFileSync(join(cwd, "slide.html"), '<section data-slide id="p"><h1>題</h1></section>');
+    writeFileSync(join(cwd, "page.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題" }));
     writeFileSync(join(cwd, "doc.md"), documentSource({ apiVersion: "docs/v1", kind: "document", name: "Doc" }, "# Body\n\nTest."));
     for (const [index, client] of clients.entries()) {
       client.setNotificationHandler(event, message => { received[index]!.push(message.params); });
@@ -184,7 +184,7 @@ test("Channels は接続と原稿ごとに通知を分け、同じ指示を一�
     pid = JSON.parse(readFileSync(join(home, "state/live.json"), "utf8")).pid;
     expect(other.url).not.toBe(board.url);
     expect(await open(a, "board.json")).toMatchObject({ reused: true, url: board.url });
-    const slide = await open(a, "slide.html"), doc = await open(b, "doc.md");
+    const slide = await open(a, "page.json"), doc = await open(b, "doc.md");
     for (const [index, preview] of [board, slide, doc, other].entries()) {
       const session = await firstSession(preview.url);
       expect(session.mode).toBe("channel");
@@ -223,13 +223,13 @@ test.skipIf(!existsSync(CHROME))("Live のチャット欄から画像付きの�
   const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1sAAAAASUVORK5CYII=";
   let pid: number | undefined;
   try {
-    writeFileSync(join(cwd, "slide.html"), '<section data-slide id="p"><h1>題</h1></section>');
+    writeFileSync(join(cwd, "slide.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "題" }));
     client.setNotificationHandler(z.object({ method: z.literal("notifications/claude/channel"), params: z.object({ content: z.string() }) }),
       ({ params }) => { received.push(params.content); });
     await client.connect(new StdioClientTransport({
       command: process.execPath, args: [join(ROOT, "packages/cli/src/cli.ts"), "mcp", "--claude-channel"], cwd, env: { KUMU_HOME: home },
     }));
-    const opened = await client.callTool({ name: "live_open", arguments: { file: "slide.html" } });
+    const opened = await client.callTool({ name: "live_open", arguments: { file: "slide.json" } });
     const { url, sessionId } = JSON.parse((opened.content as { text: string }[])[0]!.text);
     pid = JSON.parse(readFileSync(join(home, "state/live.json"), "utf8")).pid;
     await chrome.open(url);
@@ -325,13 +325,19 @@ test("同時起動した MCP と CLI が一つの Live を共有し、別原稿�
     writeFileSync(join(deck, "doc.md"), documentSource({ apiVersion: "docs/v1", kind: "document", name: "Doc", cover: { lines: ["Title"] } }, "# Heading\n\nBody."));
     const doc = await call(nested!, "live_open", { file: "deck/doc.md" });
     expect(await firstSession(doc.url)).toMatchObject({ kind: "docs", error: "" });
-    writeFileSync(join(deck, "slides.html"), '<section data-slide id="one"><h1>Slide</h1></section>');
-    const slides = await call(nested!, "live_open", { file: "deck/slides.html" });
+    writeFileSync(join(deck, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "Deck", pages: ["p.json", "image.json"] }));
+    writeFileSync(join(deck, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "Slide",
+      body: [{ type: "row", items: [{ type: "card", title: "A", text: "One" }, { type: "card", title: "B", text: "Two" }] }] }));
+    writeFileSync(join(deck, "image.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "Image",
+      body: [{ type: "image", src: "asset:logo.png", h: 1 }] }));
+    const slides = await call(nested!, "live_open", { file: "deck/deck.json" });
     expect((await firstSession(slides.url)).error).toBe("");
+    const proposal = await call(nested!, "live_propose", { sessionId: slides.sessionId, target: "deck/p.json#/body/0" });
+    expect(proposal.url).toBe(slides.url + "#p1");
     writeFileSync(join(home, "config.json"), JSON.stringify({ display_language: "fr" }));
-    await expect(call(nested!, "live_open", { file: "deck/slides.html" })).rejects.toThrow("display_language");
+    await expect(call(nested!, "live_open", { file: "deck/deck.json" })).rejects.toThrow("display_language");
     writeFileSync(join(home, "config.json"), "{}");
-    expect((await call(nested!, "live_open", { file: "deck/slides.html" })).reused).toBe(true);
+    expect((await call(nested!, "live_open", { file: "deck/deck.json" })).reused).toBe(true);
     await transport.terminateSession();
     expect((await fetch(other.url)).status).toBe(404);
   } finally {

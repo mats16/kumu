@@ -1,6 +1,6 @@
 # kumu
 
-The CLI accepts static HTML for Slides, Markdown for Docs and JSON for Canvas. The SDK also compiles structured slide JSON. See the [CLI overview](README.md), [architecture](docs/architecture/README.md) and [package map](docs/architecture/packages.md) for the relevant entry points.
+The CLI accepts JSON for Slides and Canvas and Markdown for Docs. See the [CLI overview](README.md), [architecture](docs/architecture/README.md) and [package map](docs/architecture/packages.md) for the relevant entry points.
 
 ## Verification
 
@@ -13,9 +13,9 @@ Regenerate affected assets before verification. Never edit generated viewer, Liv
 | Change | Command |
 | --- | --- |
 | Rendering, viewer, scene types, UI, Live or variants screens | `bun tools/gen_web.ts` |
-| Local rendering or `skills/kumu-slides-composers/examples/gallery` | `bun packages/slides-google/tools/gen_skill_gallery.ts` |
+| Local rendering or `skills/kumu-slides/examples/gallery` | `bun packages/slides-google/tools/gen_skill_gallery.ts` |
 | New font in `TEXT` or `MONO` | `bun packages/render/tools/gen_fonts.ts` |
-| `skills/` or `packages/slides-html/src/themes/` | `bun packages/cli/tools/gen_skills.ts` |
+| `skills/` | `bun packages/cli/tools/gen_skills.ts` |
 
 ## Package boundaries
 

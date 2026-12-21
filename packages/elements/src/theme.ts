@@ -77,6 +77,7 @@ const lookup = (c: string, ctx: ElementTheme): string => (c in ctx.named ? ctx.n
 
 /** 役割の名前か 6 桁の色を、組むデッキの 6 桁にする。 */
 export function hexOf(c: string, ctx: ElementTheme = DEFAULT_THEME_CONTEXT): string {
+  if (c.startsWith("#")) return c.slice(1);
   const k = lookup(c, ctx);
   return ctx.palette[k] ?? k;
 }
@@ -132,7 +133,7 @@ function themeLayoutNames(t: Theme, from: string, to: string): Theme {
 }
 
 /** ファイルと直書きのテーマを検証して平らな表にする（label はエラーの場所）。 */
-function themeOf(o: any, label: string, inline = false, origin?: SourceOrigin): Theme {
+export function themeOf(o: any, label: string, inline = false, origin?: SourceOrigin): Theme {
   origin ??= getOrigin(o);
   const at = (...keys: (string | number)[]) => keys.reduce<SourceOrigin | undefined>((p, k) => p && childOrigin(p, k), origin);
   if (!inline && (!o || typeof o !== "object" || Array.isArray(o) || o.apiVersion !== API_VERSION || o.kind !== "theme"))

@@ -1,7 +1,6 @@
 // プラットフォーム中立な型付き Scene Graph IR（SceneDeck）と、実フォントによるテキスト行確定（resolveTextLayout）。
 // 座標単位はすべて pt。Layout は core/text.ts の見積もりで位置・大きさ・文節 \v を決め（SceneDeck<"estimated">）、
 // 実フォント（Node TTF Faces / ブラウザー DomGlyphs）を使うのは resolveTextLayout のみとする。
-import { codePoints } from "./py.ts";
 import { FONT, MONO_DEFAULT, MONO_EM } from "./brand.ts";
 import { KumuError } from "./errors.ts";
 import type { Metrics } from "./font.ts";
@@ -61,10 +60,6 @@ export type TextRun = {
 };
 
 export type TextParagraph = {
-  /** HTML の組版で確定した折り返し。段落内のコードポイント位置。空配列なら再折り返しもしない。 */
-  readonly measuredWraps?: readonly number[];
-  /** 自動改行で表示しない通常空白のコードポイント位置。原文と書式の位置は保つ。 */
-  readonly collapsedWrapSpaces?: readonly number[];
   readonly runs: readonly TextRun[];
   readonly align: "START" | "CENTER" | "END" | "JUSTIFIED";
   readonly lineSpacing: number; // %（例: 100, 120, 125）
@@ -418,7 +413,7 @@ function sameStyle(a: ResolvedPiece, b: ResolvedPiece): boolean {
     && a.color.hex === b.color.hex && a.color.alpha === b.color.alpha && a.link === b.link;
 }
 
-function wrapRuns(glyphs: Glyphs, runs: readonly TextRun[], avail: number, noBreakBefore?: ReadonlySet<number>): { pieces: ResolvedPiece[]; soft: boolean }[] {
+function wrapRuns(glyphs: Glyphs, runs: readonly TextRun[], avail: number): { pieces: ResolvedPiece[]; soft: boolean }[] {
   type MutPiece = { -readonly [K in keyof ResolvedPiece]: ResolvedPiece[K] };
   type Tok = { pieces: MutPiece[]; w: number; k: number; space: boolean; head: string; tail: string; kr: number; brk?: boolean };
   const neg = (k: number): number => Math.min(k, 0);
@@ -463,17 +458,7 @@ function wrapRuns(glyphs: Glyphs, runs: readonly TextRun[], avail: number, noBre
           color: r.color, ...(r.link ? { link: r.link } : {}), w: x.w, at: x.at,
         }));
         pieces.forEach((q, j) => kr.set(q, p[j]!.kk));
-        const prev = toks.at(-1);
-        const token = { pieces, w: p.reduce((a, x) => a + x.w, 0), k: p.reduce((a, x) => a + x.k, 0), space: noBreakBefore ? /^ +$/.test(seg) : !seg.trim(), head: p[0]!.c, tail: p[p.length - 1]!.c, kr: p[p.length - 1]!.kk, brk: parts.length > 1 && j0 === 0 };
-        // 書式が変わっても、分割できない語は幅判定の前に一つにする。
-        if (prev && noBreakBefore?.has(pieces[0]!.at)) {
-          for (const piece of pieces) prev.pieces.push(piece);
-          prev.w += token.w;
-          prev.k += token.k;
-          prev.tail = token.tail;
-          prev.kr = token.kr;
-          prev.space = false;
-        } else toks.push(token);
+        toks.push({ pieces, w: p.reduce((a, x) => a + x.w, 0), k: p.reduce((a, x) => a + x.k, 0), space: !seg.trim(), head: p[0]!.c, tail: p[p.length - 1]!.c, kr: p[p.length - 1]!.kk, brk: parts.length > 1 && j0 === 0 });
       });
     }
   }
@@ -522,49 +507,7 @@ function wrapRuns(glyphs: Glyphs, runs: readonly TextRun[], avail: number, noBre
   });
 }
 
-function paragraphLines(glyphs: Glyphs, p: TextParagraph, width: number, noBreakBefore?: ReadonlySet<number>) {
-  const cuts = p.measuredWraps;
-  if (!cuts) return wrapRuns(glyphs, p.runs, width, noBreakBefore);
-  if (!cuts.length) return wrapRuns(glyphs, p.runs, Infinity);
-  const text = p.runs.map(r => r.text).join("");
-  const spaces = new Set(p.collapsedWrapSpaces);
-  const boundaries = new Set(Array.from(new Intl.Segmenter().segment(text), g => g.index));
-  const lines: ReturnType<typeof wrapRuns> = [];
-  let start = 0, point = 0, offset = 0, next = 0;
-  let runs: TextRun[] = [];
-  const flush = () => {
-    const parts = wrapRuns(glyphs, runs, Infinity);
-    for (const [i, line] of parts.entries()) {
-      lines.push({ soft: i === 0 && start > 0, pieces: line.pieces.map(piece => ({ ...piece, at: piece.at + start })) });
-    }
-    runs = [];
-    start = offset;
-  };
-  for (const run of p.runs) {
-    let part = "";
-    for (const ch of codePoints(run.text)) {
-      if (cuts[next] === point) {
-        if (!point || !boundaries.has(offset) || /[\n\v]/.test(text[offset - 1]! + ch))
-          throw new KumuError("Invalid measured wrap. Measure complete graphemes between explicit breaks.");
-        if (part) runs.push({ ...run, text: part });
-        flush();
-        next++;
-        part = "";
-      }
-      if (ch !== " " || cuts[next] !== point + 1 || !spaces.has(point)) part += ch;
-      offset += ch.length;
-      point++;
-    }
-    if (part) runs.push({ ...run, text: part });
-  }
-  if (next !== cuts.length) throw new KumuError("Measured wrap offsets must increase within the paragraph.");
-  flush();
-  return lines;
-}
-
 export type TextLayoutOptions = {
-  /** 段落内の UTF-16 位置。HTML の初回組版で書式をまたぐ語をまとめる。 */
-  readonly noBreakBefore?: ReadonlySet<number>;
   readonly lineHeight?: (ctx: { big: number; asc: number; desc: number; sp: number; family: string; weight: number }) => number;
 };
 
@@ -578,17 +521,10 @@ export function layoutParagraphs(glyphs: Glyphs, paras: readonly TextParagraph[]
     const indent = p.indentStart ?? 0, first = p.indentFirstLine ?? 0;
     const sz0 = p.runs.length ? Math.max(...p.runs.map((r) => r.fontSize)) : 14;
     cy += p.spaceAbove ?? 0;
-    // HTML の空行は、その行を終える改行の書式を使う。
-    let hardLine = -1;
-    let breaks: TextRun[] | undefined;
-    paragraphLines(glyphs, p, Math.max(availPt - indent, 1), options.noBreakBefore).forEach(({ pieces, soft }, j) => {
+    wrapRuns(glyphs, p.runs, Math.max(availPt - indent, 1)).forEach(({ pieces, soft }, j) => {
       const lead = pieces.length ? pieces.reduce((a, q) => (q.fontSize > a.fontSize ? q : a)) : null;
-      if (!soft) hardLine++;
-      if (!lead && (p.measuredWraps || options.noBreakBefore))
-        breaks ??= p.runs.flatMap(r => (r.text.match(/[\v\n]/g) ?? []).map(() => r));
-      const blank = breaks && (breaks[hardLine] ?? p.end);
-      const big = lead?.fontSize ?? blank?.fontSize ?? sz0;
-      const family = lead?.fontFamily ?? blank?.fontFamily ?? p.runs[0]?.fontFamily ?? FONT, weight = lead?.weight ?? (blank?.bold ? 700 : 400);
+      const big = lead ? lead.fontSize : sz0;
+      const family = lead?.fontFamily ?? p.runs[0]?.fontFamily ?? FONT, weight = lead?.weight ?? 400;
       const [asc, desc] = glyphs.vertical(family, weight);
       const lh = options.lineHeight?.({ big, asc, desc, sp, family, weight }) ?? big * LINE * sp;
       lines.push({

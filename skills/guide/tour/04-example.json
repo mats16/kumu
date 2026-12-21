@@ -1,0 +1,48 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "title": "Turn a list of steps into a diagram",
+ "lead": "Put the cards in a row. Set arrows to true to connect them in order.",
+ "body": [
+  {
+   "type": "row",
+   "itemRatios": [
+    0.8,
+    1.6
+   ],
+   "valign": "middle",
+   "items": [
+    {
+     "type": "code",
+     "title": "body[0]",
+     "fontSize": 10,
+     "code": "{\"type\": \"row\", \"arrows\": true,\n \"items\": [\n  {\"type\": \"card\", \"num\": 1,\n   \"title\": \"Ingest\",\n   \"text\": \"Keep raw data\"},\n  {\"type\": \"card\", \"num\": 2,\n   \"title\": \"Clean\",\n   \"text\": \"- Cast types\\n- Deduplicate\"},\n  {\"type\": \"card\", \"num\": 3,\n   \"title\": \"Aggregate\",\n   \"text\": \"Refresh at 6 AM\"}]}"
+    },
+    {
+     "type": "row",
+     "arrows": true,
+     "items": [
+      {
+       "type": "card",
+       "num": 1,
+       "title": "Ingest",
+       "text": "Keep raw data"
+      },
+      {
+       "type": "card",
+       "num": 2,
+       "title": "Clean",
+       "text": "- Cast types\n- Deduplicate"
+      },
+      {
+       "type": "card",
+       "num": 3,
+       "title": "Aggregate",
+       "text": "Refresh at 6 AM"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

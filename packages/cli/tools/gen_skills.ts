@@ -1,6 +1,6 @@
 // リポジトリの skills/ を単一の圧縮バンドル（packages/cli/assets/skills.bundle）にまとめる。
 // skills/ を直したら回す: bun packages/cli/tools/gen_skills.ts
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { deflateRawSync } from "node:zlib";
 
@@ -40,10 +40,6 @@ export function encodeSkillsBundle(skillsDir: string): Buffer {
 if (import.meta.main) {
   const root = join(import.meta.dir, "../../..");
   const skillsDir = join(root, "skills");
-  const themes = join(root, "packages/slides-html/src/themes");
-  for (const file of readdirSync(themes).filter(f => f.endsWith(".css"))) {
-    copyFileSync(join(themes, file), join(skillsDir, "kumu-slides/examples/html", file));
-  }
   const out = join(root, "packages/cli/assets/skills.bundle");
   mkdirSync(dirname(out), { recursive: true });
   const data = encodeSkillsBundle(skillsDir);

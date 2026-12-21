@@ -12,10 +12,10 @@ gcloud auth application-default login --scopes="https://www.googleapis.com/auth/
 
 ## 初回だけ新規作成する
 
-形式に合うコマンドを一つ選びます。`new` は実行のたびにファイルを作成し、URL を返して原稿に Google のファイル ID を書き戻します。この変更を保存し、共有範囲は Drive で別途確認します。
+形式に合うコマンドを一つ選びます。`new` は実行のたびにファイルを作成し、URL を返して原稿の設定ファイルに Google のファイル ID を書き戻します。この変更を保存し、共有範囲は Drive で別途確認します。
 
 ```sh
-kumu new FOLDER_ID "20261216_注文処理の説明" slides.html --copyright "© Example"
+kumu new FOLDER_ID "20261216_注文処理の説明" deck.json --copyright "© Example"
 ```
 
 ```sh
@@ -25,13 +25,13 @@ kumu new FOLDER_ID "20261216_注文確認の手順" doc.md --copyright "© Examp
 ## スライドを更新する
 
 ```sh
-kumu plan slides.html --copyright "© Example"
+kumu plan deck.json --copyright "© Example"
 ```
 
-対象の URL と変更ページを確認します。置き換えるページではコメントの位置情報が失われます。オンラインでの編集を原稿に反映し、プレビューと同じテーマと著者を使ってください。更新後は `SLIDES_URL` を実際の URL に差し替えて画像を確認します。
+対象の URL と変更ページを確認します。置き換えるページではコメントの位置情報が失われます。オンラインでの編集を原稿に反映し、プレビューと同じテーマ、著者、コンポーザーを使ってください。更新後は `SLIDES_URL` を実際の URL に差し替えて画像を確認します。
 
 ```sh
-kumu apply slides.html --copyright "© Example"
+kumu apply deck.json --copyright "© Example"
 kumu thumbnails SLIDES_URL --out google-images
 ```
 

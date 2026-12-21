@@ -53,7 +53,7 @@ test("札は枠線色に連動し、縁と塗りが同じなら縁の色の枠�
   // ACCENT の地は番号の丸と同じく白
   expect(hexOf(badges(page([{ type: "card", title: "案", borderColor: "ACCENT", badge: "推奨" }]))[0]!.color!)).toBe("FFFFFF");
   expect(badges(page([{ ...image, badge: "改善後" }]))[0]!.fill).toBe(specColor("INVERSE"));
-  const sameHex = compileToSceneDetailed({ apiVersion: "slides/v1", kind: "page", title: "題", body: [{ type: "card", backgroundColor: "CARD", borderColor: "RULE", badge: "案" }] }, { ...opts, theme: { colors: { CARD: "FFFFFF", RULE: "FFFFFF" } } });
+  const sameHex = compileToSceneDetailed({ apiVersion: "slides/v1", kind: "page", title: "題", body: [{ type: "card", backgroundColor: "CARD", borderColor: "RULE", badge: "案" }] }, { ...opts, theme: ":root { --card: #FFFFFF; --rule: #FFFFFF }" });
   expect(badges(sameHex)[0]!.fill).toBe(specColor("INVERSE"));
 });
 

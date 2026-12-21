@@ -1,4 +1,6 @@
 // 部品の寸法を求め、与えられた領域内に配置して描画命令に変える。
+import type { Sheet } from "../css/theme.ts";
+import type { pageStyles } from "../css/style.ts";
 import { KumuError } from "@kumu/core/errors";
 import { childOrigin, getOrigin, setOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { defaultFs, type VirtualFS } from "@kumu/core/fs";
@@ -33,6 +35,7 @@ import { fixed, pairs, show, truth } from "@kumu/elements/spec/util";
 
 /** 1 回のコンパイルで ElementLayout が受け取る不変コンテキスト。 */
 export type SpecEnv = {
+  readonly sheet?: Sheet;
   readonly onReference?: ElementOptions["onReference"];
   readonly badgeShape: "round-rectangle" | "rectangle" | "pill";
   readonly theme: ElementTheme;
@@ -43,6 +46,7 @@ export type SpecEnv = {
 };
 
 export function createSpecEnv(o: {
+  sheet?: Sheet;
   onReference?: ElementOptions["onReference"];
   badgeShape?: () => "round-rectangle" | "rectangle" | "pill";
   theme?: ElementTheme;
@@ -55,6 +59,7 @@ export function createSpecEnv(o: {
   const fs = o.fs ?? defaultFs;
   return {
     theme,
+    sheet: o.sheet,
     fs,
     onReference: o.onReference,
     get badgeShape() { return o.badgeShape?.() ?? "round-rectangle"; },
@@ -125,6 +130,8 @@ export class ElementLayout {
   base: string | null;
   bg: string | null; // ページの地（slide の bg）。塗りのない文字の色を地から決める
   readonly env: SpecEnv;
+  styles?: ReturnType<typeof pageStyles>;
+  private styled = new WeakSet<object>();
 
   constructor(base: string, bg: string | null, env: SpecEnv, bounds: R = [0, 0, Infinity, Infinity]) {
     this.bounds = this.frameBounds = bounds;
@@ -193,7 +200,14 @@ export class ElementLayout {
       throw new KumuError(`${loc} (card).shape: use numShape: ellipse for the number. shape controls the card outline.`, getOrigin(e));
     // 中の形に直した items は、書く形の確かめにもう通さない（stack・frame の子は 2 度確かめる）
     if (!isDict(e)) throw new KumuError(`${loc}: expected an object`, getOrigin(e));
-    if (!this.inside.has(e)) specCheck(e, SPEC_EL[kind]!, `${loc} (${kind})`, geo, getOrigin(e));
+    if (!this.inside.has(e) && !this.styled.has(e)) {
+      specCheck(e, SPEC_EL[kind]!, `${loc} (${kind})`, { ...geo, class: "string" }, getOrigin(e));
+      const style = this.styles?.elements.get(e);
+      if (style) {
+        Object.assign(e, style.values);
+        this.styled.add(e);
+      }
+    }
     if (typeof e.num === "string") checkNoEmphasis(e.num, `${loc} (${kind}).num`, this.originAt("num"));
     const el = e as SpecElement; // specCheck で書く形を確かめた。card・bars・code は下で中の形に直す
     if (el.type === "card" || el.type === "image") checkElementBadge(el, loc);
@@ -311,8 +325,6 @@ export class ElementLayout {
         && (!(OUTLINE as readonly string[]).includes(kind) || ["rectangle", "round-rectangle", "pill"].includes(v.shape ?? "rectangle"))) this.anchors.set(i, loc);
     }
     const fill = v.backgroundColor ?? null;
-    if ((kind === "text" || kind === "tag") && truth(fill) && has(e, "color"))
-      throw new KumuError(`${loc} (${kind}).color: backgroundColor determines text color. Remove color. Highlight part of the text with <mark>…</mark>.`);
     if (!(CONTAINERS as readonly string[]).includes(kind)) this.placed.push([kind, loc, [x, y, w, h], kind === "box" && truth(fill), kind === "text" && !(truth(fill) || truth(e.borderColor)), e]);
     if (has(e, "h") && (["card", "stat", "tag"].includes(kind) || (kind === "text" && (truth(fill) || truth(v.borderColor))))) {
       const need = this.measure(e, w, loc, true);

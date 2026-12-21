@@ -7,7 +7,6 @@ import { ConflictError, formatJsonLike, sha256 } from "../../source-file.ts";
 import { liveError } from "./app.ts";
 
 export function metadata(file: string, fs?: VirtualFS) {
-  if (/\.html$/i.test(file)) return;
   const raw = inputFile(file, () => fs ? fs.readText(file) : readFileSync(file, "utf8"));
   const data = /\.md$/i.test(file) ? frontmatter(raw, file).data : inputFile(file, () => parseJson(raw)) as Record<string, unknown>;
   // 単独で開いたスライドのページや要素に name や description は書けない。

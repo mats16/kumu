@@ -1,10 +1,9 @@
-import { lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { KumuError } from "@kumu/core/errors";
-import { htmlSummary } from "@kumu/slides-html/source";
 import { discoverDocument, frontmatter } from "@kumu/docs-core/frontmatter";
 import { isRefsFile } from "@kumu/core/references";
-import { htmlSource, documentMetadata, jsonMetadata, jsonSource, markdownSource, type Extracted, type Kind, type Metadata } from "./extract.ts";
+import { slideLinks, documentMetadata, jsonMetadata, jsonSource, markdownSource, type Extracted, type Kind, type Metadata } from "./extract.ts";
 
 export type Target = { type: "directory" | "ledger"; path: string };
 export type Issue = { file: string; message: string; kind?: Kind };
@@ -17,7 +16,6 @@ export function discover(target: Target, errors: Issue[]) {
 }
 
 const isJson = (path: string) => /\.json$/i.test(path);
-const isHtml = (path: string) => /\.html$/i.test(path);
 const isMarkdown = (path: string) => /\.md$/i.test(path);
 const excluded = (name: string) => name.startsWith(".") || name === "node_modules";
 
@@ -29,7 +27,7 @@ function walk(dir: string, paths: string[], errors: Issue[]) {
     if (excluded(item.name)) continue;
     const path = join(dir, item.name);
     if (item.isDirectory()) walk(path, paths, errors);
-    else if (item.isFile() && (isJson(path) || isHtml(path) || isMarkdown(path))) paths.push(path);
+    else if (item.isFile() && (isJson(path) || isMarkdown(path))) paths.push(path);
   }
 }
 
@@ -37,18 +35,13 @@ function walk(dir: string, paths: string[], errors: Issue[]) {
 export function readFolderMetadata(dir: string) {
   const files = new Map<string, Metadata>();
   const names = readdirSync(dir, { withFileTypes: true })
-    .filter((item) => item.isFile() && !excluded(item.name) && (isJson(item.name) || isHtml(item.name) || isMarkdown(item.name))).map((item) => item.name).sort();
+    .filter((item) => item.isFile() && !excluded(item.name) && (isJson(item.name) || isMarkdown(item.name))).map((item) => item.name).sort();
   for (const name of names) {
     const path = join(dir, name);
     try {
       const text = readFileSync(path, "utf8");
-      if (isHtml(path)) {
-        const doc = htmlSummary(text);
-        if (doc) files.set(path, { type: "html", kind: "slides", title: doc.title, pageCount: doc.pageCount });
-      } else {
-        const meta = isMarkdown(path) ? documentMetadata(frontmatter(text, path).data) : jsonMetadata(JSON.parse(text));
-        if (meta) files.set(path, meta);
-      }
+      const meta = isMarkdown(path) ? documentMetadata(frontmatter(text, path).data) : jsonMetadata(JSON.parse(text));
+      if (meta) files.set(path, meta);
     } catch { continue; }
   }
   return files;
@@ -59,7 +52,6 @@ export function readSource(path: string, type: Target["type"], errors: Issue[]):
   let text: string;
   try { text = readFileSync(path, "utf8"); }
   catch (e) { errors.push({ file: path, kind: markdown ? "docs" : undefined, message: `Cannot read file (${(e as Error).message})` }); return; }
-  if (type === "directory" && isHtml(path)) return htmlSource(text);
   if (markdown) {
     try {
       const doc = discoverDocument(text, path);
@@ -74,7 +66,7 @@ export function readSource(path: string, type: Target["type"], errors: Issue[]):
     return jsonSource(value, path);
   } catch (e) {
     const refs = value !== undefined ? isRefsFile(value) : /(?:refs|references)\/v1|"kind"\s*:\s*"(?:refs|references)"/.test(text);
-    const kind = refs ? "refs" : /"(canvas|docs)\/v1"/.exec(text)?.[1] as Kind | undefined;
+    const kind = refs ? "refs" : /"(slides|canvas|docs)\/v1"/.exec(text)?.[1] as Kind | undefined;
     if (type === "ledger" && value !== undefined && !refs) throw new KumuError(`${path} is not a ledger. Pass a refs/v1 file`);
     if (type === "ledger" || kind) errors.push({ file: path, kind, message: (e instanceof SyntaxError ? "Invalid JSON: " : "") + (e as Error).message });
   }
@@ -104,6 +96,15 @@ function regularFile(path: string) {
 export function fileStamp(path: string, type: Target["type"], dictionary: string | null, errors: Issue[]) {
   try {
     const st = regularFile(path);
-    return `17:${type === "directory" && isMarkdown(path) ? "md" : isHtml(path) ? "html3" : "json"}:${dictionary}:${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
+    return `18:${type === "directory" && isMarkdown(path) ? "md" : "json"}:${dictionary}:${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
   } catch (e) { errors.push({ file: path, message: `Cannot read file (${(e as Error).message})` }); }
+}
+
+// 範囲外の参照は構造だけを返し、本文や台帳を索引に渡さない。
+export function referencedSlideLinks(path: string) {
+  if (!isJson(path)) return;
+  try {
+    if (!statSync(path).isFile()) return;
+    return slideLinks(JSON.parse(readFileSync(path, "utf8")));
+  } catch { return undefined; }
 }

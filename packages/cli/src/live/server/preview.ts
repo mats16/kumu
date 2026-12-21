@@ -19,7 +19,7 @@ export type LiveSlidesInput = ViewerInput & { pageSources?: Record<string, strin
 export type LiveCanvasInput = CanvasInput & CanvasLayout & { buildId: number; revision: string; viewRevisions: Record<string, string> };
 
 /** 画面が受け取る今の表示。組めなかったときも、最後に組めた input を残して error を出す。 */
-export type Session = { previewId: string; metadata?: ReturnType<typeof metadata>; file: string; title: string; error: string; pickerUrl?: string; mode?: "claude" | "feedback" | "channel" | "preview"; revision?: string } & (
+export type Session = { previewId: string; metadata?: ReturnType<typeof metadata>; file: string; title: string; error: string; pickerUrl?: string; mode?: "claude" | "feedback" | "channel"; revision?: string } & (
   | { kind: "slides"; input: LiveSlidesInput | null }
   | { kind: "docs"; input: ViewerInput | null }
   | { kind: "canvas"; input: LiveCanvasInput | null }
@@ -56,7 +56,7 @@ export type PreviewContext = {
   sendState(): void;
 };
 
-type Kind = { kind: "slides"; previewOnly?: () => boolean; build: (read: Set<string>, fs: VirtualFS) => Promise<{ input: LiveSlidesInput; title: string; revision?: string }> }
+type Kind = { kind: "slides"; build: (read: Set<string>, fs: VirtualFS) => Promise<{ input: LiveSlidesInput; title: string; revision?: string }> }
   | { kind: "docs"; build: (read: Set<string>) => Promise<{ input: ViewerInput; title: string; revision?: string }> }
   | { kind: "canvas"; build: (read: Set<string>) => Promise<{ input: LiveCanvasInput; title: string }> };
 
@@ -76,8 +76,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   const file = resolve(o.file), events = createEvents();
   const previewId = randomUUID();
   let session: Session = { previewId, kind: o.kind, file, title: "", error: "", input: null, mode: o.sendInstruction ? "channel" : o.feedback ? "feedback" : o.routes ? "claude" : undefined } as Session;
-  const previewOnly = () => o.kind === "slides" && o.previewOnly?.();
-  const snapshot = () => ({ ...session, mode: previewOnly() ? "preview" : session.mode, pickerUrl: o.pickerUrl?.() });
+  const snapshot = () => ({ ...session, pickerUrl: o.pickerUrl?.() });
   let brandRevision = o.server?.brandRevision;
   const watcher = await watchBuild<{ metadata: ReturnType<typeof metadata>; input: ViewerInput | CanvasInput; title: string; revision?: string }>({
     file, build: async (read) => {
@@ -129,10 +128,6 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
     await watcher.rebuild();
     return c.json({ ok: true });
   });
-  if (o.kind === "slides") app.use("/api/slides/*", async (c, next) => {
-    if (previewOnly() && !/^\/api\/slides\/(events$|workflows$|publish(?:$|\/))/.test(c.req.path)) return c.notFound();
-    await next();
-  });
   if (o.sendInstruction) app.get(`/api/${o.kind}/history`, async c => {
     if (c.req.header("X-Kumu-Preview") !== previewId) return c.notFound();
     c.header("Cache-Control", "no-store");
@@ -145,7 +140,7 @@ export async function servePreview(o: PreviewStartOptions & Kind & {
   if (!o.pickerUrl) app.get("/", (c) => c.redirect(new URL(url).pathname));
   app.get("/" + o.kind, (c) => sendShell(c, server.web, session.title || "kumu live"));
   server.mount(key, app, () => !!o.state?.().feedback.some((f) => f.status !== "completed"), () => { lifetime.abort(); watcher.close(); events.close(); }, o.kind === "canvas" ? undefined : watcher.rebuild);
-  const next = o.feedback && !previewOnly() ? liveNext.start(url, liveInbox(url)) : undefined;
+  const next = o.feedback ? liveNext.start(url, liveInbox(url)) : undefined;
   if (o.announce) o.announce({ url, file, next });
   else {
     console.error(`${url} (watching ${file})`);

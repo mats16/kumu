@@ -7,11 +7,11 @@ import { loadDeck, presentationOf } from "../src/prepare-deck.ts";
 import { lint } from "../src/lint.ts";
 import { specSchema } from "@kumu/slides-core/spec/schema";
 
-const SKILL = join(import.meta.dir, "../../../skills/kumu-slides-composers");
+const SKILL = join(import.meta.dir, "../../../skills/kumu-slides");
 const GALLERY = join(SKILL, "examples/gallery");
 const REF = readFileSync(join(SKILL, "references/components.md"), "utf8");
 const OPTS = { copyright: "© Example", company: "Example" };
-const COMMON = new Set(["$schema", "apiVersion", "kind", "type", "id", "w", "h", "x", "y", "raw"]);
+const COMMON = new Set(["$schema", "apiVersion", "kind", "type", "id", "class", "w", "h", "x", "y", "raw"]);
 
 const errors = async (deck: string) => {
   const l = await loadDeck(deck, OPTS);
@@ -35,7 +35,7 @@ test("見本のデッキは lint の error なしに組め、どのページに�
   expect(await errors(join(GALLERY, "deck.json"))).toEqual([]);
   const pages: string[] = JSON.parse(readFileSync(join(GALLERY, "deck.json"), "utf8")).pages;
   expect(readdirSync(join(GALLERY, "previews")).sort()).toEqual(pages.map((p) => `${basename(p, ".json")}.webp`).sort());
-  const examples = readFileSync(join(SKILL, "../kumu-slides/references/reading-examples.md"), "utf8");
+  const examples = readFileSync(join(SKILL, "references/reading-examples.md"), "utf8");
   for (const [, path] of (REF + examples).matchAll(/\]\(\.\.\/examples\/gallery\/([^)]+)\)/gu)) expect(existsSync(join(GALLERY, path!)), path).toBe(true);
 });
 

@@ -81,14 +81,15 @@ export function placeGantt(sp: ElementLayout, e: ElementOf<"gantt">, x: number, 
         continue;
       }
       const l = `${loc}.rows[${i}].bars[${j}]`, status = b.status ?? "plan";
-      const fill = GANTT_STATUS[status]!, tbd = status === "tbd";
-      const [on, emph] = status === "critical" ? ["ACCENT_TEXT", "ACCENT_TEXT"] : (ON_FILL[fill] ?? ["TEXT", "ACCENT_TEXT"]);
+      const style = sp.styles?.elements.get(e)?.bars?.get(b);
+      const fill = style?.fill ?? GANTT_STATUS[status]!, tbd = status === "tbd";
+      const [on, emph] = status === "critical" && !style?.fill ? ["ACCENT_TEXT", "ACCENT_TEXT"] : (ON_FILL[fill] ?? ["TEXT", "ACCENT_TEXT"]);
       const parts = specMd(b.text ?? "", specColor(emph), l);
       const bw = (b.to - b.from + 1) * cw - 2 * G_INSET;
       if (sum(specPlain(parts).split("\n").map((ln) => estLines(ln, bw - 2 * INSET, 9, false, true, sp.metrics))) > 2)
         sp.warn(`${l}.text: bar label "${specPlain(parts)}" may wrap to three or more lines. Shorten it or use \\n to split it into two lines of about five characters each.`);
       sp.emit("text", l, b, { x: x0 + (b.from - 1) * cw + G_INSET, y: ly, w: bw, h: G_BAR,
-        parts, size: 9, color: specColor(on), bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fill: specColor(fill), line: tbd ? MUTED : null, dash: tbd, ...(has(e, "shape") ? { kind: SHAPES[e.shape!] } : {}) });
+        parts, size: 9, color: specColor(style?.color ?? on), bold: true, align: "CENTER", valign: "MIDDLE", spacing: 100, fill: specColor(fill), line: tbd ? MUTED : null, dash: tbd, ...(has(e, "shape") ? { kind: SHAPES[e.shape!] } : {}) });
     }
     top += rh;
   });

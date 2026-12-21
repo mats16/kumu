@@ -1,0 +1,26 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "title": "A deck lists its pages in reading order",
+ "lead": "Save both files in one folder. Add another filename to pages to extend the deck.",
+ "body": [
+  {
+   "type": "row",
+   "valign": "middle",
+   "items": [
+    {
+     "type": "code",
+     "title": "deck.json",
+     "code": "{\n  \"apiVersion\": \"slides/v1\",\n  \"kind\": \"deck\",\n  \"name\": \"Orders\",\n  \"theme_name\": \"navy\",\n  \"pages\": [\"cover.json\"]\n}",
+     "fontSize": 14
+    },
+    {
+     "type": "code",
+     "title": "cover.json",
+     "code": "{\n  \"apiVersion\": \"slides/v1\",\n  \"kind\": \"page\",\n  \"type\": \"cover\",\n  \"title\": \"Order processing\"\n}",
+     "fontSize": 14
+    }
+   ]
+  }
+ ]
+}

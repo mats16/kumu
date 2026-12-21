@@ -26,7 +26,7 @@ const tsconfig = join(root, "tmp/tsconfig.npm.json");
 writeFileSync(tsconfig, JSON.stringify({
   extends: "../tsconfig.json",
   compilerOptions: { noEmit: false, declaration: true, emitDeclarationOnly: true, rootDir: "../packages", outDir: "../dist/npm/types" },
-  include: ["../packages/elements/src", "../packages/canvas-core/src", "../packages/core/src", "../packages/google/src", "../packages/slides-core/src", "../packages/render/src", "../packages/slides-html/src", "../packages/slides-google/src"],
+  include: ["../packages/elements/src", "../packages/canvas-core/src", "../packages/core/src", "../packages/google/src", "../packages/slides-core/src", "../packages/render/src", "../packages/slides-google/src"],
   files: [join(cliSrc, "index.ts"), join(coreSrc, "compile-deck.ts"), join(viewerSrc, "viewer.ts"), join(root, "packages/render/src/files.d.ts")].map((f) => `../${relative(root, f)}`),
 }));
 const tsc = Bun.spawnSync([join(root, "node_modules/.bin/tsc"), "-p", tsconfig], { stdout: "inherit", stderr: "inherit" });

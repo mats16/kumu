@@ -13,7 +13,8 @@ import { themeSelection } from "@kumu/elements/theme";
 import { DECK_THEME_KEYS, isDict } from "@kumu/elements/spec/schema";
 import { SceneBuilder, sceneMeta, type SceneMeta } from "./scene-builder.ts";
 
-export type LoadOptions = ElementOptions & {
+export type LoadOptions = Omit<ElementOptions, "theme"> & {
+  theme?: string;
   /** 著作権表示（全ページの左下）。テーマの copyright があればそれが勝つ */
   copyright?: string;
   author?: Author;
@@ -29,16 +30,6 @@ export type LoadOptions = ElementOptions & {
 /** デッキの JSON のファイルのパスか、JSON の値（ページ・ページの並び・デッキ）。中身は組むときに確かめる */
 export type DeckInput = string | Record<string, unknown> | (string | Record<string, unknown>)[];
 
-export function inputThemeSelection(o: LoadOptions, deck?: Record<string, unknown>) {
-  const optionKeys = (["theme", "themeName", "themeFile"] as const).filter((k) => o[k] !== undefined);
-  if (optionKeys.length > 1) throw new KumuError("Choose only one of LoadOptions.theme, themeName and themeFile (inline object, name or path).");
-  return optionKeys.length ? {
-    ...(o.theme !== undefined ? { theme: o.theme } : {}),
-    ...(o.themeName !== undefined ? { theme_name: o.themeName } : {}),
-    ...(o.themeFile !== undefined ? { theme_file: o.themeFile } : {}),
-  } : deck ? themeSelection(deck) : {};
-}
-
 /** デッキ入力を SceneDeck<"estimated"> とテーマコンテキスト等へ直接コンパイルする。 */
 export function compileToSceneDetailed(
   input: DeckInput,
@@ -51,7 +42,13 @@ export function compileToSceneDetailed(
   const outerDeck = data?.kind === "deck" || !file && isDict(data) && !Object.hasOwn(data, "apiVersion") && !Object.hasOwn(data, "kind") && Object.hasOwn(data, "pages");
   const name: string = outerDeck && typeof data.name === "string" ? data.name : "dry";
   attachOrigins(data, file ?? undefined);
-  const inputTheme = inputThemeSelection(o, outerDeck ? data : undefined);
+  const optionKeys = (["theme", "themeName", "themeFile"] as const).filter((k) => o[k] !== undefined);
+  if (optionKeys.length > 1) throw new KumuError("Choose only one of LoadOptions.theme, themeName and themeFile (inline CSS, name or path).");
+  const inputTheme = optionKeys.length ? {
+    ...(o.theme !== undefined ? { theme: o.theme } : {}),
+    ...(o.themeName !== undefined ? { theme_name: o.themeName } : {}),
+    ...(o.themeFile !== undefined ? { theme_file: o.themeFile } : {}),
+  } : outerDeck ? themeSelection(data) : {};
   const [theme, , pages, themeCtx, resolved] = deckContext(inputTheme, {
     themeDirs: o.themeDirs,
     deckFile: file ?? undefined,
@@ -67,6 +64,7 @@ export function compileToSceneDetailed(
   const env = createSpecEnv({
     badgeShape: () => badgeShape ??= composerCardShape(composer, themeCtx),
     theme: themeCtx,
+    sheet: resolved.sheet,
     fs,
     onReference: o.onReference,
     asset: (p, paths) => {
@@ -95,7 +93,7 @@ export function compileToSceneDetailed(
     try {
       const inner = resolveDeckTheme(themeSelection(deck), { deckFile: origin?.file ?? fs.join(base, "deck.json"), themeDirs: o.themeDirs, fs, origin });
       const same = key === "theme"
-        ? deepEqual(table(inner.table), table(resolved.table))
+        ? deepEqual(table(inner.table), table(resolved.table)) && inner.sheet?.source === resolved.sheet?.source
         : key === "theme_file"
           ? identity(inner.file) === identity(resolved.file)
           : inner.name === resolved.name && identity(inner.file) === identity(resolved.file);

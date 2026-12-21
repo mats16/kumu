@@ -1,3 +1,4 @@
+import { cssFixture } from "../../../tools/css-fixture.ts";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { compileDeck } from "../src/compile-deck.ts";
@@ -8,12 +9,12 @@ import { specBrief, checkSlideSpec, specSchema, SPEC_DECK } from "../src/spec/sc
 const page = { apiVersion: "slides/v1", kind: "page", title: "本文", body: [] };
 const deck = (selection: Record<string, unknown> = {}, pages = ["p.json"]) => ({ apiVersion: "slides/v1", kind: "deck", name: "テーマ", ...selection, pages });
 const raw = { colors: { ACCENT: "123ABC" }, font: "Noto Sans JP", cornerRadius: 0.25 };
-const themeFile = (body: object = raw) => JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...body });
+const themeFile = (body: object = raw) => cssFixture(body);
 const opts = { copyright: "", logWarnings: false };
-const files = { "/work/p.json": JSON.stringify(page), "/work/themes/acme.json": themeFile() };
+const files = { "/work/p.json": JSON.stringify(page), "/work/themes/acme.css": themeFile() };
 const warnings = (ds: { rule: string; message: string }[]) => ds.filter((d) => d.rule === "build/warning" && d.message.includes("nested deck"));
 
-for (const input of ["./themes/acme.json", "themes/acme.json", "../work/themes/acme.json", "/work/themes/acme.json"])
+for (const input of ["./themes/acme.css", "themes/acme.css", "../work/themes/acme.css", "/work/themes/acme.css"])
   test(`ブラウザーの files だけで ${input} のテーマを解き、stem を名前にする`, async () => {
     const all = { ...files, "/work/deck.json": JSON.stringify(deck({ theme_file: input })) };
     const result = await compileDeck("/work/deck.json", { ...opts, files: all, themeDirs: ["壊れた.json"] });
@@ -25,7 +26,7 @@ for (const input of ["./themes/acme.json", "themes/acme.json", "../work/themes/a
 
 test("探索フォルダは cwd 基準で先頭が勝ち、既定 navy も上書きできる", async () => {
   const fs = memoryFs({
-    "one/navy.json": themeFile(), "two/navy.json": themeFile({ colors: { ACCENT: "EEEEEE" } }),
+    "one/navy.css": themeFile(), "two/navy.css": themeFile({ colors: { ACCENT: "EEEEEE" } }),
   }, "/work");
   const l = compileToSceneDetailed(page, { ...opts, fs, themeDirs: ["one", "two"] });
   expect(l.theme).toBe("navy");
@@ -38,8 +39,8 @@ test("探索フォルダは cwd 基準で先頭が勝ち、既定 navy も上書
     expect(bad.diagnostics[0]!.message).toContain("Pass a directory to --theme-dir");
   }
   const missing = await compileDeck(deck({ theme_name: "unknown" }), { ...opts, files: { "p.json": JSON.stringify(page) }, themeDirs: ["missing", "also-missing"] });
-  expect(missing.diagnostics[0]!.message).toContain("/missing/unknown.json (missing)");
-  expect(missing.diagnostics[0]!.message).toContain("/also-missing/unknown.json (missing)");
+  expect(missing.diagnostics[0]!.message).toContain("/missing/unknown.css (missing)");
+  expect(missing.diagnostics[0]!.message).toContain("/also-missing/unknown.css (missing)");
   expect(missing.diagnostics[0]!.message).toContain("blue, navy, white");
 });
 
@@ -48,13 +49,13 @@ test("直書きは inline になり、値渡しの画像は fs.cwd()、ファイ
   const input = { ...raw, pageLayouts: { page: { areas: { logo: { x: 1, y: 5, w: 2, h: 1, content: [{ type: "image", src: "logo.png" }] } } } } };
   for (const fromFile of [false, true]) {
     const root = fromFile ? "/work" : "/cwd";
-    const all = { [`${root}/p.json`]: JSON.stringify(page), [`${root}/logo.png`]: image, "/work/deck.json": JSON.stringify(deck({ theme: input })) };
-    const result = await compileDeck(fromFile ? "/work/deck.json" : deck({ theme: input }), { ...opts, fs: memoryFs({}, "/cwd"), files: all, themeDirs: ["bad.json"] });
+    const all = { [`${root}/p.json`]: JSON.stringify(page), [`${root}/logo.png`]: image, "/work/deck.json": JSON.stringify(deck({ theme: cssFixture(input) })) };
+    const result = await compileDeck(fromFile ? "/work/deck.json" : deck({ theme: cssFixture(input) }), { ...opts, fs: memoryFs({}, "/cwd"), files: all, themeDirs: ["bad.json"] });
     expect(result.scene?.themeName).toBe("inline");
     expect(result.scene!.pages[0]!.nodes.some((n: any) => n.kind === "image" && n.ref === `${root}/logo.png`)).toBe(true);
   }
   const badTheme = { pageLayouts: { page: { areas: { logo: { x: 1, y: 5, w: 2, h: 1, content: [{ type: "text", text: 1 }] } } } } };
-  const bad = await compileDeck("/work/deck.json", { ...opts, files: { ...files, "/work/deck.json": JSON.stringify(deck({ theme: badTheme })) } });
+  const bad = await compileDeck("/work/deck.json", { ...opts, files: { ...files, "/work/deck.json": JSON.stringify(deck({ theme: cssFixture(badTheme) })) } });
   expect(bad.diagnostics).toMatchObject([{ file: "/work/deck.json", path: "/theme/pageLayouts/page/areas/logo/content/0/text" }]);
   expect(bad.diagnostics[0]!.message).toStartWith("/work/deck.json.theme.pageLayouts.page.areas.logo.content[0]");
 });
@@ -63,7 +64,7 @@ test("外部テーマの画像はテーマのフォルダから解く", async ()
   const image = new Uint8Array(readFileSync(new URL("../../../fixtures/parity/img/wide.png", import.meta.url)));
   const body = { pageLayouts: { page: { areas: { logo: { x: 1, y: 5, w: 2, h: 1, content: [{ type: "image", src: "logo.png" }] } } } } };
   const result = await compileDeck("/work/deck.json", { ...opts, files: {
-    ...files, "/work/deck.json": JSON.stringify(deck({ theme_file: "./themes/acme.json" })), "/work/themes/acme.json": themeFile(body), "/work/themes/logo.png": image,
+    ...files, "/work/deck.json": JSON.stringify(deck({ theme_file: "./themes/acme.css" })), "/work/themes/acme.css": themeFile(body), "/work/themes/logo.png": image,
   } });
   expect(result.scene!.pages[0]!.nodes.some((n: any) => n.kind === "image" && n.ref === "/work/themes/logo.png")).toBe(true);
 });
@@ -72,7 +73,7 @@ test("ヘッダーを省いた値渡しのデッキも、外側のテーマを�
   const image = new Uint8Array(readFileSync(new URL("../../../fixtures/parity/img/wide.png", import.meta.url)));
   const inline = { ...raw, pageLayouts: { page: { areas: { logo: { x: 1, y: 5, w: 2, h: 1, content: [{ type: "image", src: "logo.png" }] } } } } };
   const options = { ...opts, fs: memoryFs({}, "/work"), files: { ...files, "/work/logo.png": image }, themeDirs: ["themes"] };
-  for (const selection of [{ theme: inline }, { theme_name: "acme" }, { theme_file: "./themes/acme.json" }]) {
+  for (const selection of [{ theme: cssFixture(inline) }, { theme_name: "acme" }, { theme_file: "./themes/acme.css" }]) {
     const input = { name: "値渡し", pages: ["p.json"], ...selection };
     const loaded = compileToSceneDetailed(input, options);
     expect(loaded.meta.name).toBe("値渡し");
@@ -82,34 +83,33 @@ test("ヘッダーを省いた値渡しのデッキも、外側のテーマを�
     expect(warnings(result.diagnostics)).toEqual([]);
     if ("theme" in selection) expect(result.scene!.pages[0]!.nodes.some((n: any) => n.kind === "image" && n.ref === "/work/logo.png")).toBe(true);
   }
-  for (const selection of [{ theme: { font: "unknown" } }, { theme_name: "missing" }, { theme_file: "missing.json" }]) {
+  for (const selection of [{ theme: ":root { font-family: unknown }" }, { theme_name: "missing" }, { theme_file: "missing.json" }]) {
     const result = await compileDeck({ name: "値渡し", pages: ["p.json"], ...selection }, options);
     expect(result.scene).toBeNull();
     expect(result.diagnostics[0]!.severity).toBe("error");
     if ("theme" in selection) expect(result.diagnostics[0]!.path).toBe("/theme/font");
   }
-  const nested = { name: "値渡し", theme: raw, pages: ["sub.json"] };
+  const nested = { name: "値渡し", theme: cssFixture(raw), pages: ["sub.json"] };
   const result = await compileDeck(nested, { ...options, files: { ...options.files, "/work/sub.json": JSON.stringify(deck({ theme_name: "white" })) } });
   expect(result.scene?.themeName).toBe("inline");
   expect(warnings(result.diagnostics)).toMatchObject([{ file: "/work/sub.json", path: "/theme_name" }]);
 });
 
-for (const [theme, key] of [[{ apiVersion: "slides/v1" }, "apiVersion"], [{ kind: "theme" }, "kind"], [{ $schema: "schema" }, "$schema"], [{ colros: {} }, "colros"], [{ cornerRadius: -1 }, "cornerRadius"], [3, ""], [[], ""], [null, ""]] as const)
-  test(`不正な直書き ${JSON.stringify(theme)} は /theme/${key} の診断で止まる`, async () => {
+for (const theme of [{ colors: {} }, { kind: "theme" }, 3, [], null])
+  test(`CSS 文字列でない直書き ${JSON.stringify(theme)} は /theme で止まる`, async () => {
     const result = await compileDeck("/work/deck.json", { ...opts, files: { ...files, "/work/deck.json": JSON.stringify(deck({ theme })) } });
     expect(result.scene).toBeNull();
-    expect(result.diagnostics).toMatchObject([{ file: "/work/deck.json", path: `/theme${key ? `/${key}` : ""}` }]);
-    if (["apiVersion", "kind", "$schema"].includes(key)) expect(result.diagnostics[0]!.message).toContain("from an inline theme");
+    expect(result.diagnostics).toMatchObject([{ file: "/work/deck.json", path: "/theme", message: expect.stringContaining("inline CSS") }]);
   });
 
 test("inline は名前指定とファイル名で拒否し、空の直書きは受け入れる。LoadOptions の指定が勝つ", async () => {
-  for (const selection of [{ theme_name: "inline" }, { theme_file: "./inline.json" }, { theme_name: "bad name" }, { theme_name: "" }]) {
-    const r = await compileDeck(deck(selection), { ...opts, files: { "p.json": JSON.stringify(page), "inline.json": themeFile() } });
+  for (const selection of [{ theme_name: "inline" }, { theme_file: "./inline.css" }, { theme_name: "bad name" }, { theme_name: "" }]) {
+    const r = await compileDeck(deck(selection), { ...opts, files: { "p.json": JSON.stringify(page), "inline.css": themeFile() } });
     expect(r.scene).toBeNull();
     expect(r.diagnostics[0]!.message).toContain(Object.values(selection)[0]!.includes("inline") ? "reserved" : "theme");
   }
-  expect((await compileDeck(deck({ theme: {} }), { ...opts, files: { "p.json": JSON.stringify(page) } })).scene?.themeName).toBe("inline");
-  expect((await compileDeck(deck({ theme_file: "./missing.json" }), { ...opts, theme: {}, files: { "p.json": JSON.stringify(page) } })).scene?.themeName).toBe("inline");
+  expect((await compileDeck(deck({ theme: "" }), { ...opts, files: { "p.json": JSON.stringify(page) } })).scene?.themeName).toBe("inline");
+  expect((await compileDeck(deck({ theme_file: "./missing.json" }), { ...opts, theme: "", files: { "p.json": JSON.stringify(page) } })).scene?.themeName).toBe("inline");
 });
 
 for (const outerDeck of [false, true])
@@ -117,16 +117,16 @@ for (const outerDeck of [false, true])
     for (const [selection, same] of [
       [{ theme_name: "white" }, false], [{ theme_file: "./missing.json" }, false], [{ theme_name: "missing" }, false],
       [{ theme: { apiVersion: "slides/v1" } }, false], [{ theme: 42 }, false],
-      [{ theme_file: "../themes/acme.json" }, true], [{ theme: raw }, true],
+      [{ theme_file: "../themes/acme.css" }, true], [{ theme: cssFixture(raw) }, true],
     ] as const) {
-      const all = { ...files, "/work/sub/deck.json": JSON.stringify(deck(selection, ["../p.json"])), "/work/deck.json": JSON.stringify(deck({ theme_file: "./themes/acme.json" }, ["sub/deck.json"])) };
-      const r = await compileDeck(outerDeck ? "/work/deck.json" : ["/work/sub/deck.json"], { ...opts, files: all, ...(outerDeck ? {} : { themeFile: "/work/themes/acme.json" }) });
+      const all = { ...files, "/work/sub/deck.json": JSON.stringify(deck(selection, ["../p.json"])), "/work/deck.json": JSON.stringify(deck({ theme_file: "./themes/acme.css" }, ["sub/deck.json"])) };
+      const r = await compileDeck(outerDeck ? "/work/deck.json" : ["/work/sub/deck.json"], { ...opts, files: all, ...(outerDeck ? {} : { themeFile: "/work/themes/acme.css" }) });
       expect(r.scene).not.toBeNull();
       expect(warnings(r.diagnostics)).toHaveLength(same ? 0 : 1);
       if (!same) expect(warnings(r.diagnostics)).toMatchObject([{ file: "/work/sub/deck.json", path: `/${Object.keys(selection)[0]}` }]);
     }
-    const all = { ...files, "/work/sub/deck.json": JSON.stringify(deck({ theme_name: "navy" }, ["../p.json"])), "/work/deck.json": JSON.stringify(deck({ theme: raw }, ["sub/deck.json"])) };
-    const r = await compileDeck(outerDeck ? "/work/deck.json" : ["/work/sub/deck.json"], { ...opts, files: all, themeDirs: ["bad.json"], ...(outerDeck ? {} : { theme: raw }) });
+    const all = { ...files, "/work/sub/deck.json": JSON.stringify(deck({ theme_name: "navy" }, ["../p.json"])), "/work/deck.json": JSON.stringify(deck({ theme: cssFixture(raw) }, ["sub/deck.json"])) };
+    const r = await compileDeck(outerDeck ? "/work/deck.json" : ["/work/sub/deck.json"], { ...opts, files: all, themeDirs: ["bad.json"], ...(outerDeck ? {} : { theme: cssFixture(raw) }) });
     expect(r.scene).not.toBeNull();
     expect(warnings(r.diagnostics)[0]!.message).toContain("unreadable");
   });
@@ -134,28 +134,28 @@ for (const outerDeck of [false, true])
 test("配列入力の入れ子も既定 navy と比較し、同じ直書きには警告しない", async () => {
   const all = { ...files, "/work/sub.json": JSON.stringify(deck({ theme_name: "white" })) };
   expect(warnings((await compileDeck(["/work/sub.json"], { ...opts, files: all })).diagnostics)).toHaveLength(1);
-  all["/work/sub.json"] = JSON.stringify(deck({ theme: raw }));
-  expect(warnings((await compileDeck(deck({ theme: raw }, ["/work/sub.json"]), { ...opts, files: all })).diagnostics)).toEqual([]);
+  all["/work/sub.json"] = JSON.stringify(deck({ theme: cssFixture(raw) }));
+  expect(warnings((await compileDeck(deck({ theme: cssFixture(raw) }, ["/work/sub.json"]), { ...opts, files: all })).diagnostics)).toEqual([]);
 });
 
 test("スキーマは用途別の 3 キーと排他制約を出す", () => {
   const schema = specSchema(), properties = schema.$defs.deck.properties;
-  expect(properties.theme).toMatchObject({ $ref: "#/$defs/themeInline" });
+  expect(properties.theme).toMatchObject({ type: "string" });
   expect(properties.theme_name.type).toBe("string");
   expect(properties.theme_file.type).toBe("string");
   expect(schema.$defs.deck.allOf).toEqual(expect.arrayContaining([
     ...["theme", "theme_name", "theme_file"].flatMap((a, i, keys) => keys.slice(i + 1).map((b) => ({ not: { required: [a, b] } }))),
   ]));
   expect(schema.$defs.deck.allOf).toHaveLength(3);
-  expect(schema.$defs.themeInline.properties.apiVersion).toBeUndefined();
+  expect(schema.$defs.themeInline).toBeUndefined();
   expect(specBrief()).toContain("Mutually exclusive with theme_name and theme_file");
-  expect(() => checkSlideSpec({ name: "x", pages: ["p.json"], theme: { colros: {} } }, SPEC_DECK, "deck")).toThrow("Unknown key colros");
+  expect(() => checkSlideSpec({ name: "x", pages: ["p.json"], theme: { colros: {} } }, SPEC_DECK, "deck")).toThrow("expected string");
 });
 
 test("テーマのキーは、値が空や null でも同時指定できず、内側や API の指定も排他になる", async () => {
   for (const selection of [
-    { theme: {}, theme_name: "navy" }, { theme: {}, theme_file: "./themes/acme.json" },
-    { theme_name: "navy", theme_file: "./themes/acme.json" }, { theme: {}, theme_name: "navy", theme_file: "./themes/acme.json" },
+    { theme: "", theme_name: "navy" }, { theme: "", theme_file: "./themes/acme.css" },
+    { theme_name: "navy", theme_file: "./themes/acme.css" }, { theme: "", theme_name: "navy", theme_file: "./themes/acme.css" },
     { theme: null, theme_file: "" },
   ]) {
     for (const nested of [false, true]) {
@@ -168,12 +168,12 @@ test("テーマのキーは、値が空や null でも同時指定できず、�
     }
     expect(() => checkSlideSpec(deck(selection), SPEC_DECK, "deck")).toThrow("choose only one of");
   }
-  for (const selection of [{ theme: {}, themeName: "navy" }, { theme: {}, themeFile: "acme.json" }, { themeName: "navy", themeFile: "acme.json" }]) {
+  for (const selection of [{ theme: "", themeName: "navy" }, { theme: "", themeFile: "acme.css" }, { themeName: "navy", themeFile: "acme.css" }]) {
     const result = await compileDeck(page, { ...opts, ...selection });
     expect(result.scene).toBeNull();
     expect(result.diagnostics[0]!.message).toContain("Choose only one of");
   }
-  for (const selection of [{ theme: "navy" }, { theme: "./themes/acme.json" }, { theme_name: "./themes/acme.json" }, { theme_file: {} }, { theme_file: "" }]) {
+  for (const selection of [{ theme: "navy" }, { theme: "./themes/acme.css" }, { theme_name: "./themes/acme.css" }, { theme_file: {} }, { theme_file: "" }]) {
     expect((await compileDeck(deck(selection), { ...opts, files })).scene).toBeNull();
   }
 });
@@ -182,7 +182,7 @@ test("直書きの意味検証も元の JSON Pointer を保つ", async () => {
   const cases: [object, string][] = [
     [{ font: "unknown" }, "/font"],
     [{ mono: "unknown" }, "/mono"],
-    [{ colors: { TYPO: "123456" } }, "/colors"],
+    [{ colors: { ACCENT: "bad" } }, ""],
     [{ pageLayouts: { page: { titel: { x: 1 } } } }, "/pageLayouts/page/titel"],
     [{ pageLayouts: { page: { title: { w: 0 } } } }, "/pageLayouts/page/title/w"],
     [{ pageLayouts: { divider: { body: {} } } }, "/pageLayouts/divider/body"],
@@ -196,7 +196,7 @@ test("直書きの意味検証も元の JSON Pointer を保つ", async () => {
     [{ divider: [{ pageLayout: "cover" }] }, "/divider/0/pageLayout"],
   ];
   for (const [theme, pointer] of cases) {
-    const result = await compileDeck("/work/deck.json", { ...opts, files: { ...files, "/work/deck.json": JSON.stringify(deck({ theme })) } });
+    const result = await compileDeck("/work/deck.json", { ...opts, files: { ...files, "/work/deck.json": JSON.stringify(deck({ theme: cssFixture(theme) })) } });
     expect(result.scene).toBeNull();
     expect(result.diagnostics).toMatchObject([{ file: "/work/deck.json", path: `/theme${pointer}` }]);
   }

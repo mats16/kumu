@@ -70,18 +70,6 @@ export const SLIDES_RULES = {
   "layout/width-drift": { layer: "layout", severity: "warn", suppressible: false },
   "layout/wrap-unverified": { layer: "layout", severity: "warn", label: "Line breaks sent to Google have not been verified" },
   "layout/text-on-image": { layer: "layout", severity: "warn" },
-  "html/fixed-color": { layer: "layout", severity: "warn", suppressible: false },
-  "html/corner-radius": { layer: "layout", severity: "warn", suppressible: false },
-  "html/raster": { layer: "layout", severity: "warn", suppressible: false },
-  "html/style": { layer: "layout", severity: "warn", suppressible: false },
-  "html/off-page": { layer: "layout", severity: "warn", suppressible: false },
-  "html/text-overlap": { layer: "layout", severity: "warn", suppressible: false },
-  "html/footer-overlap": { layer: "layout", severity: "warn", suppressible: false },
-  "html/source-overlap": { layer: "layout", severity: "warn", suppressible: false },
-  "html/row-height": { layer: "layout", severity: "warn", suppressible: false },
-  "html/row-icon": { layer: "layout", severity: "warn", suppressible: false },
-  "html/arrow-mid": { layer: "layout", severity: "warn", suppressible: false },
-  "html/arrow-clearance": { layer: "layout", severity: "warn", suppressible: false },
   "build/warning": { layer: "json", severity: "warn" },
   "build/spec-error": { layer: "json", severity: "error" },
   "build/unused-suppress": { layer: "json", severity: "warn", label: "Unused suppression", suppressible: false },
@@ -112,4 +100,3 @@ export const SLIDES_RULES = {
 } as const satisfies Record<string, Rule>;
 
 export type RuleId = keyof typeof SLIDES_RULES;
-export type HtmlRule = Extract<RuleId, `html/${string}`>;

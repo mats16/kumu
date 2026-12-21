@@ -1,0 +1,8 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "type": "cover",
+ "kicker": "Quick tour",
+ "title": "Create with kumu",
+ "subtitle": "From a text file to a presentation, document or whiteboard"
+}

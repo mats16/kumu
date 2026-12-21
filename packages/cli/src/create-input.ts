@@ -1,10 +1,10 @@
 import { documentSource } from "@kumu/docs-core/frontmatter";
-import { writeFileSync } from "node:fs";
+import { unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 
 export type NewInput = { file: string } & (
-  | { kind: "slides"; create: Record<string, never> }
+  | { kind: "slides"; create: { cover: string } }
   | { kind: "canvas"; create: Record<string, never> }
   | { kind: "docs"; create: Record<string, never> }
 );
@@ -20,20 +20,11 @@ export function createInput(dir: string, input: NewInput, en: boolean): void {
       const name = en ? "New document" : "新しい文書";
       write(file, documentSource({ apiVersion: "docs/v1", kind: "document", name }, name + "\n"));
     } else {
+      const { cover } = input.create;
       const name = en ? "New presentation" : "新しいプレゼンテーション";
-      write(file, `<!doctype html>
-<html lang="${en ? "en" : "ja"}">
-<head>
-  <meta charset="utf-8">
-  <title>${name}</title>
-</head>
-<body>
-  <section data-slide id="cover" class="dark cover">
-    <h1 id="title">${name}</h1>
-  </section>
-</body>
-</html>
-`);
+      write(cover, { apiVersion: "slides/v1", kind: "page", type: "cover", title: name });
+      try { write(file, { apiVersion: "slides/v1", kind: "deck", name, pages: [cover] }); }
+      catch (error) { unlinkSync(join(dir, cover)); throw error; }
     }
   } catch (e) {
     throw new KumuError(en ? `Could not create ${file}. Check for duplicate filenames and folder write access.\n${(e as Error).message}` : `${file} を作成できません。ファイル名の重複とフォルダの書き込み権限を確認してください。\n${(e as Error).message}`);

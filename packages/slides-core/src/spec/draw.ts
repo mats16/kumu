@@ -24,6 +24,7 @@ export type LabelOptions = {
   fill?: string | null; color?: string; size?: number; bold?: boolean; align?: Align; kind?: string | null; radius?: number | null; pad?: number | null; mono?: boolean;
 };
 export type CardOptions = {
+  radius?: number; ink?: string;
   x: number; y: number; w: number; h?: number | null;
   head?: string | null; body?: Parts | null; items?: [string, string][] | null; step?: number | null; bullets?: boolean;
   fill?: string; line?: string | null; corner?: string; edge?: string | null; edge_color?: string; size?: number; head_size?: number | null;

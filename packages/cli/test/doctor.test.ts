@@ -426,10 +426,10 @@ test("既定のテーマフォルダは未作成でも正常で、中の不正�
     const missing = await runDoctor({ ...opts, themeDirs: [themeDir] });
     expect(missing.checks.find((c) => c.id === "themes")!.status).toBe("error");
     mkdirSync(themeDir);
-    writeFileSync(join(themeDir, "broken.json"), "{");
+    writeFileSync(join(themeDir, "broken.css"), "{");
     const broken = await runDoctor(opts);
     expect(broken.checks.find((c) => c.id === "themes")!.status).toBe("error");
-    expect(broken.checks.find((c) => c.id === "themes")!.message).toContain("broken.json");
+    expect(broken.checks.find((c) => c.id === "themes")!.message).toContain("broken.css");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -447,11 +447,11 @@ test.skipIf(process.getuid?.() === 0 || process.platform === "win32")("読めな
     expect(themes.message).toContain("EACCES");
     expect(report.checks.some((c) => c.id === "mermaid")).toBe(true);
     const other = join(dir, "other"); mkdirSync(other);
-    writeFileSync(join(other, "broken.json"), "{");
+    writeFileSync(join(other, "broken.css"), "{");
     const explicit = await runDoctor({ ...opts, themeDirs: [themeDir, other] });
     const errors = explicit.checks.find((c) => c.id === "themes")!.message;
     expect(errors).toContain("EACCES");
-    expect(errors).toContain("broken.json");
+    expect(errors).toContain("broken.css");
     for (const brief of [false, true]) {
       const result = spawnSync(process.execPath, [join(import.meta.dir, "../src/cli.ts"), "doctor", ...(brief ? ["--brief"] : [])], {
         env: { ...process.env, KUMU_HOME: join(dir, "home", ".kumu"), KUMU_THEME_DIR: "" }, encoding: "utf8",
@@ -479,8 +479,8 @@ test.each(["絶対パス", "シンボリックリンク"])("doctor は同じテ�
     const { opts, home } = makeHealthyEnv(dir);
     const themeDir = join(home, ".kumu", "theme"), flagDir = relative(process.cwd(), themeDir);
     mkdirSync(themeDir);
-    const theme = join(themeDir, "brand.json");
-    writeFileSync(theme, readFileSync("packages/elements/themes/navy.json"));
+    const theme = join(themeDir, "brand.css");
+    writeFileSync(theme, readFileSync("packages/slides-core/themes/navy.css"));
     const envDir = source === "絶対パス" ? themeDir : join(dir, "theme-link");
     if (source === "シンボリックリンク") symlinkSync(themeDir, envDir, process.platform === "win32" ? "junction" : "dir");
     const options = { ...opts, themeDirs: [flagDir], env: { ...opts.env, KUMU_THEME_DIR: envDir } };

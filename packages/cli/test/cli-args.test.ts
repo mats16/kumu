@@ -30,35 +30,44 @@ test("--version は package.json の版を出す", async () => {
 test.each([
   [[], "usage: kumu"],
   [["unknown"], "Unknown command: unknown"],
-  [["rendr", "slides.html"], "Unknown command: rendr (did you mean render?)"],
-  [["lint"], "Missing arguments for lint:\n    lint <slides.html>"],
+  [["rendr", "deck.json"], "Unknown command: rendr (did you mean render?)"],
+  [["schema", "slidez"], "Unknown schema target: slidez (did you mean slides?)"],
+  [["schema", "slides", "refs"], "Specify only one schema target"],
+  [["schema", "refs", "extra"], "Specify only one schema target"],
+  [["schema", "--brief", "canvas"], "Canvas schema does not accept --brief"],
+  [["lint"], "Missing arguments for lint:\n    lint <deck.json>"],
+  [["lint", "slides.html"], "Use slides/v1 JSON"],
+  [["live", "slides.html"], "Use slides/v1 JSON"],
+  [["new", "folder", "20261221_deck", "slides.html"], "Use slides/v1 JSON"],
   [["search"], "Missing arguments for search:\n    search <query>"],
   [["search", "東京", "--theme-file", "a.json"], "kumu search --help"],
   [["index", "--theme-file", "a.json"], "kumu index --help"],
   [["dict", "download", "--theme-file", "a.json"], "kumu dict --help"],
   [["refs-search", "unity"], "Use kumu search --kind refs"],
-  [["build", "slides.html", "--pages", "3"], "Replace kumu build with kumu apply and keep the same arguments"],
-  [["aply", "slides.html"], "Unknown command: aply (did you mean apply?)"],
-  [["apply"], "Missing arguments for apply:\n    apply <slides.html>"],
-  [["apply", "pid"], "Expected a .html slide deck"],
-  [["apply", "slides.html", "p1.json"], "Select pages with --pages 3,5 using numbers from kumu pages slides.html"],
-  [["plan", "slides.html", "--force"], "plan does not accept it"],
+  [["build", "deck.json", "--pages", "3"], "Replace kumu build with kumu apply and keep the same arguments"],
+  [["aply", "deck.json"], "Unknown command: aply (did you mean apply?)"],
+  [["apply"], "Missing arguments for apply:\n    apply <deck.json>"],
+  [["apply", "pid"], "kumu apply does not accept a Google ID or URL as an argument. Set \"remote\": {\"google\": {\"fileId\": \"pid\"}} in deck.json"],
+  [["plan", "https://docs.google.com/presentation/d/1AbC-_x/edit", "my.json"], "Set \"remote\": {\"google\": {\"fileId\": \"1AbC-_x\"}} in my.json, remove the ID or URL argument and keep the source path and options"],
+  [["apply", "pid", "deck.json", "--pages", "3"], "remove the ID or URL argument and keep the source path and options"],
+  [["apply", "deck.json", "p1.json"], "Select pages with --pages 3,5 using numbers from kumu pages deck.json"],
+  [["plan", "deck.json", "--force"], "plan does not accept it"],
   [["new", "folder", "deck"], "Missing arguments for new"],
   [["inspect", "pid"], "Specify the output directory for inspect with --out <dir> (e.g. --out src"],
   [["template", "navy"], "Unknown command: template"],
-  [["new", "folder", "2026_名前", "slides.html"], "Start the Drive file name with YYYYMMDD_"],
-  [["compare", "slides.html", "--out", "cmp"], "exactly one of --presentation and --google"],
-  [["compare", "slides.html", "--out", "cmp", "--presentation", "pid", "--google", "dir"], "exactly one of --presentation and --google"],
-  [["render", "slides.html", "--changed", "--base64"], "--changed requires a directory"],
+  [["new", "folder", "2026_名前", "deck.json"], "Start the Drive file name with YYYYMMDD_"],
+  [["compare", "deck.json", "--out", "cmp"], "exactly one of --presentation and --google"],
+  [["compare", "deck.json", "--out", "cmp", "--presentation", "pid", "--google", "dir"], "exactly one of --presentation and --google"],
+  [["render", "deck.json", "--changed", "--base64"], "--changed requires a directory"],
   [["thumbnails", "pid", "--changed", "--out", "dir"], "--changed applies to render. thumbnails does not accept it"],
-  [["render", "slides.html", "--lossless", "--out", "dir"], "--lossless applies to thumbnails. render does not accept it"],
-  [["html", "slides.html", "--base64"], "--base64 applies to render, thumbnails. html does not accept it"],
+  [["render", "deck.json", "--lossless", "--out", "dir"], "--lossless applies to thumbnails. render does not accept it"],
+  [["html", "deck.json", "--base64"], "--base64 applies to render, thumbnails. html does not accept it"],
   [["thumbnails", "pid", "--base64", "--pages", "0"], "--pages requires comma-separated page numbers starting at 1"],
   [["thumbnails", "pid", "--base64", "--pages", "3,x"], "--pages requires comma-separated page numbers starting at 1"],
   [["thumbnails", "pid", "--base64", "--size", "huge"], "Choose --size large, medium or small"],
-  [["lint", "slides.html", "--copyright"], "Missing value for --copyright"],
-  [["render", "slides.html", "--hook"], "--hook applies to lint"],
-  [["requests", "slides.html", "--copyright", "--composr", "./acme.ts"], "Missing value for --copyright"],
+  [["lint", "deck.json", "--copyright"], "Missing value for --copyright"],
+  [["render", "deck.json", "--hook"], "--hook applies to lint"],
+  [["requests", "deck.json", "--copyright", "--composr", "./acme.ts"], "Missing value for --copyright"],
   [["schema", "--composer", "--brief"], "Missing value for --composer"],
   [["skills", "extra"], "skills takes no positional arguments"],
   [["skills", "--agent", "claud"], "Unknown agent: claud (did you mean claude?)"],
@@ -82,6 +91,17 @@ test("版のない front matter は組む前に止める", async () => {
     await expect(main(["apply", md])).rejects.toThrow("apiVersion");
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("組むときの値は環境変数でも渡せ、引数が勝つ", async () => {
+  process.env.KUMU_COMPOSER = "nope";
+  try {
+    await expect(main(["schema", "--brief"])).rejects.toThrow("--composer nope: Unknown built-in composer");
+    console.log = () => {};
+    await main(["schema", "--brief", "--composer", "default"]);
+  } finally {
+    delete process.env.KUMU_COMPOSER;
   }
 });
 
@@ -122,11 +142,22 @@ test.each([
   }
 });
 
+test.each(["schema", "lint", "requests", "render", "html", "live", "new", "plan", "apply", "compare"])("%s: composer を使うので、壊れた設定で止める", async (cmd) => {
+  const previous = process.env.KUMU_COMPOSER;
+  process.env.KUMU_COMPOSER = "./missing-composer.mjs";
+  try {
+    await expect(main([cmd, ...(cmd === "live" ? ["unused-deck.json"] : []), ...(["render", "html", "compare"].includes(cmd) ? ["--out", "unused-out"] : [])])).rejects.toThrow("--composer ./missing-composer.mjs: File not found");
+  } finally {
+    if (previous === undefined) delete process.env.KUMU_COMPOSER;
+    else process.env.KUMU_COMPOSER = previous;
+  }
+});
+
 test.each([
   [["schema", "--design", "./acme.ts"], "Unknown option: --design"],
   [["schema", "--components", "./acme.ts"], "Unknown option: --components"],
   [["schema", "--composr", "./acme.ts"], "Unknown option: --composr (did you mean --composer?)"],
-  [["render", "slides.html", "--logo", "x.png"], "Unknown option: --logo"],
+  [["render", "deck.json", "--logo", "x.png"], "Unknown option: --logo"],
 ] as [string[], string][])("%j: 知らないオプションで止まる", async (argv, message) => {
   await expect(main(argv)).rejects.toThrow(message);
 });
@@ -140,13 +171,21 @@ test("知らないオプションは、composer のモジュールを読む前�
   }
 });
 
+test("--composer に JSON を渡すと、PHP の composer.json ではない旨と描く JSON と別々に渡す例を出して止める", async () => {
+  for (const file of ["part.json", "composer.json"]) {
+    const e = await main(["render", "part.json", "--out", "render", "--composer", file]).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(KumuError);
+    expect((e as Error).message).toContain("PHP composer.json and slide JSON are invalid here");
+    expect((e as Error).message).toContain("Pass kind: element JSON as input");
+    expect((e as Error).message).toContain("kumu render part.json --composer ./composer.ts --out render");
+  }
+});
+
 test("概要には全形式のコマンドが一度ずつ載り、各オプションは個別ヘルプで調べられる", () => {
   const names = Array.from(USAGE.matchAll(/^  ([a-z][a-z-]+)  /gm), (m) => m[1]);
   expect(names.sort()).toEqual(Object.keys({ ...COMMANDS, ...DOCS_COMMANDS, "copy-template": [] }).sort());
   expect(USAGE).toContain("kumu <command> --help");
   expect(USAGE).not.toContain("--copyright");
-  expect(USAGE).toContain("kumu-google-file-id");
-  expect(USAGE).toContain("remote.google.fileId");
 });
 
 test("コマンド別ヘルプに載せたオプションと、受け取るオプションの一覧が一致する", () => {
@@ -154,7 +193,7 @@ test("コマンド別ヘルプに載せたオプションと、受け取るオ�
 });
 
 test("composer を読むコマンドは、テストの並びと同じ", () => {
-  expect(Object.keys(COMMANDS).filter(c => COMMANDS[c]!.includes("--composer"))).toEqual(["doctor"]);
+  expect(Object.keys(COMMANDS).filter((c) => COMMANDS[c]!.includes("--composer"))).toEqual(["doctor", "schema", "lint", "requests", "render", "html", "variants", "live", "new", "plan", "apply", "compare"]);
 });
 
 const COMPILE = ["--copyright", "--author-name", "--author-role", "--company", "--theme-dir", "--assets", "--composer"];
@@ -190,12 +229,12 @@ test.each(Object.keys(CANVAS_COMMANDS))("Canvas の %s は受け付けるオプ�
   if (cmd !== "schema") expect(got[0]).toContain("KUMU_COMPOSER");
 });
 
-test.each([[["render", "--help"]], [["help", "render"]], [["render", "slides.html", "-h"]], [["render", "--base64", "-h"]], [["render", "--copyright", "-h", "--help"]],
+test.each([[["render", "--help"]], [["help", "render"]], [["render", "deck.json", "-h"]], [["render", "--base64", "-h"]], [["render", "--copyright", "-h", "--help"]],
   [["render", "--out", "--help"]], [["render", "--out", "--company", "-h", "--help"]], [["render", "--out", "--base64", "--help"]]] as [string[]][])("%j: そのコマンドの行と組むときの値を出す", async (argv) => {
   const got: string[] = [];
   console.log = (s: string) => got.push(s);
   await main(argv);
-  expect(got[0]).toStartWith("usage: kumu render <slides.html>");
+  expect(got[0]).toStartWith("usage: kumu render <deck.json>");
   expect(got[0]).toContain("--copyright <text>");
   expect(got[0]).not.toContain("thumbnails <presentation>");
 });
@@ -204,7 +243,7 @@ test.each(["--out", "--copyright", "--company"])("%s の値の -h はヘルプ�
   const dir = mkdtempSync(join(tmpdir(), "kumu-cli-help-")), got: unknown[] = [];
   console.log = (s: unknown) => got.push(s);
   try {
-    await expect(main(["html", join(dir, "missing.html"), "--out", join(dir, "out"), flag, "-h"])).rejects.toThrow("missing.html: Could not read file");
+    await expect(main(["html", join(dir, "missing.json"), "--out", join(dir, "out"), flag, "-h"])).rejects.toThrow("missing.json: Could not read file");
     expect(got).toEqual([]);
     expect(readdirSync(dir)).toEqual([]);
   } finally {
@@ -215,8 +254,8 @@ test.each(["--out", "--copyright", "--company"])("%s の値の -h はヘルプ�
 test.each(["small", "medium", "large", "invalid"])("compare --google と --size %s は読み込み・通信・書き出しの前に止める", async (size) => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-cli-compare-"));
   try {
-    const error = await main(["compare", join(dir, "missing.html"), "--google", join(dir, "missing-images"), "--size", size,
-      "--out", join(dir, "out")]).catch((e: unknown) => e);
+    const error = await main(["compare", join(dir, "missing.json"), "--google", join(dir, "missing-images"), "--size", size,
+      "--composer", join(dir, "missing.mjs"), "--out", join(dir, "out")]).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(KumuError);
     expect((error as Error).message).toContain("Cannot combine --google and --size");
     expect((error as Error).message).toContain("Pass a directory of images at the desired dimensions to --google");
@@ -247,8 +286,8 @@ test("環境変数から埋めた値は、使わないコマンドを止めな�
   process.env.KUMU_COPYRIGHT = "© 環境変数";
   try {
     console.log = () => {};
-    await main(["schema", "refs"]);
-    await expect(main(["schema", "--copyright", "x"])).rejects.toThrow("--copyright applies to lint, requests, render, html, live, new, plan, apply, compare. schema does not accept it");
+    await main(["schema", "--brief"]);
+    await expect(main(["schema", "--copyright", "x"])).rejects.toThrow("--copyright applies to lint, requests, render, html, variants, live, new, plan, apply, compare. schema does not accept it");
   } finally {
     delete process.env.KUMU_COPYRIGHT;
   }
@@ -271,16 +310,16 @@ describe("書き出すコマンドは --out を求める", () => {
   test.each(["render", "thumbnails", "html", "compare", "inspect"])("%s: 空の --out は読み込み・通信の前に止め、cwd のファイルを保つ", async (cmd) => {
     writeFileSync("index.html", "利用者のファイル");
     process.env.KUMU_COMPOSER = "./missing-composer.mjs";
-    await expect(main([cmd, "missing.html", "--out", ""])).rejects.toThrow("--out cannot be empty");
+    await expect(main([cmd, "missing.json", "--out", ""])).rejects.toThrow("--out cannot be empty");
     expect(readFileSync("index.html", "utf8")).toBe("利用者のファイル");
     expect(readdirSync(dir)).toEqual(["index.html"]);
   });
   test.each([
-    [["render", "missing.html"], "Specify the output directory for render with --out <dir> (e.g. --out render or --out render --changed for changed pages only. For MCP or SDK image responses use --base64 instead of --out)"],
+    [["render", "missing.json"], "Specify the output directory for render with --out <dir> (e.g. --out render or --out render --changed for changed pages only. For MCP or SDK image responses use --base64 instead of --out)"],
     [["thumbnails", "pid"], "Specify the output directory for thumbnails with --out <dir>"],
-    [["html", "missing.html"], "Specify the output directory for html with --out <dir> (e.g. --out view"],
-    [["compare", "missing.html", "--google", "refs"], "Specify the output directory for compare with --out <dir>"],
-    [["render", "missing.html", "--out", "render", "--base64"], "For render choose either --out to save images and return paths or --base64"],
+    [["html", "missing.json"], "Specify the output directory for html with --out <dir> (e.g. --out view"],
+    [["compare", "missing.json", "--google", "refs"], "Specify the output directory for compare with --out <dir>"],
+    [["render", "missing.json", "--out", "render", "--base64"], "For render choose either --out to save images and return paths or --base64"],
     [["thumbnails", "pid", "--out", "google", "--base64"], "For thumbnails choose either --out to save images and return paths or --base64"],
   ] as [string[], string][])("%j: デッキ・composer を読む前と Google を呼ぶ前に止め、フォルダを作らない", async (argv, message) => {
     for (const composer of [undefined, "./missing-composer.mjs"]) {
@@ -296,7 +335,7 @@ const run = (...argv: string[]) => spawnSync(process.execPath, [join(import.meta
 test("CLI の終了コード: 0 は成功、2 は動かせなかった（1 は点検で要修正。docs の cli.test.ts）", () => {
   const help = run("--help");
   expect([help.status, help.stdout.startsWith("usage: kumu")]).toEqual([0, true]);
-  for (const argv of [[], ["rendr"], ["render", "missing.html"], ["render", "missing.html", "--out", join(tmpdir(), "kumu-never-written")], ["schema", "--nope"]]) {
+  for (const argv of [[], ["rendr"], ["render", "missing.json"], ["render", "missing.json", "--out", join(tmpdir(), "kumu-never-written")], ["schema", "--nope"]]) {
     const r = run(...argv);
     expect([argv, r.status]).toEqual([argv, 2]);
     expect(r.stderr.length).toBeGreaterThan(0);
@@ -328,7 +367,7 @@ test("lint --hook は対象外の JSON を無出力で通し、入力や引数�
       const r = run("lint", "--hook", file, "--composer", "./missing.mjs");
       expect([r.status, r.stdout, r.stderr]).toEqual([0, "", ""]);
     }
-    for (const source of ['{"apiVersion":"canvas/v99"}', "{"]) {
+    for (const source of ['{"apiVersion":"slides/v99"}', "{"]) {
       writeFileSync(file, source);
       const r = run("lint", file, "--hook");
       expect(r.status).toBe(0);
@@ -339,6 +378,19 @@ test("lint --hook は対象外の JSON を無出力で通し、入力や引数�
     expect(args.stderr).toContain("Missing value for --pages");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 30_000);
+
+test("HTML は lint --hook だけが黙って読み飛ばす", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kumu-html-hook-"));
+  try {
+    for (const name of ["index.html", "preview.HTM"]) {
+      const file = join(dir, name);
+      writeFileSync(file, "<!doctype html><title>Preview</title>");
+      const hook = run("lint", file, "--hook", "--brief");
+      expect([hook.status, hook.stdout, hook.stderr]).toEqual([0, "", ""]);
+      expect(run("lint", file).status).toBe(2);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
 
 test("lint --hook はテーマ単体をページや文書として検査しない", () => {
   for (const file of ["fixtures/samples/theme.json", "fixtures/docs/samples/themes/letter.json"]) {
@@ -360,23 +412,11 @@ test("lint --hook は YAML の版で文書を見分け、本文中のパスを�
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("lint --hook は通常の HTML を無視し、スライドの ID 不備を報告する", () => {
-  const dir = mkdtempSync(join(tmpdir(), "kumu-hook-")), file = join(dir, "index.html");
-  try {
-    writeFileSync(file, '<article>Use data-slide</article><!-- <section data-slide> -->');
-    expect(run("lint", file, "--hook")).toMatchObject({ stdout: "", stderr: "", status: 0 });
-    expect(run("lint", file).status).toBe(2);
-    writeFileSync(file, "<section data-slide>Title</section>");
-    expect(run("lint", file, "--hook").stderr).toContain("unique ID");
-    writeFileSync(file, '<section data-slide id="one"><p>Title</p></section>');
-    expect(run("lint", file, "--hook").stdout).toContain('"slides": 1');
-  } finally { rmSync(dir, { recursive: true, force: true }); }
-});
-
 test("lint --hook は各形式で指摘を残して 0 で終える", () => {
   const dir = mkdtempSync(join(tmpdir(), "kumu-hook-")), file = join(dir, "input.json");
   try {
     for (const input of [
+      { apiVersion: "slides/v1", kind: "page", title: "句点。", body: [] },
       { apiVersion: "canvas/v1" },
       { apiVersion: "docs/v1", kind: "document", name: "題" },
     ]) {

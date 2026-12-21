@@ -100,13 +100,13 @@ test("ワークフロー未登録でも同梱スキルと相対リンク先を M
     }
     const slides = "skill://kumu/kumu-slides/SKILL.md";
     for (const link of ["references/visual-review.md", "../kumu-core/SKILL.md", "../kumu-recipes/SKILL.md#select-recipes",
-      "references/html-slides.md#icon-cards"]) {
+      "references/components.md#card"]) {
       expect((await client.readResource({ uri: new URL(link, slides).href })).contents[0]).toHaveProperty("text");
     }
     const anchored = new URL("../kumu-recipes/SKILL.md#select-recipes", slides).href;
     expect((await client.request({ method: "skills/get", params: { uri: anchored } }, z.object({ skill: schema }))).skill)
       .toEqual(skills.find(s => s.frontmatter.name === "kumu-recipes")!);
-    const componentsUri = "skill://kumu/kumu-slides-composers/references/components.md";
+    const componentsUri = "skill://kumu/kumu-slides/references/components.md";
     const components = (await client.readResource({ uri: componentsUri })).contents[0]!;
     if (!("text" in components)) throw Error("部品のガイド本文がない");
     const galleryLink = components.text.match(/\]\((\.\.\/examples\/gallery\/[^)]*)\)/)?.[1];
@@ -123,7 +123,7 @@ test("ワークフロー未登録でも同梱スキルと相対リンク先を M
     install(home);
     writeFileSync(join(home, "workflows/kumu-slides.workflow.json"), JSON.stringify(graph));
     expect((await client.listResources()).resources.filter(r => r.uri === slides)).toHaveLength(1);
-    expect((await client.readResource({ uri: slides })).contents[0]).toMatchObject({ text: expect.stringContaining("# Create slides with HTML and CSS") });
+    expect((await client.readResource({ uri: slides })).contents[0]).toMatchObject({ text: expect.stringContaining("# Building slides from declarative JSON") });
     expect(existsSync(join(home, "state/live.json"))).toBe(false);
   } finally {
     await client.close();

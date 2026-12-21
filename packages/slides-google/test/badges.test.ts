@@ -1,3 +1,4 @@
+import { cssFixture } from "../../../tools/css-fixture.ts";
 // ページの右上の札（badges）。テーマの badgeSlot に右寄せで並べ、キッカーの枠を札の手前で縮める。
 import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -22,8 +23,8 @@ const build = async (pages: (object | string)[], deck: object = {}, theme?: obje
     writeFileSync(join(dir, f), JSON.stringify({ apiVersion: "slides/v1", kind: "page", ...p }));
     return f;
   });
-  const themePaths = theme ? [join(dir, "theme.json")] : [];
-  if (theme) writeFileSync(themePaths[0]!, JSON.stringify({ apiVersion: "slides/v1", kind: "theme", ...theme }));
+  const themePaths = theme ? [join(dir, "theme.css")] : [];
+  if (theme) writeFileSync(themePaths[0]!, cssFixture({ apiVersion: "slides/v1", kind: "theme", ...theme }));
   writeFileSync(join(dir, "deck.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "札", pages: files, ...deck, ...(theme ? { theme_name: "theme" } : {}) }));
   return (await loadDeck(join(dir, "deck.json"), { ...opts, themeDirs: themePaths.map((f) => dirname(f)) })).deck as any;
 };
@@ -103,10 +104,10 @@ test("別の行やキッカーの左にある札は、キッカーの幅を縮�
 });
 
 test("すべての役割の地とテーマで替えた地でも、札の文字のコントラストを保つ", async () => {
-  const themeFile = "/badge-theme.json";
+  const themeFile = "/badge-theme.css";
   const custom = { apiVersion: "slides/v1", kind: "theme", colors: { TEXT: "666666", HEADING: "444444", STAGE_PREVIEW: "202020", ON_STAGE: "222222" } };
   const pages = ROLE_COLOR_NAMES.map((backgroundColor) => ({ type: "blank", footer: false, badges: [{ text: backgroundColor, backgroundColor }] }));
-  for (const o of [{ themeName: "navy" }, { themeName: "blue" }, { themeName: "white" }, { themeName: "badge-theme", themeDirs: [dirname(themeFile)], files: { [themeFile]: JSON.stringify(custom) } }]) {
+  for (const o of [{ themeName: "navy" }, { themeName: "blue" }, { themeName: "white" }, { themeName: "badge-theme", themeDirs: [dirname(themeFile)], files: { [themeFile]: cssFixture(custom) } }]) {
     const ds = await lint(presentationOf(await loadDeck(pages, { ...opts, ...o })));
     expect(ds.filter((d) => d.rule === "layout/contrast")).toEqual([]);
   }

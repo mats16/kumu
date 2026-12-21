@@ -1,3 +1,4 @@
+import { cssFixture } from "../../../tools/css-fixture.ts";
 // composer（組み方）。ページの装飾と JSON の部品を組み込みの JSON へ書き換えてから、今と同じ道で組む（skills/kumu-slides-composers/references/api.md）。
 import { expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -420,7 +421,7 @@ test("テーマの既定の領域も部品を一度だけ展開し、ページ�
   const theme = { apiVersion: "slides/v1", kind: "theme", pageLayouts: { page: { areas: {
     logo: { x: 1, y: 2, w: 3, h: 2, content },
   } } } };
-  const opts = { ...o, themeName: "acme", themeDirs: ["/w"], files: { "/w/acme.json": JSON.stringify(theme) }, composer };
+  const opts = { ...o, themeName: "acme", themeDirs: ["/w"], files: { "/w/acme.css": cssFixture(theme) }, composer };
   const input = [{ title: "一" }, { title: "二" }, { title: "三", areas: { logo: [{ type: "text", text: "置換" }] } }, { title: "四", areas: { logo: [] } }];
   const l = await loadDeck(input, opts);
   expect(calls).toBe(1); // 文節の収集・本組版と、同じ版面の別ページで使い回す
@@ -430,7 +431,7 @@ test("テーマの既定の領域も部品を一度だけ展開し、ページ�
   expect(resolved[2].filter((e: any) => e.call === "text").map((e: any) => e.text)).toHaveLength(1);
   expect(resolved[3]).toEqual([]);
   expect(l.deck.warnings.filter((w) => w.includes("テーマの注意"))).toHaveLength(2);
-  expect(l.deck.warnings.join()).toContain("/w/acme.json (theme).pageLayouts.page.areas.logo.content[0] (callout)");
+  expect(l.deck.warnings.join()).toContain("/w/acme.css (theme).pageLayouts.page.areas.logo.content[0] (callout)");
   const { themeFrom } = await import("@kumu/slides-core/theme");
   expect(themeFrom(l.pages).pageLayouts.page.areas.logo.content).toEqual(content);
   calls = 0;
@@ -448,7 +449,7 @@ test("テーマの部品が生む画像もテーマからパスを解き、生�
   } });
   const options = (item: unknown) => ({ ...o, themeName: "acme", themeDirs: ["/w"], composer, files: {
     "/w/logo.png": png,
-    "/w/acme.json": JSON.stringify({ apiVersion: "slides/v1", kind: "theme", pageLayouts: { page: { areas: {
+    "/w/acme.css": cssFixture({ apiVersion: "slides/v1", kind: "theme", pageLayouts: { page: { areas: {
       logo: { x: 1, y: 2, w: 3, h: 2, content: [item] },
     } } } }),
   } });
@@ -457,7 +458,7 @@ test("テーマの部品が生む画像もテーマからパスを解き、生�
   expect(JSON.stringify(a.scene)).toContain("/w/logo.png");
   const b = await compileDeck({ title: "一" }, options({ type: "bad" }));
   expect(b.scene).toBeNull();
-  expect(b.diagnostics[0]!.message).toContain("/w/acme.json (theme).pageLayouts.page.areas.logo.content[0] (expanded from bad");
+  expect(b.diagnostics[0]!.message).toContain("/w/acme.css (theme).pageLayouts.page.areas.logo.content[0] (expanded from bad");
 });
 
 test.each(["page", "cover", "divider"])("%s 系の継承した領域は定義元で一度だけ展開し、上書きした領域は別に扱う", async (kind) => {
@@ -477,8 +478,8 @@ test.each(["page", "cover", "divider"])("%s 系の継承した領域は定義元
   const pg = (i: number) => ({ type: kind, title: "表題", ...(kind === "cover" ? { kicker: "案内" } : {}), ...(kind === "divider" ? { num: "1" } : {}),
     ...(kind === "page" ? { pageLayout: [kind, "alternate", "own"][i] } : { variant: i + 1 }) });
   const l = await loadDeck([pg(1), pg(0), pg(2)], { ...o, themeName: "acme", composer,
-    themeDirs: ["/w"], files: { "/w/acme.json": JSON.stringify(theme) } });
-  const root = "/w/acme.json (theme).pageLayouts.";
+    themeDirs: ["/w"], files: { "/w/acme.css": cssFixture(theme) } });
+  const root = "/w/acme.css (theme).pageLayouts.";
   expect(seen).toEqual([`${root}${kind}.areas.logo.content[0]`, `${root}own.areas.logo.content[0]`]);
   const warnings = l.deck.warnings.filter((w) => w.includes("定義元の注意"));
   expect(warnings).toHaveLength(3);
@@ -538,7 +539,7 @@ test("左上タブが右上角バッジ・タイトル・本文と重なると�
   expect(overlapBadge.deck.warnings.join()).toContain("The top-left kicker tab overlaps the top-right badges");
   const customTheme = { apiVersion: "slides/v1", kind: "theme", pageLayouts: { page: { title: { x: 0.2, y: 0.05, w: 10 }, body: { x: 0.2, y: 0.2, w: 10, h: 6 } } } };
   const overlapTitle = await loadDeck([page([{ type: "text", text: "上端の本文" }], { kicker: { num: "01", text: "章", placement: "corner" } })],
-    { ...o, themeName: "tight", themeDirs: ["/w"], files: { "/w/tight.json": JSON.stringify(customTheme) } });
+    { ...o, themeName: "tight", themeDirs: ["/w"], files: { "/w/tight.css": cssFixture(customTheme) } });
   expect(overlapTitle.deck.warnings.join()).toContain("The top-left kicker tab overlaps the title");
   expect(overlapTitle.deck.warnings.join()).toContain("Top-left kicker tab (spec[0].kicker) overlaps spec[0].body[0]");
 });
@@ -641,7 +642,7 @@ test("ctx.chapter の進行、spotlight の章継承と独立ファイル、テ�
         },
       },
     });
-    const l = await loadDeck(join(dir, "deck.json"), { ...o, composer: tracker, themeName: "chap", themeDirs: ["/w"], files: { "/w/chap.json": JSON.stringify(theme) } });
+    const l = await loadDeck(join(dir, "deck.json"), { ...o, composer: tracker, themeName: "chap", themeDirs: ["/w"], files: { "/w/chap.css": cssFixture(theme) } });
     expect(seen).toEqual([
       { loc: "01-intro.json", pageType: "page", chapter: null },
       { loc: "02-div1.json", pageType: "divider", chapter: { num: "01", title: "第一章" } },

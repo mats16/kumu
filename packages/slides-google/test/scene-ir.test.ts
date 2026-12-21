@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assertSceneFormat, Faces, resolveTextLayout, SCENE_FORMAT } from "@kumu/core/scene";
-import { loadDeck } from "../src/prepare-deck.ts";
+import { encodePreparedDeck, loadDeck, prepareDeck } from "../src/prepare-deck.ts";
 import { indexPageRequests } from "../src/presentation/page-identity.ts";
 import { normalizeRequestsByPage } from "./normalize-requests.ts";
 import { encodeGoogleSlides } from "../src/presentation/encode.ts";
@@ -13,10 +13,29 @@ import { fromGooglePresentation } from "../src/presentation/decode.ts";
 import { compileToSceneDetailed } from "@kumu/slides-core/layout/compile-scene";
 import { sceneDiagnostics } from "../src/lint-deck.ts";
 import { renderScenePageToSvg } from "@kumu/render/page-svg";
-import { svgToPng } from "@kumu/render/raster";
+import { fontMetrics, svgToPng } from "@kumu/render/raster";
+import { sceneFonts } from "@kumu/render/html";
 import { nodeFs } from "@kumu/core/fs-node";
 
 const OPTS = { copyright: "© Example", company: "Example", run: "r0", themeName: "navy" };
+
+test("幅で縮めた CSS 見出しを実フォントでも枠に収め、Google に余計な改行を送らない", async () => {
+  const title = "Business Review — Q3 Results and Q4 Outlook by Business Unit";
+  const lead = `${title} by Business Unit and Region`;
+  const input = prepareDeck([{ title, lead }, { type: "cover", title: `${title}\nNext`, subtitle: "Sub" },
+    { type: "divider", num: "1", title, subtitle: "Sub" }], { theme: "title, lead { font-size: 48pt; font-weight: 700 }", logWarnings: false });
+  const fonts = await sceneFonts(join(import.meta.dir, "../../../tmp/fonts"), input.scene);
+  const { resolved, loaded } = encodePreparedDeck(input, fontMetrics(fonts));
+  for (const page of resolved.pages) {
+    const fields = page.nodes.filter(node => node.kind === "text");
+    const index = fields.findIndex(node => node.paragraphs[0]!.runs[0]!.text === title);
+    const heading = fields[index]!;
+    expect(heading.lines).toHaveLength(heading.paragraphs.length);
+    expect(heading.rect.y + heading.textHeight!).toBeLessThan(fields[index + 1]!.rect.y);
+    expect(heading.baseStyle!.fontSize).toBe(heading.lines[0]!.big);
+  }
+  expect(loaded.requests.filter(req => req.insertText?.text.startsWith("Business")).map(req => req.insertText.text)).toEqual([title, lead, `${title}\nNext`, title]);
+});
 
 test("画像参照と同じ本文の文字列は、画像の有無によらず比較用の正規化で保つ", () => {
   const scene = resolveTextLayout(fromGooglePresentation({ slides: [{ objectId: "slide", pageElements: [{ objectId: "text",

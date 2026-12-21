@@ -17,6 +17,7 @@ export type TextOptions = TextFrameOptions & {
   /** code の行ごとの段落の上の空き（pt） */
   _spaceAboveByPara?: number[];
   _codeBlock?: boolean;
+  fitHeader?: boolean;
 };
 /** tag（塗りの札）。v は文字 */
 export type LabelOptions = {

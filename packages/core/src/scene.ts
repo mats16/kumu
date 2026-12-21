@@ -155,6 +155,7 @@ export type TextNode<L extends TextLayoutState = TextLayoutState> = {
     readonly mono?: boolean;
   };
   readonly codeBlock?: boolean;
+  readonly fitHeader?: boolean;
   /** 文書のアウトラインに載せる見出しの階層。改ページで分かれた場合は先頭の断片だけに付く */
   readonly headingLevel?: 1 | 2 | 3;
   readonly footer?: boolean;
@@ -563,8 +564,19 @@ export function layoutParagraphs(glyphs: Glyphs, paras: readonly TextParagraph[]
 export function resolveNode(node: SceneNode, glyphs: Glyphs, options: TextLayoutOptions = {}): SceneNode<"resolved"> {
   if (node.kind === "text") {
     const frame = shapeTextFrame(node.shapeType, node.rect, node.insetX ?? TEXT_X, node.insetY ?? 7.2);
-    const { lines, height } = layoutParagraphs(glyphs, node.paragraphs, frame.w, false, options);
-    return { ...node, lines, textHeight: height };
+    let { paragraphs, baseStyle } = node;
+    let layout = layoutParagraphs(glyphs, paragraphs, frame.w, false, options);
+    if (node.fitHeader && baseStyle) {
+      const fits = () => layout.height <= node.rect.h && layout.lines.every(line => !line.soft && line.w <= frame.w);
+      for (let attempt = 0; attempt < 80 && !fits(); attempt++) {
+        const fontSize = Math.max(baseStyle.fontSize - 0.5, baseStyle.fontSize / 2);
+        baseStyle = { ...baseStyle, fontSize };
+        paragraphs = paragraphs.map(para => ({ ...para, runs: para.runs.map(run => ({ ...run, fontSize })),
+          ...(para.end ? { end: { ...para.end, fontSize } } : {}) }));
+        layout = layoutParagraphs(glyphs, paragraphs, frame.w, false, options);
+      }
+    }
+    return { ...node, paragraphs, baseStyle, lines: layout.lines, textHeight: layout.height };
   }
   if (node.kind === "table") {
     const rh = [...node.minRowHeights];

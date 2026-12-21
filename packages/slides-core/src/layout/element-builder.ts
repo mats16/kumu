@@ -266,7 +266,7 @@ export class ElementBuilder {
     }
     if (spacing === null) spacing = estLines(full.replace(/^\n+|\n+$/g, ""), avail, size, mono, allBold(parts, bold), metrics) > 1 ? 125 : 100;
     const authoredParts = parts;
-    parts = phraseParts(parts, avail, size, bold, mono, metrics) as Part[];
+    if (!o.fitHeader) parts = phraseParts(parts, avail, size, bold, mono, metrics) as Part[];
     const d = this.draft(sid);
     const m = this.mark(sid);
     let anchorId: string | null = null;
@@ -296,6 +296,7 @@ export class ElementBuilder {
       lines: undefined,
       baseStyle: { fontFamily: FONT, fontSize: size, bold, color: textCol, ...(mono ? { mono: true } : {}) },
       ...(o._codeBlock ? { codeBlock: true } : {}),
+      ...(o.fitHeader ? { fitHeader: true } : {}),
     };
     this.pushNode(d, textNode);
     this.groupSince(sid, m, badgeIndex !== undefined ? "badge" : undefined, badgeIndex);

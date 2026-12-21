@@ -250,9 +250,9 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
       if (width > 0) size = Math.min(requested, Math.max(minDefaultSize, Math.floor(avail * IN_PT / width * 2) / 2));
     }
     const where = this.at ? `${this.at}.${field}` : null;
-    if (size < requested) this.warn(`Reduced ${field === "title" ? "heading" : "lead"} to ${size} pt: "${parts}"`, where, undefined, this.pageAt(field));
+    if (size < requested) this.warn(`Reduced ${field === "title" ? "heading" : "lead"} to ${style?.size !== undefined ? "at most " : ""}${size} pt: "${parts}"`, where, undefined, this.pageAt(field));
     if (field === "lead" && estLines(parts, avail, size, false, bold, metrics) > 1) this.warn(`Lead may wrap onto a second line: "${parts}"`, where, undefined, this.pageAt(field));
-    this.fieldText(sid, field, { ...frame, ...style, size });
+    this.fieldText(sid, field, { ...frame, ...style, size, fitHeader: style?.size !== undefined });
   }
 
   page({ title, css, bg, lead = null, kicker = null, pageLayout = null, background = null, badges = null, badgePlacement = "slot" }: { title: string; css?: PageStyle; bg?: string; lead?: string | null; kicker?: string | KickerSpec | null; pageLayout?: string | null; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement }): string {

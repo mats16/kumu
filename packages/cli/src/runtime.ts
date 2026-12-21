@@ -22,15 +22,13 @@ export async function runCli(main: (argv: string[]) => Promise<number | void>): 
       if (pos.length !== 2) throw new KumuError("Pass one source file at a time to lint");
       // 設定や composer を読む前に対象を絞る。未対応の版や旧台帳には直し方を伝える。
       const file = pos[1]!, fs = nodeFs();
+      if (/\.html?$/i.test(file)) return;
       if (/\.md$/i.test(file)) {
         if (!discoverDocument(fs.readText(file), file)) return;
-      } else if (/\.html$/i.test(file)) {
-        const { hasSlideSections } = await import("@kumu/slides-html/source");
-        if (!hasSlideSections(fs.readText(file))) return;
       } else {
         const input = readJson(file, fs), version = input?.apiVersion;
-        if (typeof version !== "string" || !/^(docs|canvas|refs|references)\//.test(version)) return;
-        if (input.kind === "theme" && version === "docs/v1") return;
+        if (typeof version !== "string" || !/^(slides|docs|canvas|refs|references)\//.test(version)) return;
+        if (input.kind === "theme" && (version === "slides/v1" || version === "docs/v1")) return;
       }
     }
     const code = await main(argv);

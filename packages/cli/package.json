@@ -22,7 +22,6 @@
     "@kumu/core": "workspace:*",
     "@kumu/google": "workspace:*",
     "@kumu/slides-core": "workspace:*",
-    "@kumu/slides-html": "workspace:*",
     "@kumu/slides-google": "workspace:*",
     "@kumu/render": "workspace:*",
     "@kumu/docs-core": "workspace:*",

@@ -57,8 +57,8 @@ function embeddedImages(refs: Iterable<string>, resolveImage?: ResolveImage): Re
 }
 
 /** viewer に渡す JSON（kumu html の #kumu-data と、kumu live が送るものと同じ形）。webFonts を省くと書体を埋め込む前提の false にする */
-export function viewerInput(deck: SceneDeck, o: { htmlPages?: ViewerInput["htmlPages"]; resolveImage?: ResolveImage; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[]; webFonts?: boolean } = {}): ViewerInput {
-  return { deck, ...(o.htmlPages ? {htmlPages:o.htmlPages} : {images: embeddedImages(sceneImageRefs(deck), o.resolveImage)}), diagnostics: o.diagnostics ?? [], ...(o.suppressed?.length ? { suppressed: o.suppressed } : {}), webFonts: o.webFonts ?? false };
+export function viewerInput(deck: SceneDeck, o: { resolveImage?: ResolveImage; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[]; webFonts?: boolean } = {}): ViewerInput {
+  return { deck, images: embeddedImages(sceneImageRefs(deck), o.resolveImage), diagnostics: o.diagnostics ?? [], ...(o.suppressed?.length ? { suppressed: o.suppressed } : {}), webFonts: o.webFonts ?? false };
 }
 
 /** Canvas の viewer に渡す JSON。画像の収集はスライドと共有する */
@@ -96,7 +96,7 @@ function exportDiagnostic<T extends SceneDiagnostic>(d: T): T {
 }
 
 /** SceneDeck を 1 ファイルの index.html にする。webFonts は書体を埋め込まず、ビューアーが Google Fonts から読む（オフラインでは代わりの書体になる）。 */
-export function toHtml(deck: SceneDeck, opts: { htmlPages?: ViewerInput["htmlPages"]; fonts: FontFile[]; resolveImage?: ResolveImage; title?: string; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[]; webFonts?: boolean }): string {
+export function toHtml(deck: SceneDeck, opts: { fonts: FontFile[]; resolveImage?: ResolveImage; title?: string; diagnostics?: SceneDiagnostic[]; suppressed?: SceneSuppressedDiagnostic[]; webFonts?: boolean }): string {
   const input = viewerInput({ ...deck, diagnostics: deck.diagnostics.map(exportDiagnostic) }, {
     ...opts, diagnostics: opts.diagnostics?.map(exportDiagnostic), suppressed: opts.suppressed?.map(exportDiagnostic),
   });
@@ -134,11 +134,11 @@ function completePng(data: Buffer): boolean {
 }
 
 /** SceneDeck が参照するローカル画像と URL（Iconify PNG 含む）を data: URL に解決する。 */
-export async function imageResolver(scene: SceneDeck | CanvasScene, fs: Pick<VirtualFS, "readBytes"> = { readBytes: readFileSync }, fetchImage: (url: string, init?: RequestInit) => Promise<Response> = fetch, options: { iconsDir?: string | null; iconsOnly?: boolean } = {}): Promise<ResolveImage> {
+export async function imageResolver(scene: SceneDeck | CanvasScene, fs: Pick<VirtualFS, "readBytes"> = { readBytes: readFileSync }, fetchImage: (url: string, init?: RequestInit) => Promise<Response> = fetch, options: { iconsDir?: string | null } = {}): Promise<ResolveImage> {
   const map = new Map<string, string>();
   const { refs, icons } = sceneImages(scene);
   const dir = options.iconsDir === undefined ? iconsCacheDir() : options.iconsDir;
-  await Promise.all([...(options.iconsOnly ? icons : refs)].map(async (ref) => {
+  await Promise.all([...refs].map(async (ref) => {
     try {
       if (/^https?:\/\//.test(ref)) {
         const file = dir !== null && icons.has(ref) ? iconCacheFile(ref, dir) : undefined;
@@ -154,11 +154,8 @@ export async function imageResolver(scene: SceneDeck | CanvasScene, fs: Pick<Vir
         const r = await fetchImage(ref, { signal: AbortSignal.timeout(10_000) });
         if (r.ok) {
           const data = Buffer.from(await r.arrayBuffer());
-          const icon = icons.has(ref);
-          if (icon && !completePng(data)) return;
-          const mime = icon ? "image/png" : r.headers.get("content-type")?.split(";")[0] ?? "image/png";
-          map.set(ref, `data:${mime};base64,${data.toString("base64")}`);
-          if (file) {
+          map.set(ref, `data:${r.headers.get("content-type")?.split(";")[0] ?? "image/png"};base64,${data.toString("base64")}`);
+          if (file && completePng(data)) {
             try { writeFileAtomic(file, data); } catch { /* キャッシュが書けなくても取得済みの画像で描く */ }
           }
         }

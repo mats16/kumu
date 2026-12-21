@@ -1,6 +1,6 @@
 # Named page layouts
 
-This document records implementation decisions for `pageLayouts`. Update the [theme](../skills/kumu-slides-composers/references/themes.md) and [component](../skills/kumu-slides-composers/references/components.md) references when keys or defaults change.
+This document records implementation decisions for `pageLayouts`. Update the [theme](../skills/kumu-slides/references/themes.md) and [component](../skills/kumu-slides/references/components.md) references when keys or defaults change.
 
 Public JSON calls a section divider `divider`. Internal names and theme markers use `section`. `themeLayoutNames` translates them when loading a theme.
 
@@ -12,7 +12,7 @@ Adding named layouts, footers, areas, backgrounds and image fit preserved reques
 
 - [layouts.ts](../packages/elements/src/layouts.ts) defines and validates theme layouts and footers. [page-layout.ts](../packages/slides-core/src/layout/page-layout.ts) places them and reports warnings. Consumers include `theme.ts` (`state.layouts`, markers, `numberPlace`, `numberReqs`), `layout/scene-builder.ts` (layout, fit and background), `spec/layout-page.ts` (body, areas and background), `lint.ts`, `presentation/simulate.ts`, `page-svg.ts` and `google/build.ts`.
 - Tests include [layouts.test.ts](../packages/slides-google/test/layouts.test.ts), `google.test.ts` (cover image reuse, resending and page ownership), `template.test.ts` (pattern layout and page number box) and `role-colors.test.ts`.
-- The ten-page specimen `fixtures/parity/deck_layouts.json` uses `fixtures/parity/themes/layouts.json` and color bands under `fixtures/parity/img/`. Google references live in `fixtures/compare/parity-layouts` ([comparison](compare.md)).
+- The ten-page specimen `fixtures/parity/deck_layouts.json` uses `fixtures/parity/themes/layouts.css` and color bands under `fixtures/parity/img/`. Google references live in `fixtures/compare/parity-layouts` ([comparison](compare.md)).
 
 ## Implementation details
 

@@ -13,13 +13,8 @@ export function png(url: string, w = 1024): string {
   return "https://wsrv.nl/?" + [["url", url], ["output", "png"], ["w", String(w)]].map(([k, v]) => `${k}=${quotePlus(v!)}`).join("&");
 }
 
-export const isIconifyName = (name: string) => /^[a-z0-9]+(?:-[a-z0-9]+)*:[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name);
-
-export function iconifySvg(name: string, color: string): string {
-  return `https://api.iconify.design/${name.replace(":", "/")}.svg?color=%23${color}`;
-}
-
 /** Iconify のアイコン（"tabler:database"）の PNG の URL。color（6 桁）は 1 色のセットにだけ効く。 */
 export function iconify(name: string, color: string = TEXT, w = 512): string {
-  return png(iconifySvg(name, color), w);
+  const svg = "https://api.iconify.design/" + name.replace(":", "/") + ".svg";
+  return png(`${svg}?color=%23${color}`, w);
 }

@@ -62,23 +62,24 @@ Rules decided by a fact alone (in `kumu lint refs.json` and in every page or sec
 
 ## How a material reads the ledger
 
-Canvas can have a [separate research ledger](ledger.md#use-the-ledger-in-a-material). HTML slides link a local ledger through [kumu-refs](ledger.md#use-the-ledger-in-a-material). Docs reads a ledger through `refs`.
+Canvas can have a [separate research ledger](ledger.md#use-the-ledger-in-a-material). Only Slides and Docs read a ledger through `refs`.
 
-- `doc.md` names one ledger file: `"refs": "refs.json"`, relative to that file (in memory, relative to `fs.cwd()`). A folder is not accepted. The compiler reads only that file; it does not search for ledgers.
+- `deck.json` or `doc.md` names one ledger file: `"refs": "refs.json"`, relative to that file (in memory, relative to `fs.cwd()`). A folder is not accepted. The compiler reads only that file; it does not search for ledgers.
+- Slides links facts through [`factIds` on `page` and `blank`](../../kumu-slides/references/authoring.md#sources-and-facts-refs-factids-citation). Nested decks do not inherit the outer deck's `refs` (name the same ledger in the inner deck.json). A Docs section lists its facts in `<!-- facts: F1 F2 -->` right under its heading (kumu-docs).
 - Lint checks exactly the bound facts on each page or section, compares the page's numbers with their claims (`ref/unbacked-number`), and reports pages or sections with numbers and no binding (`ref/no-facts`). Numbers in the rendered source line and notes are not compared. Both messages list candidates: for each number, up to three facts whose claim contains it (ID, full claim, source titles), and how many more.
 - `live` watches the ledger as an input.
 
 ## Audience: `--external` and `public`
 
-`kumu lint doc.md --external` checks a document as external-facing; without it, lint is internal-facing. The audience is chosen per invocation; there is no setting in config.json, doc.md or the environment. In external-facing material, a link in a section to the HTTP(S) `location` of a source that is not `public: true` is an error (`ref/nonpublic-source`). Google documents match by file ID; other links ignore `#…` and a trailing `/`. Text without a link is not matched. This checks declared metadata offline; it does not change file permissions or verify source contents.
+`kumu lint --external` checks a material as external-facing (Slides and Docs); without it, lint is internal-facing. The audience is chosen per invocation; there is no setting in config.json, deck.json, doc.md or the environment. In external-facing material, a link anywhere on a page or in a section to the HTTP(S) `location` of a source that is not `public: true` is an error (`ref/nonpublic-source`). Google documents match by file ID; other links ignore `#…` and a trailing `/`. Text without a link is not matched. This checks declared metadata offline; it does not change file permissions or verify source contents.
 
 ## refs-dump
 
-`kumu refs-dump <refs.json|slides.html|doc.md>` prints one Markdown dump for a checker:
+`kumu refs-dump <refs.json|deck.json|doc.md>` prints one Markdown dump for a checker:
 
 - **Facts**: one line each with `claim`, `category`, `verifiedAt`, `basis` (source IDs), `basis.note`, the pages or sections that bind it, and `lint` (the rules above, with the stale or reread source IDs); then one line per quote, `Quote from S1: "…"`.
 - **Sources**: one line each with `location` (an autolink when it has a scheme), the other values written, `note`, the facts that list it and the pages or sections relying on them.
-- **Pages** (slides.html) include authored text and speaker notes.
+- **Pages** (deck.json): each page's JSON as written, without `apiVersion` and `kind`, notes included. A spotlight page shows its own JSON, then the base page that holds `factIds` and `citation`. `--pages 3,5` keeps those pages and the facts and sources they reach.
 - **Sections** (doc.md): each section's text with the facts bound to it.
 - Given only the ledger, the page column is left out.
 

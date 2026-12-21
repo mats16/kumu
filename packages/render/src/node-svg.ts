@@ -1,5 +1,4 @@
 // 改行と寸法が確定した図形を SVG にする。
-import { iconify } from "@kumu/core/icons";
 import { FONT } from "@kumu/core/brand";
 import { rootOrigin } from "@kumu/core/origin";
 import { codePoints } from "@kumu/core/py";
@@ -47,7 +46,7 @@ function originAttrs(node: SceneNode, pageFile?: string): string {
   const id = ` data-kumu-id="${esc(node.id)}"`;
   if (!node.origin) return id;
   const base = rootOrigin(node.origin);
-  const path = base.pointer === undefined ? ` data-kumu-range="${base.range.join(":")}"` : ` data-kumu-path="${esc(base.pointer)}"`;
+  const path = ` data-kumu-path="${esc(base.pointer)}"`;
   const file = base.file !== pageFile ? ` data-kumu-file="${esc(base.file ?? "")}"` : "";
   return id + path + file;
 }
@@ -76,7 +75,7 @@ function polyPath(ps: [number, number][]): string {
 
 function safeHref(link: TextLink | undefined, opts: NodeSvgOptions): string | null {
   if (!link) return null;
-  if ("url" in link) return /^(?:https?:\/\/|mailto:)/i.test(link.url) ? link.url : null;
+  if ("url" in link) return /^https?:\/\//i.test(link.url) ? link.url : null;
   return opts.pageHref?.(link) ?? null;
 }
 
@@ -266,7 +265,8 @@ function drawImageNode(node: ImageNode, opts: NodeSvgOptions): string {
 function drawIconNode(node: IconNode, opts: NodeSvgOptions): string {
   const { x, y, w, h } = node.rect;
   const hex = node.color.hex.toUpperCase();
-  const href = opts.resolveIcon?.(node.name, hex) || opts.resolveImage?.(iconify(node.name, hex));
+  const fallbackUrl = `https://wsrv.nl/?url=${encodeURIComponent(`https://api.iconify.design/${node.name.replace(":", "/")}.svg?color=%23${hex}`)}&output=png&w=512`;
+  const href = opts.resolveIcon?.(node.name, hex) || opts.resolveImage?.(fallbackUrl);
   if (!href) {
     opts.warnings?.push(`Could not draw icon: ${node.name}`);
     return `<rect x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" fill="none" stroke="#cccccc" stroke-width="0.5"/>`;

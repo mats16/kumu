@@ -8,14 +8,13 @@ import { compileDocument } from "@kumu/docs-core/compile-document";
 import { nodeFs } from "@kumu/core/fs-node";
 import { documentPreview } from "../src/document-preview.ts";
 import { KumuError } from "@kumu/core/errors";
-import { loadDeckWithFonts, loadDeck, presentationOf } from "@kumu/slides-google/prepare-deck";
+import { loadDeck, presentationOf } from "@kumu/slides-google/prepare-deck";
 import { indexPageRequests } from "@kumu/slides-google/presentation/page-identity";
 import { htmlLoaded } from "@kumu/slides-google/html-deck";
 import { sceneDiagnostics } from "@kumu/slides-google/lint-deck";
 import { lint, locate, suppressDiagnostics } from "@kumu/slides-google/lint";
 import { main as kumu } from "../src/cli.ts";
-import { lintDeck } from "@kumu/slides-google/lint-deck";
-import { lintLines } from "../src/slide-lint.ts";
+import { main as slidesMain } from "../src/slides.ts";
 import { main as docsMain } from "../src/docs.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
@@ -30,6 +29,12 @@ afterEach(() => {
   process.stdout.write = origWrite;
   process.exitCode = origExit;
 });
+
+function captureSlides(argv: string[]) {
+  const out: string[] = [];
+  console.log = (s: unknown) => out.push(String(s));
+  return slidesMain(argv).then(() => out.join("\n"));
+}
 
 function captureDocs(argv: string[]) {
   const out: string[] = [];
@@ -81,12 +86,13 @@ describe("Slides の理由付き suppress", () => {
           { rule: "google/edited-text", reason: "Google 側だけで確認する例外" },
         ],
       });
-      const { loaded: after, metrics } = await loadDeckWithFonts(deckFile, OPTS, FONTS);
+      const after = await loadDeck(deckFile, OPTS);
       const { hashes: hashesAfter } = indexPageRequests(after.deck, after.requests);
       // suppress を足してもページハッシュは一切変わらない
       expect(after.deck.slides.map((s) => hashesAfter[s])).toEqual(before.deck.slides.map((s) => hashesBefore[s]));
 
-      const jsonOut = await lintDeck(after, { ...OPTS, metrics });
+      // CLI lint JSON
+      const jsonOut = JSON.parse(await captureSlides(["lint", deckFile, "--copyright", "© Example"]));
       expect(jsonOut.diagnostics.some((d: any) => d.rule === "structure/no-divider")).toBe(false);
       // 02-body.json の AIエージェントは抑制され、2026年Q1 はアクティブに残る
       expect(jsonOut.diagnostics.filter((d: any) => d.rule === "text/ja-latin-space" && d.page === 2)).toHaveLength(1);
@@ -102,13 +108,14 @@ describe("Slides の理由付き suppress", () => {
       expect(jsonOut.suppressed.filter((d: any) => d.rule === "text/ja-latin-space" && d.page === 2).map((d: any) => d.reason)).toEqual(["製品名の公式表記"]);
       expect(jsonOut.suppressed.filter((d: any) => d.rule === "text/ja-latin-space" && d.page === 3).map((d: any) => d.reason).sort()).toEqual(["スポットライト側だけ明示的に残す", "製品名の公式表記"]);
 
-      const brief = lintLines(jsonOut.diagnostics, jsonOut.suppressed);
+      // CLI lint --brief でも理由付きで出る
+      const brief = await captureSlides(["lint", deckFile, "--copyright", "© Example", "--brief"]);
       expect(brief).toContain("-- Suppressed: ");
       expect(brief).toContain("スポットライト目次で章を区切っている");
       expect(brief).toContain("製品名の公式表記");
 
       // --no-suppress で全件が diagnostics に戻り、suppressed は空・build/unused-suppress も出ない
-      const strict = await lintDeck(after, { ...OPTS, metrics, noSuppress: true });
+      const strict = JSON.parse(await captureSlides(["lint", deckFile, "--copyright", "© Example", "--no-suppress"]));
       expect(strict.suppressed).toEqual([]);
       expect(strict.diagnostics.some((d: any) => d.rule === "structure/no-divider")).toBe(true);
       expect(strict.diagnostics.some((d: any) => d.rule === "build/unused-suppress")).toBe(false);

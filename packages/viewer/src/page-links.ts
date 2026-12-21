@@ -22,7 +22,7 @@ export function listenPageLinks(root: HTMLElement, syncHash: boolean, show: (ind
   }
   function follow(event: MouseEvent) {
     if (event.defaultPrevented || !(event.target instanceof Element)) return;
-    const link = event.composedPath().find((e):e is Element=>e instanceof Element && e.matches("a[href]"));
+    const link = event.target.closest("a[href]");
     const href = link?.getAttribute("href");
     if (!link || !href) return;
     const page = pageFromHash(href);

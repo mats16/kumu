@@ -51,7 +51,19 @@ function withPhysicalIds(scene: SceneDeck<"estimated">, meta: SceneMeta, encoded
 export function encodeDeck(scene: SceneDeck<"estimated">, meta: SceneMeta, run?: string, metrics?: Metrics[]) {
   const resolved = resolveTextLayout(scene, new Faces(metrics ?? []));
   const encoded = encodeGoogleSlides(resolved, { run, font: FONT, insertSoftBreaks: metrics !== undefined });
-  return { deck: withPhysicalIds(scene, meta, encoded), resolved };
+  const deck = withPhysicalIds(scene, meta, encoded);
+  if (!metrics || !meta.headerFits.size) return { deck, resolved };
+  const warningSources = [...meta.warningSources], warnings = [...meta.warnings];
+  for (const [index, slide] of resolved.pages.entries()) for (const node of slide.nodes) {
+    if (node.kind !== "text" || !node.baseStyle) continue;
+    const fit = meta.headerFits.get(node.id);
+    if (!fit || node.baseStyle.fontSize >= fit.requested) continue;
+    const page = index + 1, slot = fit.warningIndex ?? warningSources.length;
+    const message = `Reduced ${fit.label} to ${node.baseStyle.fontSize} pt: "${fit.text}"`;
+    warningSources[slot] = { page, message, where: meta.nodeLocs.get(node.id) ?? null, origin: node.origin };
+    warnings[slot] = `[p${page}] ${message}`;
+  }
+  return { deck: { ...deck, warningSources, warnings }, resolved };
 }
 
 /** make で Scene を 1 回だけ組み、Google 要求にする。 */

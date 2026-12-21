@@ -1,4 +1,3 @@
-import type { HtmlRule } from "../lint-rules.ts";
 import { FONT, TEXT, WHITE } from "@kumu/core/brand";
 import { KumuError } from "@kumu/core/errors";
 import { type SourceOrigin } from "@kumu/core/origin";
@@ -46,7 +45,7 @@ export class ElementBuilder {
   anchor: string | null = null;
 
   warnings: string[] = [];
-  warningSources: { rule?: HtmlRule; page: number; message: string; where: string | null; origin?: SourceOrigin }[] = [];
+  warningSources: { page: number; message: string; where: string | null; origin?: SourceOrigin }[] = [];
   private logWarnings: boolean;
   private seq = new Map<string, number>();
   private tableIds = new Set<string>();
@@ -88,8 +87,8 @@ export class ElementBuilder {
     return d;
   }
 
-  warn(msg: string, where: string | null = this.at, page = this.layers.size, origin: SourceOrigin | undefined = this.currentOrigin, rule?: HtmlRule): void {
-    this.warningSources.push({ ...(rule ? { rule } : {}), page, message: msg, where, ...(origin ? { origin } : {}) });
+  warn(msg: string, where: string | null = this.at, page = this.layers.size, origin: SourceOrigin | undefined = this.currentOrigin): void {
+    this.warningSources.push({ page, message: msg, where, ...(origin ? { origin } : {}) });
     const full = `[p${page}] ${msg}`;
     this.warnings.push(full);
     if (this.logWarnings) console.error("Warning:", full);
@@ -267,7 +266,7 @@ export class ElementBuilder {
     }
     if (spacing === null) spacing = estLines(full.replace(/^\n+|\n+$/g, ""), avail, size, mono, allBold(parts, bold), metrics) > 1 ? 125 : 100;
     const authoredParts = parts;
-    parts = phraseParts(parts, avail, size, bold, mono, metrics) as Part[];
+    if (!o.fitHeader) parts = phraseParts(parts, avail, size, bold, mono, metrics) as Part[];
     const d = this.draft(sid);
     const m = this.mark(sid);
     let anchorId: string | null = null;
@@ -297,6 +296,7 @@ export class ElementBuilder {
       lines: undefined,
       baseStyle: { fontFamily: FONT, fontSize: size, bold, color: textCol, ...(mono ? { mono: true } : {}) },
       ...(o._codeBlock ? { codeBlock: true } : {}),
+      ...(o.fitHeader ? { fitHeader: true } : {}),
     };
     this.pushNode(d, textNode);
     this.groupSince(sid, m, badgeIndex !== undefined ? "badge" : undefined, badgeIndex);
@@ -356,10 +356,10 @@ export class ElementBuilder {
       h = cardH(w, { head, body, items, step, bullets, size, hs: head_size }, this.theme.metrics);
     }
     const m = this.mark(sid);
-    const a = this.box(sid, { x, y, w, h, fill, line, kind: ({ square: "RECTANGLE", pill: "ROUND_RECTANGLE" } as Record<string, string>)[corner] ?? null, radius: corner === "pill" ? Math.min(w, h) / 2 : this.radius });
+    const a = this.box(sid, { x, y, w, h, fill, line, kind: ({ square: "RECTANGLE", pill: "ROUND_RECTANGLE" } as Record<string, string>)[corner] ?? null, radius: corner === "pill" ? Math.min(w, h) / 2 : o.radius ?? this.radius });
     if (edge !== null) this.box(sid, { x, y, w: edge === "left" ? Math.min(CARD_EDGE_W, w) : w, h: edge === "top" ? Math.min(CARD_EDGE_W, h) : h, fill: edge_color, kind: "RECTANGLE" });
     for (const frame of cardTextFrames({ x, y, w, h, head, body, items, step, bullets, size, hs: head_size }, this.theme.metrics))
-      this.text(sid, frame as TextOptions);
+      this.text(sid, o.ink ? { ...frame, color: o.ink } as TextOptions : frame as TextOptions);
     this.groupSince(sid, m, "card");
     this.anchor = a;
     return y + h;
@@ -498,7 +498,7 @@ export class ElementBuilder {
 
   icon(sid: string, o: IconOptions): string {
     const { name, x, y, size } = o;
-    const colorHex = hexOf(o.color ?? TEXT, this.theme).toUpperCase();
+    const colorHex = (o.color && /^[0-9A-Fa-f]{6}$/.test(o.color) ? o.color : hexOf(o.color ?? TEXT, this.theme)).toUpperCase();
     if (!/^[0-9A-Fa-f]{6}$/.test(colorHex)) throw new KumuError(`Use a color role or a six-digit hex color for icons. Got '${colorHex}' for ${name}.`);
     if (!name.includes(":")) rejectReactIcon(name);
     const iid = this.nextId(sid);
@@ -517,8 +517,8 @@ export class ElementBuilder {
 
   diagnostics(): SceneDiagnostic[] {
     return this.warningSources.map((w) => ({
-      rule: w.rule ?? "build/warning",
-      layer: w.rule ? "layout" : "json",
+      rule: "build/warning",
+      layer: "json",
       severity: "warn",
       page: w.page,
       message: w.message,

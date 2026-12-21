@@ -3,7 +3,7 @@
 静的サイトでは[スライドの原稿](slides.md)から単体 HTML を生成し、埋め込み先のページと同じ階層に出力フォルダーを置きます。
 
 ```sh
-kumu html slides.html --out slides-web
+kumu html deck.json --out slides-web
 ```
 
 ```html
@@ -19,7 +19,7 @@ Node.js 24 以降のプロジェクトで `npm install @mats16/kumu` を実行�
 import { writeFile } from "node:fs/promises";
 import { htmlSlides } from "@mats16/kumu";
 
-const html = await htmlSlides("slides.html", { copyright: "© Example" });
+const html = await htmlSlides("deck.json", { copyright: "© Example" });
 await writeFile("orders.html", html);
 ```
 

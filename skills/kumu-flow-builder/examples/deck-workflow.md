@@ -47,32 +47,32 @@ After the plan check and any requested human approval, continue through delivery
 
 ## 6. Test three pages when the workflow calls for it
 
-The lead picks three actual body pages with different risks, such as a diagram, a table and the densest explanation. Exclude covers and dividers. If fewer qualify, use all eligible pages and record why. If the user requires a particular count or form that the plan cannot supply, ask for a substitution or waiver at step 5 and wait. Write the trial sections in outline order in `slides.html` with the shared CSS. Keep the full plan in the outline. Lint, render and inspect those pages.
+The lead picks three actual body pages with different risks, such as a diagram, a table and the densest explanation. Exclude covers and dividers. If fewer qualify, use all eligible pages and record why. If the user requires a particular count or form that the plan cannot supply, ask for a substitution or waiver at step 5 and wait. Write the trial pages in outline order in `deck.json` with the shared theme. Keep the full plan in the outline. Lint, render and inspect those pages.
 
 Give a fresh reader the images and relevant evidence. Ask first for defects that would spread to other pages. The lead checks the report against the trial version. Use one trial review. Apply verified fixes without another trial review.
 
-Separate findings into deck-wide conventions, rules for a particular form, and one-page fixes. Record shared wording, units, sizes and exceptions in the outline. Apply shared fixes to the trial sections **before assigning pages**. Reuse those sections in the final deck. Verify changes in the full render. Copy the common frame without forcing every page into a trial layout.
+Separate findings into deck-wide conventions, rules for a particular form, and one-page fixes. Record shared wording, units, sizes and exceptions in the outline. Apply shared fixes to the trial pages **before assigning pages**. Reuse those pages in the final deck. Verify changes in the full render. Copy the common frame without forcing every page into a trial layout.
 
 ## 7. Write and integrate
 
-Use kumu-docs for doc.md with YAML front matter and fact bindings. Use kumu-slides for slides.html, one section per page. Link the ledger with `kumu-refs`, bind each section with `data-facts` and record the same IDs in the outline.
+Use kumu-docs for doc.md with YAML front matter and fact bindings. Use kumu-slides for deck.json, one JSON file per page. Link the ledger with `refs`, bind each page with `factIds` and record the same IDs in the outline.
 
 When splitting is both useful and permitted, group the remaining pages by chapter or related diagrams. Keep one diagram family with one writer. Give each writer the request, outline version, shared conventions, fixed terms and values, relevant evidence, corrected examples and **exclusive filenames**. A writer's brief can read as follows.
 
-> Draft sections for p12–p16 in a separate HTML file with the shared CSS. Check the design references, lint and render this draft. Return the sections and review findings to the writer assembling slides.html.
+> Draft p12–p16 as separate JSON files with a temporary deck manifest and the shared theme. Check the design references, lint and render this draft. Return the page files and review findings to the writer assembling deck.json.
 
-Wait for all assignments. Reassign missing work or finish it locally. Check each planned page appears exactly once, including the trials, and assemble `slides.html` in outline order. Compare repeated terms, units, numbers and components across assignments against the recorded conventions.
+Wait for all assignments. Reassign missing work or finish it locally. Check each planned page appears exactly once, including the trials, and assemble `deck.json` in outline order. Compare repeated terms, units, numbers and components across assignments against the recorded conventions.
 
 ## 8. Check the whole version
 
-Use `slides.html` or `doc.md` for `<source>`. Check wording against the team's rules in the authored text. Run `kumu lint <source>` with the delivery settings and `--external` for an external audience. Fix errors and review each warning. Render with `kumu render <source> --out render` in this material's folder. Inspect the sequence for drift. Open every page image on the first pass and follow the revision scope below on later passes. Read `kumu pages slides.html --brief` or the document's headings in order.
+Use `deck.json` or `doc.md` for `<source>`. Check wording against the team's rules in the authored text. Run `kumu lint <source>` with the delivery settings and `--external` for an external audience. Fix errors and review each warning. Render with `kumu render <source> --out render` in this material's folder. Inspect the sequence for drift. Open every page image on the first pass and follow the revision scope below on later passes. Read `kumu pages deck.json --brief` or the document's headings in order.
 
 ## 9. Review and repair
 
 Start a whole-material review and the **second source pass** together on the same version. Record hashes of inputs and rendered pages. On revisions recheck changed pages, affected references, all uses of changed facts and unresolved findings. Shared styling changes require a full visual pass. Recheck the entire material when the story changes or coverage is uncertain. Verify the hashes again before delivery. Keep review findings separate from edits.
 
 - Give the reader the brief and images first. Ask what the reader would do, why and what is uncertain. Read arrows, table rows and highlights as sentences. Check whether a necessary condition looks like an automatic decision or an inference looks like a recorded fact. Check the visible material without relying on private notes.
-- Compare `kumu refs-dump slides.html` for slides or `kumu refs-dump doc.md` for documents against the originals, including claims missing from the ledger. For existing work without a ledger, compare the Markdown or slide HTML directly with available sources and flag unverifiable claims. Check units, dates, exceptions and derived numbers across pages. Resolve the first pass's open discrepancies.
+- Compare `kumu refs-dump deck.json` for slides or `kumu refs-dump doc.md` for documents against the originals, including claims missing from the ledger. For existing work without a ledger, compare the Markdown or slide JSON directly with available sources and flag unverifiable claims. Check units, dates, exceptions and derived numbers across pages. Resolve the first pass's open discrepancies.
 
 Verify findings before changing the source. Repeat the wording and lint checks, render again and inspect each fix. Check all pages again if pagination moved. Repeat with a fresh reader only for changes to order, page count, splits or moved content, a new heading, lead or form beyond the suggested fix, or substantive doubts. Stop after at most three whole-material rounds including the first. Record unresolved suggestions without requiring a clean verdict. Undo a fix that made things worse. Report remaining defects and any pending checks. A round limit does not pass a failed gate.
 

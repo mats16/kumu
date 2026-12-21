@@ -39,7 +39,9 @@ export function cardEdge(e: ElementOf<"card">): Pick<CardOptions, "corner" | "ed
 export function marked(sp: ElementLayout, e: ElementOf<"card">, x: number, y: number, w: number, h: number | null, loc: string): { h: number; least: number } | undefined {
   const m = cardMark(e), fill: string = e.backgroundColor ?? "CARD";
   if (m === null && has(e, "itemPitch")) throw new KumuError(`${loc} (card): itemPitch cannot adapt text color to the dark background (${e.backgroundColor}). Use CARD or PANEL, or omit itemPitch.`);
-  const [on, emph] = (ON_FILL[fill] ?? ["TEXT", "ACCENT_TEXT"]).map((c) => specColor(c)) as [string, string];
+  const style = sp.styles?.elements.get(e);
+  const [baseInk, emph] = (ON_FILL[fill] ?? ["TEXT", "ACCENT_TEXT"]).map((c) => specColor(c)) as [string, string];
+  const on = style?.ink ?? baseInk;
   const size = m === null ? 0 : m === "image" ? MARK_IMG : MARK;
   const mw = m === "num" ? numW(e.num!, "medium", e.numShape ?? "ellipse", sp.metrics) : size;
   const center = e.align === "center", valign = e.valign ?? null;
@@ -47,7 +49,7 @@ export function marked(sp: ElementLayout, e: ElementOf<"card">, x: number, y: nu
   const [body, bul] = cardBody(e, loc, emph);
   const bs = e.fontSize ?? 11;
   const hs = e.titleFontSize || bs;
-  const head: Part[] = e.title ? [[e.title, { bold: true, size: hs, color: specColor(has(ON_FILL, fill) ? "ON_INVERSE" : "HEADING") }]] : [];
+  const head: Part[] = e.title ? [[e.title, { bold: true, size: hs, color: style?.ink ?? specColor(has(ON_FILL, fill) ? "ON_INVERSE" : "HEADING") }]] : [];
   const g = cardGrow(e.title ? Math.max(hs, bs) : bs);
   const mi = MARK_IN + g;
   const tw = center || m === null ? w - 2 * mi : w - MARK_IN - mi - mw - MARK_GAP;
@@ -66,7 +68,7 @@ export function marked(sp: ElementLayout, e: ElementOf<"card">, x: number, y: nu
   if (!center && valign === null && has(e, "h") && h - need >= 0.1 && hi - lo <= h / 2)
     sp.warn(`${loc} (card): content (${fixed(hi - lo)} in) fills at most half the card height (${fixed(h)} in). Top alignment leaves ${fixed(h - need)} in more space below than above. `
       + 'Set "valign": "middle" or omit h to fit the content. Set "valign": "top" explicitly to align headings across cards.');
-  sp.emit("card", loc, e, { x, y, w, h, fill: specColor(fill), line: specColor(e.borderColor ?? (fill === "CARD" ? "RULE" : null)), ...cardEdge(e) });
+  sp.emit("card", loc, e, { x, y, w, h, fill: specColor(fill), line: specColor(e.borderColor ?? (fill === "CARD" ? "RULE" : null)), ...cardEdge(e), ...(style?.radius !== undefined ? { radius: style.radius } : {}) });
   const mx = center ? x + (w - mw) / 2 : x + MARK_IN;
   let uy: number;
   if (top) uy = start + lo;
@@ -114,10 +116,11 @@ export function measureCard(sp: ElementLayout, e: ElementOf<"card">, w: number, 
 }
 
 export function placeCard(sp: ElementLayout, e: ElementOf<"card">, x: number, y: number, w: number, h: number, loc: string): void {
+  const style = sp.styles?.elements.get(e);
   if (e.shape !== "rectangle" && !(e.shape === undefined && cardBorder(e))) {
     const bs = e.fontSize ?? 11;
     const pill = PILL_MAX * (1 + cardGrow(e.title ? Math.max(e.titleFontSize || bs, bs) : bs) / 0.18);
-    const diameter = e.shape === "pill" ? Math.min(w, h) : Math.min(sp.env.theme.radius * 2, w, h);
+    const diameter = e.shape === "pill" ? Math.min(w, h) : Math.min((style?.radius ?? sp.env.theme.radius) * 2, w, h);
     if (diameter > pill)
       sp.warn(e.shape === "pill" ? `${loc} (card): the shorter side of the pill (${fixed(Math.min(w, h))} in) exceeds ${fixed(pill)} in. Its rounded ends may overlap the text. `
         + "Move it out of the row with tall cards, shorten the text or omit shape."
@@ -129,7 +132,7 @@ export function placeCard(sp: ElementLayout, e: ElementOf<"card">, x: number, y:
     return;
   }
   if (e.align || e.valign) throw new KumuError(`${loc} (card): align and valign require a marker (icon, num or image)`);
-  const colors = { fill: specColor(e.backgroundColor ?? "CARD"), line: specColor(e.borderColor ?? ((e.backgroundColor ?? "CARD") === "CARD" ? "RULE" : null)), ...cardEdge(e) };
+  const colors = { fill: specColor(e.backgroundColor ?? "CARD"), line: specColor(e.borderColor ?? ((e.backgroundColor ?? "CARD") === "CARD" ? "RULE" : null)), ...cardEdge(e), ...(style?.radius !== undefined ? { radius: style.radius } : {}), ...(style?.ink ? { ink: style.ink } : {}) };
   const sizes = Object.fromEntries(([["fontSize", "size"], ["titleFontSize", "head_size"]] as const).filter(([k]) => has(e, k)).map(([k, k2]) => [k2, e[k]])); // 書いたときだけ渡す
   if (mode === "plainItems") {
     if (!truth(e.items) || (e.items as string[][]).some(([, b]) => /\*\*|\]\(|<br>|\{\p{Nd}/u.test(b!))) throw new KumuError(`${loc} (card): itemPitch requires items without markup`);

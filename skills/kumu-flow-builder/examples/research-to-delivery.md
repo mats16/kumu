@@ -38,14 +38,14 @@ For slides, read the two design references required by `kumu-slides` before plan
 
 ## 3. Draft from the reviewed outline
 
-For slides with repeated layouts, render representative body pages first, including a demanding example. Fix problems that would spread and record shared conventions in the outline. For a short deck of distinct pages, draft them together. Use `kumu-slides` to write `slides.html` with one section per page. For a document use `kumu-docs` to write `doc.md` with YAML front matter. Docs supports ledger bindings. For slides use `kumu-refs` and `data-facts`.
+For slides with repeated layouts, render representative body pages first, including a demanding example. Fix problems that would spread and record shared conventions in the outline. For a short deck of distinct pages, draft them together. Use `kumu-slides` to write `deck.json` with one JSON file per page. For a document use `kumu-docs` to write `doc.md` with YAML front matter. Docs supports ledger bindings. For slides use `refs` and `factIds`.
 
 ## 4. Check what the reader gets
 
-Use the current `slides.html` or `doc.md` in place of `<source>`. Keep the same build settings through delivery. For review only, use the available brief and supporting files, report proposed fixes without editing, and stop after this step.
+Use the current `deck.json` or `doc.md` in place of `<source>`. Keep the same build settings through delivery. For review only, use the available brief and supporting files, report proposed fixes without editing, and stop after this step.
 
-- **Evidence.** Compare `kumu refs-dump slides.html` for slides or `kumu refs-dump doc.md` for documents with the originals. For existing work without a ledger, compare the Markdown or slide HTML directly with available sources and flag unverifiable claims. Check the wording, units and qualifiers, including claims without numbers. Reverify changed facts with `kumu-core`. Remove or qualify unsupported claims. Check that readers can distinguish an inference from a fact on the page itself, without seeing private notes.
-- **Argument.** Read `kumu pages slides.html --brief` for slides, or the headings and opening sentences for a document. Compare with the reviewed outline if available. Does each conclusion follow? Can the reader answer the question and take the next step?
+- **Evidence.** Compare `kumu refs-dump deck.json` for slides or `kumu refs-dump doc.md` for documents with the originals. For existing work without a ledger, compare the Markdown or slide JSON directly with available sources and flag unverifiable claims. Check the wording, units and qualifiers, including claims without numbers. Reverify changed facts with `kumu-core`. Remove or qualify unsupported claims. Check that readers can distinguish an inference from a fact on the page itself, without seeing private notes.
+- **Argument.** Read `kumu pages deck.json --brief` for slides, or the headings and opening sentences for a document. Compare with the reviewed outline if available. Does each conclusion follow? Can the reader answer the question and take the next step?
 - **Presentation.** Run `kumu lint <source>` (add `--external` for an external audience). Resolve errors and examine warnings. Render with `kumu render <source> --out render` in a directory unique to this material. Open every page image. Check what stands out, where readers could draw the wrong inference and whether terminology and visual conventions hold across pages.
 
 **Final review.** Give the reader the current page images first. Ask for their answer, supporting evidence and remaining uncertainty. Compare with the request and any available brief, outline and ledger.

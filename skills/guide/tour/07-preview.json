@@ -1,0 +1,110 @@
+{
+ "apiVersion": "slides/v1",
+ "kind": "page",
+ "title": "Check the source and the result",
+ "lead": "Replace deck.json with doc.md or canvas.json for the other formats.",
+ "body": [
+  {
+   "type": "row",
+   "valign": "middle",
+   "items": [
+    {
+     "type": "stack",
+     "gap": 0.32,
+     "items": [
+      {
+       "type": "row",
+       "arrows": true,
+       "items": [
+        {
+         "type": "tag",
+         "text": "Check the source",
+         "h": 0.73,
+         "backgroundColor": "INVERSE"
+        },
+        {
+         "type": "tag",
+         "text": "kumu lint",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "deck.json",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "Read diagnostics",
+         "h": 0.73,
+         "backgroundColor": "ACCENT_SOFT"
+        }
+       ]
+      },
+      {
+       "type": "row",
+       "arrows": true,
+       "items": [
+        {
+         "type": "tag",
+         "text": "Inspect the layout",
+         "h": 0.73,
+         "backgroundColor": "INVERSE"
+        },
+        {
+         "type": "tag",
+         "text": "kumu render",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "deck.json --out images",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "Open WebP files",
+         "h": 0.73,
+         "backgroundColor": "ACCENT_SOFT"
+        }
+       ]
+      },
+      {
+       "type": "row",
+       "arrows": true,
+       "items": [
+        {
+         "type": "tag",
+         "text": "Share a preview",
+         "h": 0.73,
+         "backgroundColor": "INVERSE"
+        },
+        {
+         "type": "tag",
+         "text": "kumu html",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "deck.json --out web",
+         "h": 0.73,
+         "backgroundColor": "CARD"
+        },
+        {
+         "type": "tag",
+         "text": "Open web/index.html",
+         "h": 0.73,
+         "backgroundColor": "ACCENT_SOFT"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

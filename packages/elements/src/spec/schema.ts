@@ -394,7 +394,7 @@ export function specCheck(o: unknown, schema: Schema, loc: string, extra: FieldM
 /** 形式ごとのキーは、値の正しさと独立して排他にする（無視する内側のテーマも同じ）。 */
 export function checkThemeSelection(o: Obj, loc: string, origin: SourceOrigin | undefined = getOrigin(o)): void {
   const keys = DECK_THEME_KEYS.filter((k) => has(o, k));
-  if (keys.length > 1) throw new KumuError(`${loc}: choose only one of theme (inline object), theme_name (name) and theme_file (path)`, origin ? childOrigin(origin, keys[1]!) : undefined);
+  if (keys.length > 1) throw new KumuError(`${loc}: choose only one of theme (inline), theme_name (name) and theme_file (path)`, origin ? childOrigin(origin, keys[1]!) : undefined);
 }
 
 /** インラインはファイルのヘッダーを持たず、キーの誤りを /theme/... に結ぶ。 */

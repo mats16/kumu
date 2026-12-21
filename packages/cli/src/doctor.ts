@@ -4,7 +4,7 @@ import { resolveSettings, uiErrors } from "./config.ts";
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { FONT, MONO_DEFAULT } from "@kumu/core/brand";
 import { readFont } from "@kumu/core/font";
 import { fontsCacheDir, kumuHome } from "@kumu/core/home";
@@ -12,7 +12,7 @@ import { nodeFs } from "@kumu/core/fs-node";
 import { readDocTheme } from "@kumu/docs-core/theme";
 import { LOGIN, refresh } from "@kumu/google";
 import { resolveComposer, type Composer } from "@kumu/elements/composer";
-import { loadTheme } from "@kumu/elements/theme";
+import { readSlideTheme } from "@kumu/slides-core/css/theme";
 import { version as CLI_VERSION } from "../package.json";
 import { composerModulePath } from "./composer-input.ts";
 import { inspectInstalledSkills, readSkillBundle, whichInPath, type SkillBundle } from "./skills.ts";
@@ -420,10 +420,9 @@ function checkThemes(themeDirs: string[], docsThemeFiles: string[], optionalDefa
       const canonical = realpathSync(abs);
       if (scanned.has(canonical)) continue;
       scanned.add(canonical);
-      for (const f of readdirSync(abs).filter((x) => x.endsWith(".json")).sort()) {
-        const name = basename(f, ".json");
+      for (const f of readdirSync(abs).filter((x) => x.endsWith(".css")).sort()) {
         try {
-          loadTheme(name, [abs], fs);
+          readSlideTheme(join(abs, f), fs);
           slideCount++;
         } catch (e) {
           errors.push(`${join(abs, f)}: ${e instanceof Error ? e.message : String(e)}`);
@@ -451,7 +450,7 @@ function checkThemes(themeDirs: string[], docsThemeFiles: string[], optionalDefa
       status: "error",
       message: errors.join(" / "),
       detail: { slidesThemeDirs: themeDirs, docsThemeFiles, errors },
-      fix: "Check theme paths, read permissions and JSON syntax",
+      fix: "Check theme paths, read permissions and CSS or document theme syntax",
     };
   }
   return {

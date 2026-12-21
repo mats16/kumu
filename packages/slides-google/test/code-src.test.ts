@@ -1,8 +1,9 @@
+import { cssFixture } from "../../../tools/css-fixture.ts";
 // code の中身の渡し方（code・src と lines・json）。src は image の src と同じく、ページの JSON のフォルダから解く。
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { compileDeck } from "@kumu/slides-core/compile-deck";
 import { loadDeck } from "../src/prepare-deck.ts";
 import { indexPageRequests } from "../src/presentation/page-identity.ts";
@@ -127,3 +128,104 @@ test("読込先の収集は組版の失敗でも残り、並行する別のコ�
   expect([...other]).toEqual(["/outside/b.ts"]);
   expect([...attempted]).toEqual(["/outside/long.ts", "/outside/a.ts"]);
 }));
+
+test.each(["missing", "utf8", "lines", "new-folder", "theme", "layout", "symlink", "directory", "permission"])("live は src の %s の変更を追い、失敗しても参照先を直すだけで復帰する", (mode) => withDir(async (dir) => {
+  mkdirSync(join(dir, "deck"));
+  const file = join(dir, "deck", "p.json");
+  const src = mode === "lines" || mode === "symlink" ? "a.ts" : mode === "new-folder" ? "../new/sub/a.ts" : mode === "directory" ? "../shared/a.ts" : mode === "permission" ? "../restricted/shared/a.ts" : "../a.ts";
+  const source = join(dir, "deck", src);
+  const element = mode === "theme" ? { type: "code", code: "body" }
+    : mode === "layout" ? { type: "frame", h: 1, items: [{ type: "code", src, x: 0, y: 0, w: 3 }] }
+    : { type: "code", src, ...(mode === "lines" ? { lines: [1, 2] } : {}) };
+  writeFileSync(file, JSON.stringify(page(element)));
+  const theme: string[] = [];
+  let input = file;
+  if (mode === "theme") {
+    const path = join(dir, "deck", "theme.css");
+    writeFileSync(path, cssFixture({ apiVersion: "slides/v1", kind: "theme", pageLayouts: { page: { areas: { example: { x: 10, y: 5, w: 2, h: 1, content: [{ type: "code", src }] } } } } }));
+    theme.push("--theme-dir", dirname(path));
+    input = join(dir, "deck", "deck.json");
+    writeFileSync(input, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "theme", theme_name: "theme", pages: ["p.json"] }));
+  }
+  if (mode === "utf8") writeFileSync(source, new Uint8Array([0xff]));
+  if (mode === "lines") writeFileSync(source, "one\n");
+  if (mode === "layout") writeFileSync(source, "line\n".repeat(20));
+  if (mode === "permission") {
+    mkdirSync(join(dir, "restricted", "shared"), { recursive: true });
+    writeFileSync(source, "initial\n");
+    chmodSync(join(dir, "restricted"), 0o111);
+  }
+  const live = mode === "symlink" || mode === "directory" || mode === "permission";
+  if (mode === "symlink" || mode === "directory") {
+    mkdirSync(join(dir, "shared"));
+    writeFileSync(join(dir, "shared", "a.ts"), "initial\n");
+    if (mode === "symlink") symlinkSync(join(dir, "shared", "a.ts"), source);
+  }
+  const child = Bun.spawn([process.execPath, new URL("../../cli/src/slides.ts", import.meta.url).pathname, "live", input, "--port", "0", "--no-open", ...theme], { env: process.env, stdout: "ignore", stderr: "pipe" });
+  try {
+    const reader = child.stderr.getReader();
+    let log = "", url = "";
+    try {
+      while (!url) {
+        const { value, done } = await reader.read();
+        if (done) throw new Error(log);
+        log += new TextDecoder().decode(value);
+        url = /http:\/\/127\.0\.0\.1:\d+\//.exec(log)?.[0] ?? "";
+      }
+    } finally { reader.releaseLock(); }
+    // 画面が受け取る今の表示（session）を SSE で読む。200 は組めて text を描くこと、500 は組めずに text を含む理由を出すこと
+    const response = await fetch(new URL("api/slides/events", url), { signal: AbortSignal.timeout(20_000) });
+    const events = response.body!.getReader(), decoder = new TextDecoder();
+    let buffer = "";
+    const wait = async (status: number, text: string) => {
+      for (;;) {
+        while (!buffer.includes("\n\n")) { const r = await events.read(); if (r.done) throw new Error(`${status}: ${text}`); buffer += decoder.decode(r.value, { stream: true }); }
+        const block = buffer.slice(0, buffer.indexOf("\n\n"));
+        buffer = buffer.slice(block.length + 2);
+        if (!block.startsWith("event: session\n")) continue;
+        const s = JSON.parse(block.slice(block.indexOf("data: ") + 6)) as { error: string; input: unknown };
+        if (status === 200 ? !s.error && JSON.stringify(s.input).includes(text) : s.error.includes(text)) return s;
+      }
+    };
+    const first = await wait(live ? 200 : 500, "");
+    expect(first.error === "").toBe(live);
+    if (mode === "new-folder") mkdirSync(join(dir, "new", "sub"), { recursive: true });
+    writeFileSync(source, "recovered\nsecond\n");
+    await wait(200, "recovered");
+    if (mode === "symlink") {
+      writeFileSync(join(dir, "shared", "new.ts"), "atomic\n");
+      renameSync(join(dir, "shared", "new.ts"), join(dir, "shared", "a.ts"));
+      await wait(200, "atomic");
+      mkdirSync(join(dir, "other"));
+      const target = join(dir, "other", "a.ts");
+      writeFileSync(target, "retargeted\n");
+      unlinkSync(source);
+      symlinkSync(target, source);
+      await wait(200, "retargeted");
+      writeFileSync(target, "new-target-edit\n");
+      await wait(200, "new-target-edit");
+      unlinkSync(target);
+      await wait(500, "cannot read file");
+      writeFileSync(target, "repaired-target\n");
+      await wait(200, "repaired-target");
+    }
+    if (mode === "directory") {
+      renameSync(join(dir, "shared"), join(dir, "old"));
+      mkdirSync(join(dir, "shared"));
+      writeFileSync(source, "replaced-directory\n");
+      await wait(200, "replaced-directory");
+      writeFileSync(source, "new-directory-edit\n");
+      await wait(200, "new-directory-edit");
+    }
+    // 正常表示の後に参照先を替え、読み込みに失敗しても新しいファイルを見張る
+    writeFileSync(file, JSON.stringify(page({ type: "code", src: "../next.ts" })));
+    await wait(500, "next.ts");
+    writeFileSync(join(dir, "next.ts"), "switched\n");
+    await wait(200, "switched");
+    await events.cancel();
+  } finally {
+    child.kill();
+    await child.exited;
+    if (mode === "permission") chmodSync(join(dir, "restricted"), 0o700);
+  }
+}), 40_000);

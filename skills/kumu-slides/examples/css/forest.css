@@ -1,0 +1,21 @@
+:root {
+  --inverse: #103D38;
+  --inverse-accent: #BEEFD9;
+  --background: #FAFCF9;
+  --panel: #E5F3EB;
+  --accent: #007958;
+  --accent-text: #005C43;
+  --rule: #C4DBCD;
+  font-family: "Noto Sans JP";
+  border-radius: 8px;
+}
+
+page > title { color: INVERSE; }
+row > card {
+  background-color: PANEL;
+  font-size: 14pt;
+  title-font-size: 18pt;
+}
+stat::value { font-size: 34pt; color: var(--accent-text); }
+stat::caption { font-size: 12pt; }
+table { font-size: 14pt; row-height: 0.82in; }

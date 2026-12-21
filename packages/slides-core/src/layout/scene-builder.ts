@@ -1,8 +1,9 @@
 // 部品にページの版面・背景・フッター・覆いを加え、デッキ全体のリンクを確かめる。
+import type { PageStyle } from "../css/style.ts";
 import type { Author } from "@kumu/core/author";
 import type { DeckReferenceMeta } from "@kumu/core/references";
 import { TEXT, WHITE } from "@kumu/core/brand";
-import { contrast } from "@kumu/core/color";
+import { contrast, lum } from "@kumu/core/color";
 import { KumuError } from "@kumu/core/errors";
 import { childOrigin, getOrigin, type SourceOrigin } from "@kumu/core/origin";
 import { LINE, pageLinkIndex, SCENE_FORMAT, type ImageNode, type RectPt, type ResolvedColor, type SceneDeck, type SceneNode, type ScenePage, type TextLink } from "@kumu/core/scene";
@@ -14,7 +15,7 @@ import { BUILTIN, footerFrames, PAGE_W, snap, type Block, type LayoutDefs, type 
 import {
   BADGE_CLEAR, BADGE_PT, COVER_TITLE_GAP, LEAD_AT, SECTION_SUB_GAP, SECTION_TITLE_GAP, TITLE_GAP, badgeBoxes, KICKER_TAB_PT, kickerCornerBoxes, pageLayoutOf, type BadgePlacement, type KickerSpec,
 } from "./page-layout.ts";
-import { bandH } from "../measure.ts";
+import { bandH, specTextW } from "../measure.ts";
 import type { DeckSuppressionItem } from "../spec/compose-deck.ts";
 import type { ResolvedPage, SpecDeck } from "../spec/layout-page.ts";
 import { draw, type DrawCall, type TextOptions } from "../spec/draw.ts";
@@ -44,12 +45,12 @@ function blockWidth(b: Block, fallback: number, where: string, field: string): n
 
 export type SceneMeta = Readonly<Pick<SceneBuilder,
   "name" | "fs" | "layoutDefs" | "pageFiles" | "pageBases" | "pageReads" | "pageLayouts" | "pageBackgrounds"
-  | "textBounds" | "readFiles" | "resolved" | "warnings" | "warningSources" | "nodeLocs" | "codeIds" | "textSources"
+  | "textBounds" | "readFiles" | "resolved" | "warnings" | "warningSources" | "nodeLocs" | "codeIds" | "textSources" | "headerFits"
 >> & { readonly description?: string; readonly referenceMeta?: DeckReferenceMeta; readonly suppressions?: readonly DeckSuppressionItem[] };
 
 export function sceneMeta(b: SceneBuilder): SceneMeta {
   const { name, fs, layoutDefs, pageFiles, pageBases, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, warnings, warningSources, nodeLocs, codeIds, textSources } = b;
-  return { name, fs, layoutDefs, pageFiles, pageBases, pageReads: b.pageReads, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, warnings, warningSources, nodeLocs, codeIds, textSources };
+  return { name, fs, layoutDefs, pageFiles, pageBases, pageReads: b.pageReads, pageLayouts, pageBackgrounds, textBounds, readFiles, resolved, warnings, warningSources, nodeLocs, codeIds, textSources, headerFits: b.headerFits };
 }
 
 export type PageDraft = {
@@ -74,6 +75,7 @@ export type PageDraft = {
 };
 
 export class SceneBuilder extends ElementBuilder implements SpecDeck {
+  readonly headerFits = new Map<string, { requested: number; label: string; text: string; warningIndex?: number }>();
   readonly layoutDefs: LayoutDefs;
   readonly name: string;
   composer = "default";
@@ -115,14 +117,15 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
 
   // ---- ページ種別 ----
 
-  slide({ bg = BACKGROUND as string | null, foot = true, pageLayout = null, background = null, badges = null, badgePlacement = "slot" }: { bg?: string | null; foot?: boolean; pageLayout?: string | null; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement } = {}): string {
+  slide({ bg = BACKGROUND as string | null, css, foot = true, pageLayout = null, background = null, badges = null, badgePlacement = "slot" }: { bg?: string | null; css?: PageStyle; foot?: boolean; pageLayout?: string | null; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement } = {}): string {
     const sid = `p${this.slides.length + 1}`;
     this.slides.push(sid);
-    this.pageBackgrounds[sid] = bg;
+    const cssFill = bg !== null && css?.bg === bg;
+    const dark = cssFill || bg === BACKGROUND ? lum(hexOf(bg, this.theme)) < 0.179 : bg === INVERSE;
+    this.pageBackgrounds[sid] = dark ? INVERSE : cssFill ? BACKGROUND : bg;
     const layName = pageLayout ?? "page";
     this.pageLayouts[sid] = layName;
     const lay = this.layoutDefs.pageLayouts[layName] ?? BUILTIN.page!;
-    const dark = bg === INVERSE;
     const d: PageDraft = {
       id: sid,
       pageLayout: layName,
@@ -133,6 +136,7 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
       lowerGroups: [],
       footer: foot,
       dark,
+      ...(cssFill ? { tone: dark ? "dark" : "light" } : {}),
       footColor: this.resolveColor(dark ? ON_INVERSE_MUTED : MUTED),
       notes: "",
       ...(this.currentOrigin ? { origin: this.currentOrigin } : {}),
@@ -199,7 +203,7 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
     return rs;
   }
 
-  private variant(kind: "cover" | "section", n: number, background: Background | null = null): [string, number, [string, string, string, string], PageLayout] {
+  private variant(kind: "cover" | "section", n: number, background: Background | null = null, css?: PageStyle): [string, number, [string, string, string, string], PageLayout] {
     const vs = this.theme.variants[kind] ?? [];
     const v = vs.length ? vs[n - 1] : n === 1 ? { tone: "dark", pageLayout: null, bg: INVERSE } : undefined;
     const what = kind === "cover" ? "cover" : "divider";
@@ -209,7 +213,7 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
     }
     const name = v.pageLayout ?? kind;
     const l = this.layoutDefs.pageLayouts[name] ?? BUILTIN[kind]!;
-    const sid = this.slide({ bg: v.bg, pageLayout: name, background });
+    const sid = this.slide({ bg: css?.bg ?? v.bg, pageLayout: name, background, css });
     const d = this.draft(sid);
     const tone = d.tone ?? v.tone;
     this.pageBackgrounds[sid] = tone === "dark" ? INVERSE : tone === "accent" ? ACCENT : BACKGROUND;
@@ -230,11 +234,36 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
     try { return this.text(sid, kw); } finally { this.at = at; this.currentOrigin = prevOrigin; }
   }
 
-  page({ title, lead = null, kicker = null, pageLayout = null, background = null, badges = null, badgePlacement = "slot" }: { title: string; lead?: string | null; kicker?: string | KickerSpec | null; pageLayout?: string | null; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement }): string {
+  private headerText(sid: string, field: "title" | "lead", style: PageStyle["title"] | undefined, frame: TextOptions & { parts: string; size: number }, minDefaultSize?: number) {
+    const { parts, w, h } = frame;
+    const requested = style?.size ?? frame.size, bold = style?.bold ?? frame.bold ?? false;
+    const metrics = this.theme.metrics, avail = w - 2 * INSET;
+    let size = requested;
+    if (style?.size !== undefined) {
+      const lines = parts.split(/[\n\v]/).length;
+      const spacing = frame.spacing ?? (lines > 1 ? 125 : 100);
+      const heightLimit = h * IN_PT / (lines * LINE * spacing / 100);
+      const widthLimit = avail / specTextW(parts, 1, false, bold, metrics);
+      size = Math.min(requested, heightLimit, widthLimit);
+      if (size >= 0.5 && size < requested) size = Math.floor(size * 2) / 2;
+    } else if (minDefaultSize !== undefined) {
+      const width = emWidth(parts, false, bold, undefined, metrics);
+      if (width > 0) size = Math.min(requested, Math.max(minDefaultSize, Math.floor(avail * IN_PT / width * 2) / 2));
+    }
+    const where = this.at ? `${this.at}.${field}` : null;
+    const label = field === "title" ? "heading" : "lead";
+    const warningIndex = size < requested ? this.warningSources.length : undefined;
+    if (size < requested) this.warn(`Reduced ${label} to ${style?.size !== undefined ? "at most " : ""}${size} pt: "${parts}"`, where, undefined, this.pageAt(field));
+    if (field === "lead" && estLines(parts, avail, size, false, bold, metrics) > 1) this.warn(`Lead may wrap onto a second line: "${parts}"`, where, undefined, this.pageAt(field));
+    const id = this.fieldText(sid, field, { ...frame, ...style, size, fitHeader: style?.size !== undefined });
+    if (id && style?.size !== undefined) this.headerFits.set(id, { requested, label, text: parts, warningIndex });
+  }
+
+  page({ title, css, bg, lead = null, kicker = null, pageLayout = null, background = null, badges = null, badgePlacement = "slot" }: { title: string; css?: PageStyle; bg?: string; lead?: string | null; kicker?: string | KickerSpec | null; pageLayout?: string | null; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement }): string {
     const metrics = this.theme.metrics;
     const t = pageLayoutOf(this.layoutDefs, pageLayout, "page").title, tw = t.w!;
-    const sid = this.slide({ pageLayout, background });
-    const dark = this.draft(sid).tone === "dark";
+    const sid = this.slide({ pageLayout, background, bg, css });
+    const dark = this.draft(sid).dark;
     const [head, accent, ink] = dark ? [TONES.dark![0], TONES.dark![1], WHITE] : [HEADING, ACCENT_TEXT, TEXT];
     const badgeRects = this.addBadges(sid, badges, badgePlacement);
     const titleBox: Rect = [t.x - INSET, snap(t.y + TITLE_GAP), tw + 2 * INSET, 0.5];
@@ -269,25 +298,19 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
         this.warn(`Kicker "${text}" may wrap before the top-right badges (${Math.max(kw - 2 * INSET, 0).toFixed(2)} in available). Shorten it or use fewer badges.`, this.at ? `${this.at}.${field}` : null, undefined, obj ? this.pageAt("kicker", "text") : this.pageAt("kicker"));
       this.fieldText(sid, field, { x: t.x - INSET, y: t.y, w: Math.max(kw, 2 * INSET + 0.1), h: 0.26, parts: text, size: 11, color: accent, bold: true });
     }
-    let sz = 24;
-    while ((emWidth(title, false, true, undefined, metrics) * sz) / 72 > tw && sz > 18) sz -= 0.5;
-    if (sz < 24) this.warn(`Reduced heading to ${sz} pt: "${title}"`, this.at ? `${this.at}.title` : null, undefined, this.pageAt("title"));
-    this.fieldText(sid, "title", { x: t.x - INSET, y: snap(t.y + TITLE_GAP), w: tw + 2 * INSET, h: 0.5, parts: title, size: sz, color: head, bold: true });
-    if (lead) {
-      if (estLines(lead, tw, 12, false, false, metrics) > 1) this.warn(`Lead may wrap onto a second line: "${lead}"`, this.at ? `${this.at}.lead` : null, undefined, this.pageAt("lead"));
-      this.fieldText(sid, "lead", { x: t.x - INSET, y: snap(t.y + LEAD_AT), w: tw + 2 * INSET, h: 0.34, parts: lead, size: 12, ...(dark ? { color: ink } : {}) });
-    }
+    this.headerText(sid, "title", css?.title, { x: titleBox[0], y: titleBox[1], w: titleBox[2], h: titleBox[3], parts: title, size: 24, color: head, bold: true }, 18);
+    if (lead) this.headerText(sid, "lead", css?.lead, { x: t.x - INSET, y: snap(t.y + LEAD_AT), w: tw + 2 * INSET, h: 0.34, parts: lead, size: 12, ...(dark ? { color: ink } : {}) });
     return sid;
   }
 
   // kicker を省いた表紙は "" と同じ（空の文字は枠を組まない）
-  cover({ title, kicker = "", sub = null, speaker, variant = 1, background = null, badges = null, badgePlacement = "slot" }: { title: string; kicker?: string; sub?: string | null; speaker?: Author; variant?: number; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement }): string {
-    const [s, tw, [head, accent, , foot], l] = this.variant("cover", variant, background);
+  cover({ title, css, kicker = "", sub = null, speaker, variant = 1, background = null, badges = null, badgePlacement = "slot" }: { title: string; css?: PageStyle; kicker?: string; sub?: string | null; speaker?: Author; variant?: number; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement }): string {
+    const [s, tw, [head, accent, , foot], l] = this.variant("cover", variant, background, css);
     this.addBadges(s, badges, badgePlacement);
     const t = l.title, ty = snap(t.y + COVER_TITLE_GAP);
     this.fieldText(s, "kicker", { x: t.x - INSET, y: t.y, w: tw, h: 0.3, parts: kicker, size: 11, color: accent, bold: true });
     const lines = title.split("\n").length;
-    this.fieldText(s, "title", { x: t.x - INSET, y: ty, w: tw, h: 0.62 * lines, parts: title, size: 34, color: head, bold: true, spacing: 110 });
+    this.headerText(s, "title", css?.title, { x: t.x - INSET, y: ty, w: tw, h: 0.62 * lines, parts: title, size: 34, color: head, bold: true, spacing: 110 });
     if (sub) this.fieldText(s, "sub", { x: t.x - INSET, y: ty + 0.62 * lines + 0.23, w: tw, h: 0.4, parts: sub, size: 13, color: accent, bold: true });
     const at = (b: Block, field: "company" | "speaker") => ({ x: b.x - INSET, y: b.y, w: blockWidth(b, tw, `cover ${field}`, field) });
     const { name, role, company } = speaker ?? this.theme.author;
@@ -300,12 +323,12 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
     return s;
   }
 
-  divider({ num, title, sub = null, variant = 1, background = null, badges = null, badgePlacement = "slot" }: { num: string; title: string; sub?: string | null; variant?: number; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement }): string {
-    const [s, tw, [head, accent, decor], l] = this.variant("section", variant, background);
+  divider({ num, title, css, sub = null, variant = 1, background = null, badges = null, badgePlacement = "slot" }: { num: string; title: string; css?: PageStyle; sub?: string | null; variant?: number; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement }): string {
+    const [s, tw, [head, accent, decor], l] = this.variant("section", variant, background, css);
     this.addBadges(s, badges, badgePlacement);
     const t = l.title;
     this.fieldText(s, "num", { x: t.x - INSET, y: t.y, w: tw, h: 1.4, parts: num, size: 88, color: decor, bold: true });
-    this.fieldText(s, "title", { x: t.x - INSET, y: snap(t.y + SECTION_TITLE_GAP), w: tw, h: 0.6, parts: title, size: 30, color: head, bold: true });
+    this.headerText(s, "title", css?.title, { x: t.x - INSET, y: snap(t.y + SECTION_TITLE_GAP), w: tw, h: 0.6, parts: title, size: 30, color: head, bold: true });
     if (sub) this.fieldText(s, "sub", { x: t.x - INSET, y: snap(t.y + SECTION_SUB_GAP), w: tw, h: 0.4, parts: sub, size: 12.5, color: accent, bold: true });
     return s;
   }

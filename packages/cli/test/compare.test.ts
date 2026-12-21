@@ -5,6 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { main } from "../src/slides.ts";
 import { imageResolver } from "@kumu/render/html";
 import { bareSvg, textLines } from "@kumu/slides-google/compare/text-lines";
 import { compare } from "@kumu/slides-google/compare/compare";
@@ -270,6 +271,53 @@ const load = async (name: string) => {
   }
   return decks[name]!;
 };
+
+describe.skipIf(!fonts.length)("compare のテーマ", () => {
+  test("live は apply と同じく対象のテーマを継承し、保存画像は Google を呼ばずに使える", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kumu-compare-theme-")), print = console.log;
+    const file = join(dir, "deck.json"), lines: string[] = [];
+    const flags = ["--copyright", "© Example", "--company", "Example"];
+    try {
+      console.log = (s: string) => { lines.push(s); };
+      writeFileSync(join(dir, "cover.json"), readFileSync(join(ROOT, "fixtures/samples/cover.json")));
+      for (const [theme, marker, source] of [["white", "white"], ["blue", "blue"], ["navy", "navy"], ["white", undefined, "white"], ["navy"]]) {
+        writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "テーマの確認", theme_name: source, pages: ["cover.json"] }));
+        const l = await loadDeck(file, { copyright: "© Example", company: "Example", themeName: theme });
+        const p = presentationOf(l) as Presentation;
+        const data = await rasterize(renderScenePageToSvg(fromGooglePresentation(p), 0), { fonts, size: "small" });
+        const google = { ...p, revisionId: "A", masters: marker ? [{ pageElements: [{ description: `kumu theme=${marker}` }] }] : [] };
+        const client = new GoogleClient({
+          token: "test",
+          thumbsLog: join(dir, "thumbs"),
+          fetch: async (url, init) => {
+            expect(init.method ?? "GET").toBe("GET");
+            if (url === "https://image.invalid/cover") return new Response(data.slice().buffer);
+            if (url.includes("/thumbnail?")) return Response.json({ contentUrl: "https://image.invalid/cover" });
+            return Response.json(google);
+          },
+        });
+        const out = join(dir, `${theme}-${marker ?? "unmarked"}`);
+        await main(["compare", file, "--presentation", theme!, "--size", "small", "--out", out, ...flags], client);
+        const [report] = JSON.parse(lines.at(-1)!);
+        expect(report.pixels.gslides).toBeLessThan(0.01);
+        if (marker === "white") {
+          const explicit = join(dir, "explicit.json");
+          writeFileSync(explicit, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), theme_name: "navy" }));
+          await main(["compare", explicit, "--presentation", theme!, "--size", "small", "--out", out, ...flags], client);
+          expect(JSON.parse(lines.at(-1)!)[0].pixels.gslides).toBeGreaterThan(0.01);
+        }
+        if (theme === "navy") {
+          const offline = new GoogleClient({ token: "test", fetch: async () => { throw new Error("保存画像の比較は Google を呼ばない"); } });
+          await main(["compare", file, "--google", join(out, "google/small"), "--out", join(dir, "offline"), ...flags], offline);
+          expect(JSON.parse(lines.at(-1)!)[0].pixels.gslides).toBeLessThan(0.01);
+        }
+      }
+    } finally {
+      console.log = print;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe.skipIf(!fonts.length)("全見本を保存した Google の画像と比べる", () => {
   test("期待値は既定の許容値で測った", () => expect(expected.tolerance).toBe(TOLERANCE));

@@ -225,7 +225,7 @@ export async function renderChanged(deck: SceneDeck, opts: { size?: Size; pages?
       if (!fontHash.has(d)) fontHash.set(d, sha(d));
       return `${k}=${fontHash.get(d)}`;
     });
-    const key = sha(opts.version, opts.size ?? "medium", svgs[i]!.replace(/ data-kumu-(?:id|range)="[^"]*"/g, ""), ...fonts); // ID や他ページの編集でずれた原稿の位置は画素に影響しない
+    const key = sha(opts.version, opts.size ?? "medium", svgs[i]!.replace(/ data-kumu-id="[^"]*"/g, ""), ...fonts); // data-kumu-id は組むたびに変わり、描く画素には効かない
     const name = pageFile(n, p), f = join(opts.out, name), prev = mark[name];
     if (!opts.all && prev?.key === key && imageHash(f) === prev.image) {
       unchanged.push(f);

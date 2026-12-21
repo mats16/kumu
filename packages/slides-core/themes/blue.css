@@ -1,0 +1,20 @@
+:root {
+  --description: "白地の本文、濃い青の表紙と扉、淡い水色のパネル、オレンジの強調の明るいテーマ。明るく清潔な印象にしたい顧客向けの提案・説明。会社の色にそろえる資料には使わない（会社のテンプレートから作ったテーマを使う）";
+  --inverse: #0C559B;
+  --background: #FFFFFF;
+  --inverse-accent: #FFBB6F;
+  --panel: #EEF6FC;
+  --inverse-block: #0063B2;
+  --stage-ga: #00A972;
+  --accent-text: #C53A00;
+  --stage-preview: #FFAB00;
+  --muted: #666666;
+  --stage-oss: #2272B4;
+  --accent: #E46F00;
+  --text: #434343;
+  --heading: #0C559B;
+  --rule: #D8DFE7;
+  --accent-soft: #FFECCC;
+  --on-stage: #222222;
+  --decoration: #77A8DD;
+}

@@ -53,7 +53,7 @@ The same skills install as a plugin, without `kumu skills`. Install the CLI sepa
 The pi skills require the next npm release after 0.5.1; 0.5.1 does not include them. If you already installed that package in pi, run `pi update npm:@mats16/kumu` after the release.
 
 - Plugin skills carry no `.kumu-skill.json` stamp, and `kumu doctor` checks only skill folders, so it may report the skills as missing for an agent that has the plugin. Running `kumu skills` for that agent then loads each skill twice.
-- The plugin's skills and the installed CLI can be different versions. Check command options with `kumu <command> --help`.
+- The plugin's skills and the installed CLI can be different versions. `kumu schema --brief` prints the keys of the installed CLI.
 
 ## User settings
 
@@ -69,6 +69,7 @@ The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missin
     "role": "Solutions Architect",
     "company": "Example, Inc."
   },
+  "composer": "sharp",
   "display_language": "en",
   "agent": {
     "reply_language": "ja",
@@ -84,13 +85,13 @@ The CLI reads `$KUMU_HOME/config.json` (default `~/.kumu/config.json`). A missin
 }
 ```
 
-Write the name, role and company directly in the HTML cover section. Author settings do not insert a byline. Use `author.company` for the default copyright notice. Move any former top-level `company` setting into `author.company`.
+Slide covers use `author.name`, `author.role` and `author.company` by default. A cover's `speaker` object replaces all three fields for that slide. For example, `"speaker": {"name": "Aki"}` shows only Aki, and `"speaker": {}` hides the whole byline. The copyright notice stays unchanged. The former top-level `company` key in config.json must move to `author.company`.
 
 | Setting | Flag | Environment variable | Scope |
 | --- | --- | --- | --- |
-| `author.name` | `--author-name` | `KUMU_AUTHOR_NAME` | Saved author information, no automatic HTML byline |
-| `author.role` | `--author-role` | `KUMU_AUTHOR_ROLE` | Saved author information, no automatic HTML byline |
-| `author.company` | `--company` | `KUMU_COMPANY` | Default notice for Slides and Docs |
+| `author.name` | `--author-name` | `KUMU_AUTHOR_NAME` | Slide covers |
+| `author.role` | `--author-role` | `KUMU_AUTHOR_ROLE` | Slide covers |
+| `author.company` | `--company` | `KUMU_COMPANY` | Slide covers and the default notice for Slides and Docs |
 
 The settings gear in every Live screen edits `display_language`, `author` and `copyright`. With an empty copyright, slides and documents derive `© 2026 {company} All rights reserved.` from the company name. The field previews the result as a placeholder. Saving leaves the generated notice out of the file so it follows company changes. With neither setting, the example is only a hint and the footer stays empty. Changes to author or copyright refresh previews on the same server. Explicit copyright text takes precedence.
 
@@ -101,9 +102,9 @@ Changes to language and model preferences are saved to this file and shared by b
 - `agent.model` is a model ID from the local Claude Agent SDK. The example assumes the SDK offers `sonnet`. Choosing the SDK default removes the override.
 - `agent.reasoning_effort` accepts `low`, `medium`, `high`, `xhigh` or `max` where supported by the chosen model. Automatic effort removes this key. Chat checks availability against the local SDK. Model settings have no effect on `--feedback`.
 
-All keys are optional. The `author`, `agent` and `docs` sections are objects. The `docs.theme_file` field takes a nonempty array of nonempty strings. Other fields take nonempty strings. `null`, empty strings and empty arrays are errors: remove unused keys. Relative file paths resolve from the directory containing config.json; absolute paths, built-in composer names and HTTP(S) logo URLs are preserved. Flag and environment paths keep their existing rules (`--theme-dir` from cwd).
+All keys are optional. The `author`, `agent` and `docs` sections are objects. The `docs.theme_file` field takes a nonempty array of nonempty strings. Other fields take nonempty strings. `null`, empty strings and empty arrays are errors: remove unused keys. Relative file paths resolve from the directory containing config.json; absolute paths, built-in composer names and HTTP(S) logo URLs are preserved. Flag and environment paths keep their existing rules (`--assets` for slides resolves from deck.json, `--theme-dir` from cwd).
 
-`author.company` and `copyright` are shared. `composer` applies to Canvas and `docs.*` applies to documents.
+`author.company` and `copyright` are shared. `composer` applies to slides and `docs.*` applies to documents. A slide theme's `copyright` and `company` override all CLI settings. `kumu lint --external` checks all pages, including nested decks, as external-facing; omitting the flag uses internal-facing checks. This is a per-invocation lint option, not a saved build default: config.json and deck.json do not accept `external`, and there is no environment setting; per-source `sources.<id>.public` records whether a source is public (a different word, so the two are not confused).
 
 Unknown keys and malformed JSON stop commands that read settings. Each command validates the values it accepts, including values overridden by flags or environment variables. Unused values do not stop a command; `pages`, `thumbnails`, `inspect`, `skills`, `update`, help and version do not read the file. `doctor` validates every recognized config value, diagnoses errors and continues its independent checks, exiting 1 on errors; other commands exit 2 on configuration errors. Syntax errors show line and column; invalid values show the file and JSON Pointer.
 
@@ -118,8 +119,8 @@ Unknown keys and malformed JSON stop commands that read settings. Each command v
 
 - The `skills` diagnostic reports protected skill names in each target. Its remedy lists the affected absolute paths to move aside and preserve (move a symlink itself, not its target) before running the scope-specific install command. Unmodified managed copies only need the install command.
 
-The CLI searches `$KUMU_HOME/theme` for named slide and canvas themes and `$KUMU_HOME/assets` for [shared images](../../kumu-core/references/shared-images.md) in Canvas and Docs. HTML slides resolve image paths relative to the HTML file. Both directories can be absent until you add files. They live outside `cache/` and survive cache cleanup.
+The CLI searches `$KUMU_HOME/theme` for named slide and canvas themes and `$KUMU_HOME/assets` for [shared images](../../kumu-core/references/shared-images.md) in Slides, Canvas and Docs. Both directories can be absent until you add files. They live outside `cache/` and survive cache cleanup.
 
-Search order is all flag directories in supplied order, all environment directories in supplied order, then the fixed directory. The first matching file wins. `--theme-dir` / `KUMU_THEME_DIR` add theme directories. `--assets` / `KUMU_ASSETS` add asset directories. Separate environment directories with `:` on macOS/Linux or `;` on Windows. `theme_dir` and `assets` are not accepted in config.json. Theme files are `<name>.json` and the built-in themes remain available. Library callers pass explicit search directories and do not read these CLI defaults.
+Search order is all flag directories in supplied order, all environment directories in supplied order, then the fixed directory. The first matching file wins. `--theme-dir` / `KUMU_THEME_DIR` add theme directories. `--assets` / `KUMU_ASSETS` add asset directories. Separate environment directories with `:` on macOS/Linux or `;` on Windows. `theme_dir` and `assets` are not accepted in config.json. Slides themes are `<name>.css`, Canvas themes are `<name>.json` and the built-in themes remain available. Library callers pass explicit search directories and do not read these CLI defaults.
 
 `browser` is not accepted in config.json and has no environment setting. `compare --browser <Chrome executable>` adds Chrome-versus-resvg pixel differences (`pixels.browser`) and Chrome-versus-engine text-width drift (`drift`, pt); the main Google-versus-resvg metric (`pixels.gslides`) still runs. Pixel disagreement alone does not identify which renderer needs correction. Omitting the flag skips those browser diagnostics. `doctor` only auto-detects Chrome/Chromium availability and does not accept this option.

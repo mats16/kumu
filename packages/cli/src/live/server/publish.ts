@@ -1,8 +1,9 @@
 import { Hono, type Context } from "hono";
 import { KumuError } from "@kumu/core/errors";
-import { slideHeader } from "../../slide-options.ts";
+import { readJson } from "@kumu/core/fs";
 import { ApiError, DriveConflictError, GoogleClient, LOGIN, needBrand } from "@kumu/google";
 import { MissingIconError } from "@kumu/slides-google/google/icons";
+import { MissingThemeCssError } from "@kumu/slides-core/theme";
 import type { PreparedDeck } from "@kumu/slides-google/prepare-deck";
 import { remoteOf } from "../../remote.ts";
 import { today } from "../../runtime.ts";
@@ -30,6 +31,7 @@ async function withGoogle<T>(client: GoogleClient, run: () => Promise<T>) {
   catch (e) {
     if (e instanceof PublishImageError) throw liveError(`Could not prepare local image “${e.file}”. Check read access to the image and write access and free space in the temporary folder.`, `手元の画像「${e.file}」を公開用に準備できません。画像の読み取り権限と一時フォルダの空き容量・書き込み権限を確認してください。`);
     if (e instanceof MissingIconError) throw liveError(`Icon not found: ${e.icon}. Check its name at https://icon-sets.iconify.design/.`, `アイコンがない: ${e.icon}。名前は https://icon-sets.iconify.design/ で探す`);
+    if (e instanceof MissingThemeCssError) throw liveError(e.message, "保存先のスライドには部品の CSS が必要です。theme に元の CSS を戻すか、theme_file または --theme-dir でスタイルシートを指定してください。");
     if (e instanceof DriveConflictError) throw googleChanged();
     // CLI の KumuError にも Drive の応答本文を含むものがある。
     if (e instanceof KumuError && "en" in e) throw e;
@@ -45,7 +47,7 @@ async function withGoogle<T>(client: GoogleClient, run: () => Promise<T>) {
 
 export function publishApi(file: string, options: { client?: GoogleClient },
   source: () => { revision: string; input: PreparedDeck; error?: string }, rebuild: () => Promise<void>) {
-  async function prepare(revision: unknown) {
+  function prepare(revision: unknown) {
     const checkSource = () => {
       let current: ReturnType<typeof source>;
       try { current = source(); }
@@ -60,8 +62,8 @@ export function publishApi(file: string, options: { client?: GoogleClient },
       return current;
     };
     const { input } = checkSource();
-    const { data } = await slideHeader(file, input.meta.fs);
-    if (data?.kind !== "deck") throw liveError("Open a deck to publish.", "公開するにはスライドの原稿を開いてください。");
+    const data = readJson(file, input.meta.fs);
+    if (data?.kind !== "deck") throw liveError("Open a deck to publish.", "公開するには deck.json を開いてください。");
     const fileId = remoteOf(file, data)?.google?.fileId;
     // 長時間動かす live では、操作ごとに ADC からトークンを取り直す。
     return { fileId, name: data.name, client: options.client ?? new GoogleClient(), preview: { input, checkSource } };
@@ -71,7 +73,7 @@ export function publishApi(file: string, options: { client?: GoogleClient },
     .post("/plan", jsonBody, async c => {
       const body = c.req.valid("json");
       validate(c, body, ["revision"]);
-      const o = await prepare(body.revision);
+      const o = prepare(body.revision);
       if (!o.fileId) {
         const name = String(o.name || "Untitled");
         return c.json({ kind: "new" as const, name: /^\d{8}_/.test(name) ? name : today().replaceAll("-", "") + "_" + name });
@@ -87,7 +89,7 @@ export function publishApi(file: string, options: { client?: GoogleClient },
     .post("/", jsonBody, async c => {
       const body = c.req.valid("json");
       validate(c, body, body.action === "new" ? ["revision", "action", "name", "folder"] : ["revision", "action", "googleRevision"]);
-      const o = await prepare(body.revision);
+      const o = prepare(body.revision);
       if (body.action === "new" && !o.fileId) {
         const name = typeof body.name === "string" ? body.name.trim() : "";
         const value = typeof body.folder === "string" ? body.folder.trim() : "";

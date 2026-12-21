@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assertSceneFormat, Faces, resolveTextLayout, SCENE_FORMAT } from "@kumu/core/scene";
-import { loadDeck } from "../src/prepare-deck.ts";
+import { encodePreparedDeck, loadDeck, prepareDeck } from "../src/prepare-deck.ts";
 import { indexPageRequests } from "../src/presentation/page-identity.ts";
 import { normalizeRequestsByPage } from "./normalize-requests.ts";
 import { encodeGoogleSlides } from "../src/presentation/encode.ts";
@@ -13,10 +13,44 @@ import { fromGooglePresentation } from "../src/presentation/decode.ts";
 import { compileToSceneDetailed } from "@kumu/slides-core/layout/compile-scene";
 import { sceneDiagnostics } from "../src/lint-deck.ts";
 import { renderScenePageToSvg } from "@kumu/render/page-svg";
-import { svgToPng } from "@kumu/render/raster";
+import { fontMetrics, svgToPng } from "@kumu/render/raster";
+import { sceneFonts } from "@kumu/render/html";
 import { nodeFs } from "@kumu/core/fs-node";
 
 const OPTS = { copyright: "© Example", company: "Example", run: "r0", themeName: "navy" };
+
+test("幅で縮めた CSS 見出しを実フォントでも枠に収め、Google に余計な改行を送らない", async () => {
+  const title = "Business Review — Q3 Results and Q4 Outlook by Business Unit";
+  const lead = `${title} by Business Unit and Region`;
+  const input = prepareDeck([{ title, lead }, { type: "cover", title: `${title}\nNext`, subtitle: "Sub" },
+    { type: "divider", num: "1", title, subtitle: "Sub" }], { theme: "title, lead { font-size: 48pt; font-weight: 700 }", logWarnings: false });
+  const fonts = await sceneFonts(join(import.meta.dir, "../../../tmp/fonts"), input.scene);
+  const { resolved, loaded } = encodePreparedDeck(input, fontMetrics(fonts));
+  for (const page of resolved.pages) {
+    const fields = page.nodes.filter(node => node.kind === "text");
+    const index = fields.findIndex(node => node.paragraphs[0]!.runs[0]!.text === title);
+    const heading = fields[index]!;
+    expect(heading.lines).toHaveLength(heading.paragraphs.length);
+    expect(heading.rect.y + heading.textHeight!).toBeLessThan(fields[index + 1]!.rect.y);
+    expect(heading.baseStyle!.fontSize).toBe(heading.lines[0]!.big);
+  }
+  expect(loaded.requests.filter(req => req.insertText?.text.startsWith("Business")).map(req => req.insertText.text)).toEqual([title, lead, `${title}\nNext`, title]);
+});
+
+test("実測だけで縮んだ見出しと二段階で縮んだリードを確定サイズで一度ずつ警告する", async () => {
+  const title = "Market Outlook ⸻ FY27 Investment Priorities ⸻ Product and Operations";
+  const lead = "Business Review — Q3 Results and Q4 Outlook by Business Unit by Business Unit and Region";
+  const input = prepareDeck({ title, lead }, { theme: "title { font-size: 24.5pt } lead { font-size: 48pt; font-weight: 700 }", logWarnings: false });
+  const metrics = fontMetrics(await sceneFonts(join(import.meta.dir, "../../../tmp/fonts"), input.scene));
+  const { loaded } = encodePreparedDeck(input, metrics);
+  const { diagnostics } = await sceneDiagnostics(loaded, metrics, OPTS.copyright);
+  const warnings = diagnostics.filter(item => item.rule === "build/warning" && item.message.startsWith("Reduced"));
+  expect(warnings).toHaveLength(2);
+  expect(warnings.find(item => item.path === "/title")?.message).toBe(`Reduced heading to 22.5 pt: "${title}"`);
+  expect(warnings.find(item => item.path === "/lead")?.message).toBe(`Reduced lead to 19 pt: "${lead}"`);
+  expect(encodePreparedDeck(loaded, metrics).loaded.deck.warnings).toEqual(loaded.deck.warnings);
+  expect(input.meta.warnings).toHaveLength(1);
+});
 
 test("画像参照と同じ本文の文字列は、画像の有無によらず比較用の正規化で保つ", () => {
   const scene = resolveTextLayout(fromGooglePresentation({ slides: [{ objectId: "slide", pageElements: [{ objectId: "text",

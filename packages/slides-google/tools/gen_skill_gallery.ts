@@ -1,4 +1,4 @@
-// スキルの見本（skills/kumu-slides-composers/examples/gallery）を描いた画像を previews/<ページのファイル名>.webp に書く。見本か描画を直したら回す:
+// スキルの見本（skills/kumu-slides/examples/gallery）を描いた画像を previews/<ページのファイル名>.webp に書く。見本か描画を直したら回す:
 //   bun packages/slides-google/tools/gen_skill_gallery.ts
 // ファイル名にするのは、ページを足しても並べ替えても、リファレンスの画像の参照がずれないようにするため。
 import { fontsCacheDir } from "@kumu/core/home";
@@ -8,7 +8,7 @@ import { loadDeck } from "../src/prepare-deck.ts";
 import { sceneFonts, imageResolver } from "@kumu/render/html";
 import { renderImages } from "@kumu/render/raster";
 
-const dir = join(import.meta.dir, "../../../skills/kumu-slides-composers/examples/gallery");
+const dir = join(import.meta.dir, "../../../skills/kumu-slides/examples/gallery");
 const deck = join(dir, "deck.json");
 const out = join(dir, "previews");
 const tmp = mkdtempSync(join(dir, ".gallery-"));

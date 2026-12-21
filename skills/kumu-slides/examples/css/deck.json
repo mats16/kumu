@@ -1,0 +1,13 @@
+{
+  "apiVersion": "slides/v1",
+  "kind": "deck",
+  "name": "データ基盤の見直し",
+  "theme_file": "forest.css",
+  "refs": "../minimal/refs.json",
+  "pages": [
+    "../minimal/01-cover.json",
+    "../minimal/02-flow.json",
+    "../minimal/03-numbers.json",
+    "../minimal/04-table.json"
+  ]
+}

@@ -1,7 +1,7 @@
 import { assertPageRange } from "@kumu/slides-google/presentation/page-selection";
 import { fontsCacheDir } from "@kumu/core/home";
 import { KumuError } from "@kumu/core/errors";
-import { isHtml, loadDeckWithFonts } from "@kumu/slides-google/prepare-deck";
+import { loadDeckWithFonts } from "@kumu/slides-google/prepare-deck";
 import { readJson } from "@kumu/core/fs";
 import { nodeFs } from "@kumu/core/fs-node";
 import { GoogleClient, SLIDES } from "@kumu/google";
@@ -9,11 +9,11 @@ import { fileId } from "@kumu/core/remote";
 import { lintDeck } from "@kumu/slides-google/lint-deck";
 import { lintLedgerFile, type Diagnostic, type SuppressedDiagnostic } from "@kumu/slides-google/lint";
 import { isRefsFile } from "@kumu/core/references";
-import { themeFrom } from "@kumu/slides-core/theme";
-import { type Args, one } from "./args.ts";
+import { isBlank, themePages } from "@kumu/slides-core/theme";
+import { one } from "./args.ts";
 import { today, out } from "./runtime.ts";
 import { need } from "./commands.ts";
-import { pages, slideLoadOptions, requireSlides } from "./slide-options.ts";
+import { pages, slideLoadOptions, targetThemeOptions, type SlideArgs } from "./slide-options.ts";
 import { readLedger } from "./references.ts";
 
 /** lint --brief の 1 件 1 行。ページの順、同じページは error を先に。where のない指摘は - にして列をそろえる。抑制した指摘も理由つきで末尾に出す */
@@ -32,25 +32,28 @@ export function lintLines(ds: Diagnostic[], suppressed: SuppressedDiagnostic[] =
   return `${body}\n\n-- Suppressed: ${suppressed.length} --\n${sup}`;
 }
 
-export async function lintSlides(a: Args, client: GoogleClient): Promise<void> {
+export async function lintSlides(a: SlideArgs, client: GoogleClient): Promise<void> {
   need(a, 2);
-  const input = isHtml(a.pos[1]) ? undefined : readJson(a.pos[1]!, nodeFs());
+  const input = readJson(a.pos[1]!, nodeFs());
   if (isRefsFile(input)) {
     const deckOnly = ["--presentation", "--pages", "--external", "--no-suppress"].filter((k) => a.flags.has(k) || a.bools.has(k));
-    if (deckOnly.length) throw new KumuError(`Deck-only lint options: ${deckOnly.join(", ")}. Remove them for a ledger.`);
+    if (deckOnly.length) throw new KumuError(`Deck-only lint options: ${deckOnly.join(", ")}. Remove them for a ledger or pass deck.json to check pages too.`);
     const ds = lintLedgerFile(readLedger(a.pos[1]!).scope, a.pos[1]!, today());
     out(a.bools.has("--brief") ? lintLines(ds, [], "ledger") : { file: a.pos[1], diagnostics: ds, suppressed: [] });
     if (ds.some((d) => d.severity === "error")) process.exitCode = 1;
     return;
   }
-  requireSlides(a.pos[1]!);
   const pid = one(a, "--presentation");
   const google = pid ? await client.request("GET", `${SLIDES}/${fileId(pid)}`) : undefined;
-  const opts = slideLoadOptions(a);
+  const target = google ? targetThemeOptions(a, google, a.pos[1]!) : undefined;
+  const opts = target?.options ?? slideLoadOptions(a);
+  // Blank が壊れたデッキも点検できるよう、読み取り用の要求には仮のレイアウトを使う。
+  if (target && opts.themeFromDeck && !opts.themeFromDeck.layouts?.some(isBlank))
+    opts.themeFromDeck = { masters: opts.themeFromDeck.masters, layouts: themePages(target.resolved.name, target.resolved.table).layouts };
   const { loaded: l, metrics } = await loadDeckWithFonts(a.pos[1]!, { ...opts, logWarnings: false }, fontsCacheDir());
   const { diagnostics: ds, suppressed: sp } = await lintDeck(l, {
     copyright: l.deck.copyright, metrics, today: today(), external: a.bools.has("--external"),
-    noSuppress: a.bools.has("--no-suppress"), google, targetTheme: google ? [l.theme, themeFrom(l.pages)] : undefined,
+    noSuppress: a.bools.has("--no-suppress"), google, targetTheme: target?.localTheme ?? undefined,
   });
   const sel = pages(a), n = google?.slides?.length ?? l.deck.slides.length;
   assertPageRange(sel, n);

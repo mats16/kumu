@@ -86,7 +86,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0] (text): Unknown key foo (Allowed keys: type, text, fontSize, color, bold, align, mono, padding, lineSpacing, paragraphSpacing, backgroundColor, borderColor, dash, borderWidth, shape, valign, id, w, h. Update kumu if the key requires a newer version)",
+  "error": "spec.body[0] (text): Unknown key foo (Allowed keys: type, text, fontSize, color, bold, align, mono, padding, lineSpacing, paragraphSpacing, backgroundColor, borderColor, dash, borderWidth, shape, valign, id, w, h, class. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -214,7 +214,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0] (text): Unknown key x (Allowed keys: type, text, fontSize, color, bold, align, mono, padding, lineSpacing, paragraphSpacing, backgroundColor, borderColor, dash, borderWidth, shape, valign, id, w, h. Update kumu if the key requires a newer version)",
+  "error": "spec.body[0] (text): Unknown key x (Allowed keys: type, text, fontSize, color, bold, align, mono, padding, lineSpacing, paragraphSpacing, backgroundColor, borderColor, dash, borderWidth, shape, valign, id, w, h, class. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -235,7 +235,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0] (row): Unknown key h (Allowed keys: type, items, gap, itemRatios, arrows, valign, id, w. Update kumu if the key requires a newer version)",
+  "error": "spec.body[0] (row): Unknown key h (Allowed keys: type, items, gap, itemRatios, arrows, valign, id, w, class. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -251,7 +251,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0] (icon): Unknown key w (Allowed keys: type, icon, size, color, id. Update kumu if the key requires a newer version)",
+  "error": "spec.body[0] (icon): Unknown key w (Allowed keys: type, icon, size, color, id, class. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -274,7 +274,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0] (row): Unknown key raw (Allowed keys: type, items, gap, itemRatios, arrows, valign, id, w. Update kumu if the key requires a newer version)",
+  "error": "spec.body[0] (row): Unknown key raw (Allowed keys: type, items, gap, itemRatios, arrows, valign, id, w, class. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -1165,7 +1165,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0] (text): Unknown key raw (Allowed keys: type, text, fontSize, color, bold, align, mono, padding, lineSpacing, paragraphSpacing, backgroundColor, borderColor, dash, borderWidth, shape, valign, id, w, h. Update kumu if the key requires a newer version)",
+  "error": "spec.body[0] (text): Unknown key raw (Allowed keys: type, text, fontSize, color, bold, align, mono, padding, lineSpacing, paragraphSpacing, backgroundColor, borderColor, dash, borderWidth, shape, valign, id, w, h, class. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -1193,7 +1193,7 @@
    ]
   },
   "ok": false,
-  "error": "spec.body[0] (text): Unknown key raw (Allowed keys: type, text, fontSize, color, bold, align, mono, padding, lineSpacing, paragraphSpacing, backgroundColor, borderColor, dash, borderWidth, shape, valign, id, w, h. Update kumu if the key requires a newer version)",
+  "error": "spec.body[0] (text): Unknown key raw (Allowed keys: type, text, fontSize, color, bold, align, mono, padding, lineSpacing, paragraphSpacing, backgroundColor, borderColor, dash, borderWidth, shape, valign, id, w, h, class. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {
@@ -13185,7 +13185,7 @@
   "name": "file bad json ok_escapes.json",
   "src": "ok_escapes.json",
   "ok": false,
-  "error": "ok_escapes.json.body[0] (text): Unknown key size, __proto__ (Did you mean fontSize? Allowed keys: type, text, fontSize, color, bold, align, mono, padding, lineSpacing, paragraphSpacing, backgroundColor, borderColor, dash, borderWidth, shape, valign, id, w, h. Update kumu if the key requires a newer version)",
+  "error": "ok_escapes.json.body[0] (text): Unknown key size, __proto__ (Did you mean fontSize? Allowed keys: type, text, fontSize, color, bold, align, mono, padding, lineSpacing, paragraphSpacing, backgroundColor, borderColor, dash, borderWidth, shape, valign, id, w, h, class. Update kumu if the key requires a newer version)",
   "warnings": []
  },
  {

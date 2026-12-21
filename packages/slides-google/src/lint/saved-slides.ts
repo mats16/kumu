@@ -70,7 +70,7 @@ export function lintSavedSlides(g: Dict, matched: ReturnType<typeof localPages>,
     }
   });
   for (const d of out) {
-    if (d.rule === "build/warning" || d.rule.startsWith("html/")) continue; // 組む警告の出典は取り込み時に付けた手元のページ番号
+    if (d.rule === "build/warning") continue; // 組む警告の出典は取り込み時に付けた手元のページ番号
     d.sourcePage = sourcePages.get(d.page) ?? 0;
     const id = d.objectId && sourceIds.get(d.objectId);
     if (id) d.sourceObjectId = id;

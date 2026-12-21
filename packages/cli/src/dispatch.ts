@@ -84,14 +84,12 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
     const flags = [...live.bools, ...[...live.flags].flatMap(([key, values]) =>
       key === "--root-dir" ? [] : values.flatMap((value) => [key, value]))];
     const docFlags = flags.filter((v) => v !== "--feedback");
-    const candidates = (dir: string, query = "") => {
-      return [...liveInputs(dir, query, catalog), ...newInputs(dir)].map((candidate) => {
-        const docs = candidate.kind === "docs";
-        const supported = docs ? DOCS_COMMANDS.live! : candidate.kind === "slides" ? COMMANDS.live! : CANVAS_COMMANDS.live!;
-        const incompatible = keys.filter((key) => key !== "--root-dir" && (!docs || docFlags.includes(key)) && !supported.includes(key));
-        return incompatible.length ? { ...candidate, incompatible } : candidate;
-      });
-    };
+    const candidates = (dir: string, query = "") => [...liveInputs(dir, query, catalog), ...newInputs(dir)].map((candidate) => {
+      const docs = candidate.kind === "docs";
+      const supported = docs ? DOCS_COMMANDS.live! : candidate.kind === "slides" ? COMMANDS.live! : CANVAS_COMMANDS.live!;
+      const incompatible = keys.filter((key) => key !== "--root-dir" && (!docs || docFlags.includes(key)) && !supported.includes(key));
+      return incompatible.length ? { ...candidate, incompatible } : candidate;
+    });
     const server = start.server ?? await listen(one(live, "--port"), start.web);
     return pickInPage(server, candidates, dir, !live.bools.has("--no-open"), async ({ kind }, file, pickerUrl, previewPath) => {
       const preview = { ...start, rejectInitialBuildError: true, server, pickerUrl, previewPath };
@@ -100,7 +98,7 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
     });
   }
   if (live?.flags.has("--root-dir")) throw new KumuError("--root-dir is for kumu live without a file. Omit it when opening a file directly.");
-  if ((argv[0] === "schema" && argv[1] === "canvas") || argv.some((x) => /\.json$/i.test(x) && existsSync(resolve(x)) && isCanvas(resolve(x)))) return canvasMain(argv, start);
+  if ((cmd === "schema" && (a ? a.pos[1] === "canvas" : argv.includes("canvas"))) || (cmd !== "schema" && argv.some((x) => /\.json$/i.test(x) && existsSync(resolve(x)) && isCanvas(resolve(x))))) return canvasMain(argv, start);
   if (!a) {
     const input = argv.find((x) => /\.md$/i.test(x));
     if ((help && Object.hasOwn(DOCS_COMMANDS, help) && !Object.hasOwn(COMMANDS, help)) || (help === "schema" && argv.includes("docs")) || input) {
@@ -110,17 +108,18 @@ export async function main(argv = process.argv.slice(2), client?: GoogleClient, 
     return slidesMain(argv, client);
   }
   if (cmd === "schema" && a.pos[1] === "docs") {
-    const kind = a.pos[1], i = argv.indexOf(kind!);
+    const i = argv.indexOf("docs");
     const args = argv.filter((_, index) => index !== i);
     process.exitCode = await docsMain(args, client); return;
   }
   let input: string | undefined;
-  if (["lint", "render", "html", "live", "refs-dump"].includes(cmd ?? "")) input = a.pos[1];
+  if (["lint", "render", "html", "variants", "live", "refs-dump"].includes(cmd ?? "")) input = a.pos[1];
   else if (cmd === "new") input = a.pos[3];
   else if (cmd === "apply" || cmd === "plan") input = a.pos.slice(1).find((x) => /\.(?:json|md)$/i.test(x)); // 旧形（ID・URL が先）でも、渡した原稿の種類で振り分けて止め方を出す
   else if (cmd === "check") input = a.pos[2];
   if (input && ["new", "plan", "apply"].includes(cmd ?? "")) input = resolve(input);
   if (["themes", "export", "check"].includes(cmd ?? "") || (input && isDoc(input))) {
+    if (cmd === "variants") throw new KumuError(`variants requires slides/v1. Preview this docs/v1 document with kumu live ${input}`);
     process.exitCode = await docsMain(argv, client, start); return;
   }
   await slidesMain(argv, client, start);

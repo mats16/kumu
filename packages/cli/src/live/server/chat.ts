@@ -107,8 +107,8 @@ type LintArgs = (file: string) => string[] | undefined;
 const lint = (skill: Skill, args: LintArgs, env: NodeJS.ProcessEnv): HookCallback => async (input, _, { signal }) => {
   if (input.hook_event_name !== "PostToolUse" || !isDict(input.tool_input)) return {};
   const file = input.tool_input.file_path;
-  // 原稿や CSS のリンク先は拡張子が異なることがある。
-  if (typeof file !== "string" || (skill === "kumu-canvas" && !/\.json$/i.test(file))) return {};
+  // 文書のリンク先は本文と拡張子が異なることがある。
+  if (typeof file !== "string" || (skill !== "kumu-docs" && !/\.json$/i.test(file) && !(skill === "kumu-slides" && /\.css$/i.test(file)))) return {};
   try {
     const target = args(resolve(input.cwd, file));
     if (!target) return {};
@@ -128,7 +128,7 @@ async function claude(skill: Skill, path: string, prompt: string, images: Return
   const docsGuide = skill === "kumu-docs"
     ? " The file is Markdown with YAML front matter. Edit the body below the closing --- in the same file. selection.sources identifies the source locations for the visible page."
     : "";
-  const lintTarget = skill === "kumu-docs" ? "the document" : skill === "kumu-slides" ? "the slide source or linked CSS" : "JSON files";
+  const lintTarget = skill === "kumu-docs" ? "the document" : skill === "kumu-slides" ? "slide JSON or theme CSS" : "JSON files";
   const messages = query({
     prompt: input(),
     options: {
@@ -137,7 +137,7 @@ async function claude(skill: Skill, path: string, prompt: string, images: Return
       tools: { type: "preset", preset: "claude_code" },
       // 許可ダイアログでは質問への回答を収集できない。
       disallowedTools: ["AskUserQuestion"],
-      systemPrompt: { type: "preset", preset: "claude_code", append: `You are working in kumu live. The file and selection fields describe what the user is viewing.${docsGuide}${skill === "kumu-slides" ? " For HTML slides, edit selection.pageFile and its CSS directly. The element range uses UTF-16 offsets in the source. Preserve slide and element IDs." : ""}
+      systemPrompt: { type: "preset", preset: "claude_code", append: `You are working in kumu live. The file and selection fields describe what the user is viewing.${docsGuide}
 Run kumu directly from PATH for skill commands. It uses the same CLI as this Live session. Do not install another version.
 When asked to edit, use Read to load the latest source, then use Edit or Write to update it directly. After you edit ${lintTarget}, a hook returns findings from kumu lint. Research and verify as needed.
 Do not edit if the user only asks a question or sends images alone. If you need clarification, ask in your reply.

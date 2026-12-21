@@ -28,7 +28,7 @@ export function renderScenePageToSvg(deck: SceneDeck, pageIndex: number, opts: P
   const pageOrig = page.origin ? rootOrigin(page.origin) : undefined;
   const pageFile = pageOrig?.file;
   const rootAttrs = ` data-kumu-id="${esc(page.id)}"`
-    + (pageOrig?.pointer !== undefined ? ` data-kumu-path="${esc(pageOrig.pointer)}"` : "")
+    + (pageOrig ? ` data-kumu-path="${esc(pageOrig.pointer)}"` : "")
     + (pageFile !== undefined ? ` data-kumu-file="${esc(pageFile)}"` : "");
   const bg = page.background ? `<rect x="0" y="0" width="${num(w)}" height="${num(h)}"${fillAttr(page.background)}/>` : `<rect x="0" y="0" width="${num(w)}" height="${num(h)}" fill="#ffffff"/>`;
   const drawing: NodeSvgOptions = { ...opts, pageHref(link) {

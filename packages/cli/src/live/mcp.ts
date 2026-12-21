@@ -12,6 +12,7 @@ import { version } from "../../package.json";
 import { registerSkills, skillInstructions } from "./mcp-skills.ts";
 import { readSkillBundle } from "../skills.ts";
 import { liveInbox, pollLiveFeedback } from "../live-feedback.ts";
+import { parseTarget } from "../variants/target.ts";
 import { claudeHistory } from "./claude-history.ts";
 import type { LiveInstruction } from "./server/preview.ts";
 import type { LiveClient, Sessions } from "./sessions.ts";
@@ -121,8 +122,12 @@ export function liveMcp(live: Sessions | undefined, client: LiveClient, channel 
 export function liveTools(channel: boolean) {
   return {
     live_open: {
-      description: channel ? "Open a private Slides, Canvas or Docs preview. The URL grants access to this session’s chat history and sends instructions here. Give it only to the requesting user." : "Open or reuse a local kumu file. Share the returned URL. Only Canvas accepts feedback. Slides and Docs open without chat. Slides can still publish to Google.",
+      description: channel ? "Open a private Slides, Canvas or Docs preview. The URL grants access to this session’s chat history and sends instructions here. Give it only to the requesting user." : "Open or reuse a local kumu file. Share the returned URL. Slides and Canvas accept feedback. Docs is preview only. Slides can still publish to Google.",
       inputSchema: z.strictObject({ file: z.string().min(1) }),
+    },
+    live_propose: {
+      description: "Show slide alternatives at a target such as p1.json#/body/0. Omit variants to generate alternatives.",
+      inputSchema: z.strictObject({ ...session, target: z.string().min(1), variants: z.array(z.unknown()).optional() }),
     },
     live_list: {
       description: "List previews attached to this connection.", inputSchema: z.strictObject({}),
@@ -131,7 +136,7 @@ export function liveTools(channel: boolean) {
       description: "Release this connection's preview. Other connected clients keep their preview.", inputSchema: z.strictObject(session),
     },
     live_wait: {
-      description: "Wait up to 50 seconds for Canvas feedback. Repeat after timeout. Call live_ack after handling the instruction.",
+      description: "Wait up to 50 seconds for Slides or Canvas feedback. Repeat after timeout. Call live_ack after handling the instruction.",
       inputSchema: z.strictObject(session),
     },
     live_ack: {
@@ -169,10 +174,23 @@ function registerLiveTools(server: McpServer, live: Sessions, client: LiveClient
   }
   async function feedback(id: string, cancel: AbortSignal, ack?: string) {
     const { url, signal } = request(id, cancel);
-    if (!url.endsWith("/canvas")) throw new KumuError("Open Canvas to receive feedback.");
+    if (url.endsWith("/docs")) throw new KumuError("Open Slides or Canvas to receive feedback.");
     const { next, ...data } = await pollLiveFeedback(url, liveInbox(url), ack, signal) as Record<string, unknown>;
     return result(data);
   }
   if (!channel) server.registerTool("live_wait", tools.live_wait, ({ sessionId }, { signal }) => feedback(sessionId, signal));
   if (!channel) server.registerTool("live_ack", tools.live_ack, ({ sessionId, id }, { signal }) => feedback(sessionId, signal, id));
+  server.registerTool("live_propose", tools.live_propose, async ({ sessionId, target, variants }, extra) => {
+    const { url: address, file, signal } = request(sessionId, extra.signal);
+    const url = new URL(address);
+    if (!url.pathname.endsWith("/slides")) throw new KumuError("Open a slide deck to propose alternatives.");
+    const body = { ...parseTarget(file, target, client.cwd), variants };
+    const response = await fetch(new URL("/api" + url.pathname + "/proposals", url), {
+      signal, method: "POST", headers: { "content-type": "application/json", "X-Kumu-Language": "en" }, body: JSON.stringify(body),
+    });
+    const data = await response.json() as { error?: string };
+    signal.throwIfAborted();
+    if (!response.ok) throw new KumuError(data.error ?? "Cannot propose alternatives.");
+    return result(data);
+  });
 }

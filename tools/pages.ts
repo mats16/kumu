@@ -9,7 +9,7 @@ const raw = "https://raw.githubusercontent.com/mats16/kumu/main";
 const root = "dist/pages";
 const sections = [
   { en: "Get started", ja: "はじめに", pages: [
-    ["index", "Your first slide", "最初のスライド", "Create a local HTML deck from one file"],
+    ["index", "Your first slide", "最初のスライド", "Create a local JSON deck from two files"],
     ["tour", "Interactive tour", "スライドで見る使い方", "Choose a format and follow an example"],
     ["install", "Install and configure", "導入と設定", "Install the CLI and add skills to a coding agent"],
   ] },
@@ -37,7 +37,7 @@ for (const lang of ["en", "ja"] as const) {
   const byPath = new Map(pages.map(([id]) => [`${docs}/${id}.md`, id]));
   for (const path of new Bun.Glob(`${docs}/*.md`).scanSync(".")) assert(byPath.has(path), `Add ${path} to the Pages index`);
 
-  const deck = [`${docs}/tour/slides.html`, "--copyright", "© 2026 mats16"];
+  const deck = [`${docs}/tour/deck.json`, "--copyright", "© 2026 mats16"];
   await $`bun packages/cli/src/slides.ts lint ${deck}`;
   await $`bun packages/cli/src/slides.ts html ${deck} --out ${out}/deck`;
   const viewer = `${out}/deck/index.html`;
@@ -108,7 +108,7 @@ index += `\n## Optional\n\n- [Complete user guide](${site}llms-full.txt)\n`;
 await Bun.write(`${root}/llms.txt`, index);
 await Bun.write(`${root}/llms-full.txt`, full);
 
-assert(index.includes("kumu-slides/references/html-slides.md"));
+assert(index.includes("kumu-slides/references/components.md"));
 assert(!existsSync(`${root}/ja/llms.txt`) && !existsSync(`${root}/ja/llms-full.txt`));
 for (const out of [root, root + "/ja"]) {
   for (const [id] of pages) {

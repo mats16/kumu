@@ -12,7 +12,7 @@
       "id": "diagnose",
       "name": "最初に起きた問題を特定する",
       "depends_on": ["collect"],
-      "goal": "Group repeated causes across distinct runs. Consider an explicit user correction or a serious finding even once. Trace the first failure. Route mechanical checks, CSS, handoff, workflow and one-off preferences separately. Use recipes_list for headers and recipes_read only for relevant IDs. Check existing wording, contradictions, exceptions and past decisions. Do not revive a rejected intent without new evidence. Do not generalize customer details. Report no candidate if none is justified."
+      "goal": "Group repeated causes across distinct runs. Consider an explicit user correction or a serious finding even once. Trace the first failure. Route mechanical checks, themes, handoff, workflow and one-off preferences separately. Use recipes_list for headers and recipes_read only for relevant IDs. Check existing wording, contradictions, exceptions and past decisions. Do not revive a rejected intent without new evidence. Do not generalize customer details. Report no candidate if none is justified."
     },
     {
       "id": "propose",

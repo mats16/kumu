@@ -4,25 +4,18 @@
 
 [google/reference.ts](../packages/slides-google/src/google/reference.ts) fetches images and structure. [compare/reference.ts](../packages/slides-google/src/compare/reference.ts) reads saved data into the same `Reference`. In [compare/](../packages/slides-google/src/compare/), `compare.ts` coordinates rendering and reporting, `structure.ts` compares positions and sizes, `pixels.ts` handles pixels and `text-lines.ts` measures lines.
 
-For HTML sources, `--browser` measures Chrome rendering the intermediate SVG. The standalone viewer renders DOM instead. The [HTML calibration](rendering.md#direct-html-viewer-calibration-2026-12-16) and [tuning skill](../.agents/skills/tune-svg-google/SKILL.md) cover separate comparisons of DOM, encoded WebP and Google images.
-
 ## Reproduce a comparison
 
 ```sh
-# Use the same slides.html, CSS and brand settings used to build the presentation.
-kumu compare slides.html --presentation "$PID" --size medium --out cmp
-# Reuse its saved thumbnails and optional presentation.json offline.
-kumu compare slides.html --google cmp/google/medium --out cmp
-# Draw the same SVG in headless Chrome.
-kumu compare slides.html --google cmp/google/medium --out cmp --browser "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+B=(--copyright "© Example" --company Example --assets ../assets)
+# Cache images and geometry in cmp/google/medium until the deck revision changes.
+kumu compare fixtures/parity/deck.json --presentation <deck-id> --size medium --out cmp "${B[@]}"
+# Reuse saved thumbnails (p-NN.png or p-NN.webp) and optional presentation.json offline.
+kumu compare fixtures/parity/deck.json --google fixtures/compare/parity/medium --out cmp "${B[@]}"
+# Also draw the same SVG in headless Chrome.
+kumu compare … --browser "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 # Measure line breaks, positions, scale and non-text pixels at large size only.
-kumu compare slides.html --presentation "$PID" --size large --text --out cmp
-```
-
-For saved JSON calibration specimens, use the internal comparison tool. It loads the matching theme and assets from [compare_samples.ts](../tools/compare_samples.ts) and reads the saved Google images offline.
-
-```sh
-bun packages/slides-google/tools/compare_pages.ts parity --pages 4 --out tmp/cmp
+kumu compare fixtures/parity/deck.json --google fixtures/compare/parity/large --text --out cmp "${B[@]}"
 ```
 
 Each page on stdout has `pixels` and `structure`. `pixels.gslides` compares Google with resvg. `--browser` adds `pixels.browser` for Chrome vs resvg on the same SVG and `drift` for the largest line width difference between Chrome and the engine in pt. `--out` writes `compare-p-NN.webp` with Google, local, optional browser and a faded Google image with differing Google/resvg pixels in red. The prefix protects `p-NN.webp` references even in the same directory.
@@ -33,7 +26,7 @@ Cache hits require the same deck, revision and size. Fetch only missing pages. F
 
 Viewer tokens need `https://www.googleapis.com/auth/drive.metadata.readonly` or a broader Drive scope alongside Slides read access to read Drive versions. Standard ADC setup includes Drive access.
 
-Both `--presentation` and `--google` compile the local HTML with its source theme. The reference supplies the images and geometry.
+`--presentation` uses an explicit source theme first. If the source omits the theme, it uses the destination marker. Component rules require the local stylesheet. `--google` uses the source theme, defaulting to navy. Specify white or blue explicitly for those references.
 
 ## Interpreting reports
 
@@ -148,7 +141,7 @@ The original Google images came from copies of `template <theme> --from-base` on
 | `parity` | `fixtures/parity/deck.json` (21 pages) | navy |
 | `samples` | `fixtures/samples/deck.json` (22 pages) | navy |
 | `parity-white` and `parity-blue` | `fixtures/parity/deck_themes.json` (8 pages, no explicit theme) | white and blue |
-| `parity-layouts` | `fixtures/parity/deck_layouts.json` (10 pages covering layouts, footer, areas, backgrounds and fit) | `fixtures/parity/themes/layouts.json` |
+| `parity-layouts` | `fixtures/parity/deck_layouts.json` (10 pages covering layouts, footer, areas, backgrounds and fit) | `fixtures/parity/themes/layouts.css` |
 | `badges` | `fixtures/parity/deck_badges.json` (3 pages with top-right badges on a body page, cover and spotlight) | navy |
 | `element-badges` and `element-badges-sharp` | `fixtures/parity/deck_element_badges.json` (4 pages each covering badges, image areas, spotlight and contain) | navy |
 

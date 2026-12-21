@@ -1,3 +1,4 @@
+import { cssFixture } from "../../../tools/css-fixture.ts";
 // spotlight（元のページを組み、強調する部品のほかを半透明の灰色で覆うページ）。
 import { afterAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +16,7 @@ import { BUILTIN } from "@kumu/elements/layouts";
 
 const dir = mkdtempSync(join(tmpdir(), "kumu-spotlight-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
-const w = (f: string, o: object) => writeFileSync(join(dir, f), JSON.stringify({ apiVersion: "slides/v1", ...o }));
+const w = (f: string, o: object) => writeFileSync(join(dir, f), f.endsWith(".css") ? cssFixture(o) : JSON.stringify({ apiVersion: "slides/v1", ...o }));
 w("base.json", { kind: "page", title: "取り込みを 1 本にする", speakerNotes: "元のノート", body: [{ type: "row", items: [
   { type: "card", id: "a", title: "取り込む", text: "そのまま残す" },
   { type: "card", id: "b", title: "整える", text: "型をそろえる" }] }] });
@@ -162,7 +163,7 @@ test("説明の枠は、左右が半分の版面でも本文の幅に収める",
 });
 
 test("本文が短い版面でも、説明は本文の下の領域の文字をよけてページの空きへ置く。フッターもよける", async () => {
-  w("short-theme.json", { kind: "theme", pageLayouts: { page: { body: { h: 1 }, areas: { label: { x: 3, y: 2.92, w: 7, h: 0.5 } } } },
+  w("short-theme.css", { kind: "theme", pageLayouts: { page: { body: { h: 1 }, areas: { label: { x: 3, y: 2.92, w: 7, h: 0.5 } } } },
     footer: { copyright: { x: 3, y: 3.7, w: 7 } } });
   w("short-spot.json", { kind: "page", type: "spotlight", base: "short.json", focus: ["b"], text: "ここを見る" });
   const positions: number[] = [];
@@ -183,7 +184,7 @@ test("本文が短い版面でも、説明は本文の下の領域の文字を�
 });
 
 test("先頭のページでは消すページ番号の枠を避けず、後のページでは避ける", async () => {
-  w("number-theme.json", { kind: "theme", footer: { pageNumber: { x: 3, y: 2.92, w: 7 } } });
+  w("number-theme.css", { kind: "theme", footer: { pageNumber: { x: 3, y: 2.92, w: 7 } } });
   w("number-base.json", { kind: "page", title: "元のページ", body: [{ type: "frame", h: 0.5, items: [{ type: "tag", id: "b", text: "強調", x: 4.4, y: 0, w: 3, h: 0.5 }] }] });
   w("number-spot.json", { kind: "page", type: "spotlight", base: "number-base.json", focus: ["b"], text: "ここを見る" });
   const positions: number[] = [];
@@ -205,7 +206,7 @@ test("説明は本文の外の結論・出典や、表紙・扉のタイトル�
   expect(t.warnings.filter((m) => m.includes("spotlight"))).toEqual([]);
   for (const page of [{ type: "cover", title: "表紙の見出し".repeat(3), kicker: "表紙" }, { type: "divider", title: "扉の見出し".repeat(3), num: "01" }]) {
     w("field.json", { kind: "page", ...page, areas: { focus: [{ type: "tag", id: "b", text: "強調", w: 3, h: 0.6 }] } });
-    w("fields-theme.json", { kind: "theme", pageLayouts: { field: { extends: page.type, areas: { focus: { x: 2, y: page.type === "cover" ? 1.3 : 2.1, w: 3, h: 0.6 } } } }, [page.type]: [{ pageLayout: "field" }] });
+    w("fields-theme.css", { kind: "theme", pageLayouts: { field: { extends: page.type, areas: { focus: { x: 2, y: page.type === "cover" ? 1.3 : 2.1, w: 3, h: 0.6 } } } }, [page.type]: [{ pageLayout: "field" }] });
     w("field-spot.json", { kind: "page", type: "spotlight", base: "field.json", focus: ["b"], text: "ここを見る" });
     const { deck: d } = await loadDeck(join(dir, "field-spot.json"), { copyright: "", themeName: "fields-theme", themeDirs: [dir] });
     const caption = d.reqs.find((r: any) => r.insertText?.text === "ここを見る") as any;

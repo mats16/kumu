@@ -85,7 +85,7 @@ test("author の設定値は項目ごとに引数と環境変数を優先し、�
   expect(readConfig(env).errors[0]!.message).toMatch(/\/author\/nme.*Use name/);
   writeFileSync(path, '{"author":{"role":12}}');
   expect(resolveSettings(args(), ["--company"], env).errors).toEqual([]);
-  expect(cli(["requests", "fixtures/html/example.html"], env).stderr).toContain("/author/role");
+  expect(cli(["requests", "fixtures/samples/cover.json"], env).stderr).toContain("/author/role");
 });
 
 test("会社名だけで著作権表示を生成し、指定した表示とテーマの設定を優先する", async () => {
@@ -94,8 +94,8 @@ test("会社名だけで著作権表示を生成し、指定した表示とテ�
   expect(await notice({})).toBe("");
   expect(await notice({ company: "Acme" })).toBe("© 2026 Acme All rights reserved.");
   expect(await notice({ company: "Acme", copyright: "指定" })).toBe("指定");
-  expect(await notice({ company: "Acme", theme: { company: "別名" } })).toBe("© 2026 別名 All rights reserved.");
-  expect(await notice({ company: "Acme", copyright: "指定", theme: { copyright: "固定" } })).toBe("固定");
+  expect(await notice({ company: "Acme", theme: ':root { --company: "別名" }' })).toBe("© 2026 別名 All rights reserved.");
+  expect(await notice({ company: "Acme", copyright: "指定", theme: ':root { --copyright: "固定" }' })).toBe("固定");
 });
 
 test("ファイルがなくても既定値で動き、環境変数と引数は配列ごと置き換える", () => {
@@ -149,15 +149,15 @@ test("配列に文字列は渡せず、近いキーと構文位置を示す", ()
 
 test("設定を使わないコマンドと help は壊れたファイルを読まない", () => {
   const { env, path } = setup(); writeFileSync(path, "broken");
-  for (const argv of [["--help"], ["schema", "docs", "--brief"], ["pages", "fixtures/html/example.html"]]) {
+  for (const argv of [["--help"], ["schema", "docs", "--brief"], ["pages", "skills/kumu-slides/examples/minimal/deck.json"]]) {
     expect(cli(argv, env).status).toBe(0);
   }
-  expect(cli(["lint", "fixtures/html/example.html", "--brief"], env).stderr).toContain("JSON");
+  expect(cli(["schema", "--brief"], env).stderr).toContain("JSON");
 });
 
 test("Slides と Docs が同じ設定解決を使い、使わないキーの値は検査しない", () => {
   const { env } = setup({ composer: "sharp", docs: { lang: null } });
-  const slides = cli(["lint", "fixtures/html/example.html", "--brief"], env);
+  const slides = cli(["schema", "--brief"], env);
   expect(slides.status).toBe(0);
   const docs = cli(["themes"], env);
   expect(docs.status).toBe(0);
@@ -274,7 +274,7 @@ test("書体の保存先は設定できず、CLI の --fonts も受け取らな�
   const { env, path } = setup({ fonts: "./fonts" });
   expect(readConfig(env).errors[0]!.origin?.pointer).toBe("/fonts");
   writeFileSync(path, "{}");
-  for (const argv of [["render", "fixtures/html/example.html"], ["render", "skills/kumu-docs/examples/doc.md"], ["doctor"]]) {
+  for (const argv of [["render", "skills/kumu-slides/examples/minimal/deck.json"], ["render", "skills/kumu-docs/examples/doc.md"], ["doctor"]]) {
     const result = cli([...argv, "--fonts", "/unused"], env);
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("--fonts");
@@ -302,13 +302,13 @@ test("テーマと素材は引数・環境変数・固定先の順に連結し�
 test("CLI は既定のテーマを探し、Slides・Canvas・Docs で同じ画像を使える", async () => {
   const { env, home, dir } = setup();
   mkdirSync(join(home, "theme")); mkdirSync(join(home, "assets", "acme"), { recursive: true });
-  writeFileSync(join(home, "theme", "brand.json"), readFileSync("packages/elements/themes/navy.json", "utf8"));
-  const logo = readFileSync("skills/kumu-slides-composers/examples/gallery/assets/logo.png");
+  writeFileSync(join(home, "theme", "brand.css"), readFileSync("packages/slides-core/themes/navy.css", "utf8"));
+  const logo = readFileSync("skills/kumu-slides/examples/gallery/assets/logo.png");
   writeFileSync(join(home, "assets", "acme", "logo-color.png"), logo);
   const image = { type: "image", src: "asset:acme/logo-color.png", alt: "Acme logo", w: 2 };
-  const deck = join(dir, "slides.html");
-  writeFileSync(join(dir, "logo.png"), logo);
-  writeFileSync(deck, '<section data-slide id="a"><img src="logo.png" style="position:absolute;left:64px;top:80px;width:120px;height:120px"></section>');
+  const deck = join(dir, "deck.json");
+  writeFileSync(deck, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "既定", theme_name: "brand", pages: ["p.json"] }));
+  writeFileSync(join(dir, "p.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "素材", body: [image] }));
   await fetchFonts(join(home, "cache/fonts"));
   const slide = cli(["requests", deck, "--theme-dir", dir, "--assets", "missing"], { ...env, KUMU_THEME_DIR: dir, KUMU_ASSETS: "also-missing" });
   expect(slide.status, slide.stderr).toBe(0);
@@ -356,8 +356,7 @@ test("compare のブラウザー比較は CLI オプションだけで追加す�
   await fetchFonts(join(home, "cache/fonts"));
   const missingBrowser = join(dir, "missing-chrome");
   env.KUMU_BROWSER = missingBrowser;
-  writeFileSync(join(dir, "p-01.png"), readFileSync("fixtures/compare/parity/medium/p-01.png"));
-  const base = ["compare", "fixtures/html/example.html", "--pages", "1", "--google", dir, "--out", join(dir, "compare"), "--copyright", "© Example", "--company", "Example", "--assets", resolve("fixtures/assets")];
+  const base = ["compare", "fixtures/parity/deck.json", "--pages", "3", "--google", "fixtures/compare/parity/medium", "--out", join(dir, "compare"), "--copyright", "© Example", "--company", "Example", "--assets", resolve("fixtures/assets")];
   const without = cli(base, env);
   expect(without.status, without.stderr).toBe(0);
   const report = JSON.parse(without.stdout)[0];

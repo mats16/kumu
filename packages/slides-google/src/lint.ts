@@ -34,7 +34,7 @@ export async function lint(p: Dict, o: LintOptions = {}, matched = o.local ? loc
     const targets = o.local && sourcePage
       ? [...matched].filter(([, [, source]]) => source === sourcePage).map(([page]) => page) : [sourcePage];
     for (const page of targets.length ? targets : [0]) {
-      hit(w.rule ?? "build/warning", page, w.message);
+      hit("build/warning", page, w.message);
       if (w.origin) out.at(-1)!.origin = w.origin;
       if (w.where) out.at(-1)!.where = w.where;
       if (o.local && sourcePage) out.at(-1)!.sourcePage = sourcePage;
@@ -61,7 +61,7 @@ export async function lint(p: Dict, o: LintOptions = {}, matched = o.local ? loc
     }
     const { nums, hasSrc, referenceText, pageLinks } = elements;
     if (nums.length && !hasSrc) hit("ref/no-citation", i, `Number without a source: "${cut(nums[0]![0], 30)}". Add the source to the page's citation`, nums[0]![1]);
-    const referenceFindings = reference ? lintReferences(reference, referenceText.join("\n"), { external: o.external, today: o.today, bind: reference.origin && "range" in reference.origin ? "slide data-facts" : undefined, links: pageLinks }) : [];
+    const referenceFindings = reference ? lintReferences(reference, referenceText.join("\n"), { external: o.external, today: o.today, links: pageLinks }) : [];
     if (!reference && o.external) referenceFindings.push(...lintNonpublicLinks(referenceScopes, pageLinks));
     for (const d of referenceFindings) {
       hit(`ref/${d.rule}`, i, d.message);

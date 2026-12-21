@@ -1,3 +1,4 @@
+import { cssFixture } from "../../../tools/css-fixture.ts";
 import { expect, test } from "bun:test";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -92,8 +93,8 @@ test("ブラウザー向けの compileDeck は node:・Google・wasm・lint を�
     if (page.type !== "cover") expect([renderedImage.fit, typeof renderedImage.aspectRatio]).toEqual(["cover", "number"]);
   }
   for (const compile of [web.compileDeck, compileDeck]) for (const name of ["hero", "hero-image", "1"]) {
-    const theme = "/virtual/areas.json";
-    const files = { [theme]: JSON.stringify({ apiVersion: "slides/v1", kind: "theme", pageLayouts: { page: { areas: { [name]: { x: 1, y: 2, w: 4, h: 0.5 } } } } }) };
+    const theme = "/virtual/areas.css";
+    const files = { [theme]: cssFixture({ apiVersion: "slides/v1", kind: "theme", pageLayouts: { page: { areas: { [name]: { x: 1, y: 2, w: 4, h: 0.5 } } } } }) };
     const opts = { ...B, themeName: "areas", themeDirs: [dirname(theme)], files };
     const page = { title: "領域の場所", areas: { [name]: [{ type: "text", text: "領域", h: 1 }] } };
     const c = await compile(page, opts);
@@ -103,10 +104,10 @@ test("ブラウザー向けの compileDeck は node:・Google・wasm・lint を�
     expect(bad.scene).toBeNull();
     expect(bad.diagnostics[0]!.path).toBe(`/areas/${name}/0/text`);
   }
-  for (const selection of [{ theme_name: "acme" }, { theme_file: "./themes/acme.json" }, { theme: { colors: { ACCENT: "123ABC" } } }]) {
+  for (const selection of [{ theme_name: "acme" }, { theme_file: "./themes/acme.css" }, { theme: ":root { --accent: #123ABC }" }]) {
     const source = { apiVersion: "slides/v1", kind: "deck", name: "テーマ", ...selection, pages: ["p.json"] };
     const files = { "/v/deck.json": JSON.stringify(source), "/v/p.json": JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "本文" }),
-      "/v/themes/acme.json": JSON.stringify({ apiVersion: "slides/v1", kind: "theme", colors: { ACCENT: "123ABC" } }) };
+      "/v/themes/acme.css": cssFixture({ apiVersion: "slides/v1", kind: "theme", colors: { ACCENT: "123ABC" } }) };
     const options = { ...B, files, themeDirs: ["/v/themes"] };
     const result = await web.compileDeck("/v/deck.json", options);
     expect(result.scene?.themeName).toBe("theme" in selection ? "inline" : "acme");
@@ -238,7 +239,7 @@ test("先頭の JSON・参照したページ・テーマが壊れていても、
     expect(c.diagnostics).toMatchObject([{ rule: "build/spec-error", file: resolve("bad.json"), path: "" }]);
   }
   const badOptions: Partial<CompileOptions>[] = [
-    { themeName: "bad", themeDirs: ["."], files: { "bad.json": "{" } },
+    { themeName: "bad", themeDirs: ["."], files: { "bad.css": "{" } },
   ];
   for (const o of badOptions) {
     const c = await compileDeck({ title: "本文", body: [] }, { ...B, ...o });
@@ -285,8 +286,8 @@ test("読めないファイルの名前は、JSON を読める前でも文字か
     const child = await compileDeck({ name: "参照", pages: [file] }, { ...B, files });
     expect(child.diagnostics).toMatchObject([{ rule: "build/spec-error", file: resolve(file), path: "" }]);
   }
-  const theme = await compileDeck({ title: "本文", body: [] }, { ...B, themeName: "bad", themeDirs: ["配色（改）"], files: { "配色（改）/bad.json": "{" } });
-  expect(theme.diagnostics).toMatchObject([{ file: resolve("配色（改）/bad.json"), path: "" }]);
+  const theme = await compileDeck({ title: "本文", body: [] }, { ...B, themeName: "bad", themeDirs: ["配色（改）"], files: { "配色（改）/bad.css": "{" } });
+  expect(theme.diagnostics).toMatchObject([{ file: resolve("配色（改）/bad.css"), path: "" }]);
 });
 
 test("場所を文中に書かない警告と同じ文の警告も、ブラウザーと CLI HTML で発生元を保つ", async () => {

@@ -90,8 +90,8 @@ test("棒グラフ・リストの項目が組む図形は、その項目の JSON
   ] }) };
   const c = await compileDeck("/deck/p1.json", { copyright: "c", logWarnings: false, files });
   const pointers = new Set<string>();
-  const walk = (n: { origin?: { pointer?: string }; children?: readonly unknown[] }): void => {
-    if (n.origin?.pointer !== undefined) pointers.add(n.origin.pointer);
+  const walk = (n: { origin?: { pointer: string }; children?: readonly unknown[] }): void => {
+    if (n.origin) pointers.add(n.origin.pointer);
     for (const k of n.children ?? []) walk(k as typeof n);
   };
   for (const n of c.scene!.pages[0]!.nodes) walk(n);
@@ -115,7 +115,7 @@ test("置き終えてからの処理（矢印のつなぎ・番号と札・重�
     { type: "arrow", from: "a", to: "b", label: "continue", num: 1 },
   ] }]);
   const texts = new Map<string, string | undefined>();
-  const walk = (n: { kind: string; origin?: { pointer?: string }; children?: readonly unknown[]; paragraphs?: { runs: { text: string }[] }[] }): void => {
+  const walk = (n: { kind: string; origin?: { pointer: string }; children?: readonly unknown[]; paragraphs?: { runs: { text: string }[] }[] }): void => {
     if (n.kind === "text") texts.set(n.paragraphs!.map((p) => p.runs.map((r) => r.text).join("")).join(""), n.origin?.pointer);
     for (const k of n.children ?? []) walk(k as typeof n);
   };

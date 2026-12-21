@@ -76,6 +76,21 @@ test("明るい CSS 背景の役割にかかわらず本文とリストの色を
   }
 });
 
+test("CSS で大きくした見出しとリードが次の文字に重ならない", () => {
+  const input = [{ title: "題", lead: "要点", body: [{ type: "text", text: "本文" }] },
+    { type: "cover", title: "表紙\n二行目", subtitle: "副題" }, { type: "divider", num: "1", title: "扉", subtitle: "副題" }];
+  const theme = "page > title { font-size: 48pt } cover > title, divider > title, page > lead { font-size: 96pt }";
+  const { pages } = compileToSceneDetailed(input, { theme, logWarnings: false }).scene;
+  for (const page of pages) {
+    const fields = page.nodes.filter(node => node.kind === "text").filter(node => node.paragraphs[0]!.runs[0]!.text !== "1");
+    expect(fields.length).toBeGreaterThanOrEqual(2);
+    for (const [index, field] of fields.slice(0, -1).entries()) {
+      const height = field.paragraphs.reduce((sum, para) => sum + para.runs[0]!.fontSize * 1.2 * para.lineSpacing / 100, 0);
+      expect(field.rect.y + height).toBeLessThan(fields[index + 1]!.rect.y);
+    }
+  }
+});
+
 test("巨大な見出しの指定でも幅に収まるサイズを計算できる", () => {
   const { scene } = compileToSceneDetailed({ title: "見出しの文字サイズを確認する" }, { theme: "page > title { font-size: 10000000000000000pt }", logWarnings: false });
   const size = runs(scene.pages[0]!.nodes)[0]!.fontSize;

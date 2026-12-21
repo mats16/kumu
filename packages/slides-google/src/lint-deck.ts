@@ -25,7 +25,8 @@ export async function lintDeck(loaded: LoadedDeck, options: DeckLintOptions) {
   const { deck } = loaded;
   const { google, targetTheme, copyright, metrics, today, external } = options;
   const presentation = presentationOf(loaded);
-  const hashes = google && targetTheme ? indexPageRequests(deck, resolveBuild(deck, google, targetTheme).reqs).hashes : {};
+  const requests = google && targetTheme ? resolveBuild(deck, google, targetTheme).reqs : loaded.requests;
+  const hashes = google ? indexPageRequests(deck, requests).hashes : {};
   const local = google ? { deck: presentation, hashes, pageNames: deck.pageNames } : undefined;
   const matched = google && local ? localPages(google, local) : undefined;
   const findings = await lint(google ?? presentation, {

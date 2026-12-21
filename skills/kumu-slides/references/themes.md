@@ -10,7 +10,9 @@ Use at most one of these settings. File and inline themes need no search path.
 - `"theme_name": "forest"` finds `forest.css`. Names use letters, digits, hyphens and underscores; `inline` is reserved. The first match wins: `--theme-dir` folders, `KUMU_THEME_DIR` folders, `$KUMU_HOME/theme`, then the built-ins `blue`, `navy` and `white`. The default is `navy`. Repeat the flag for multiple folders, relative to the working directory. The SDK uses only `themeDirs` and its supplied file system.
 - `"theme": ":root { --accent: #007958; }"` embeds a CSS string for one deck. Use `theme`, `themeFile` or `themeName` in SDK options to override the deck. The outer deck controls nested pages.
 
-Google stores master values, not CSS selectors. Keep the stylesheet with the deck. When the saved marker requires component rules, restoring from the marker alone fails. Check `kumu plan deck.json` before applying changes; changing layouts can rebuild pages and detach comments.
+Google stores master values, not CSS selectors. Keep the stylesheet with the deck. When you omit the theme in `deck.json`, CLI `plan` and `apply` prefer a matching local stylesheet, then the saved master palette, then a same-named built-in. When the saved marker requires component rules, restoring from the marker alone fails. Check `kumu plan deck.json` before applying changes; changing layouts can rebuild pages and detach comments.
+
+CSS font sizes for page, cover and divider titles and page leads are upper bounds. Kumu reduces them to fit the fixed header frames and reports a warning. Shorten the text if the result is too small.
 
 ## External theme file
 

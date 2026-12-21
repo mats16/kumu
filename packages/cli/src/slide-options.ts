@@ -9,7 +9,7 @@ import { nodeFs } from "@kumu/core/fs-node";
 import type { Composer } from "@kumu/elements/composer";
 import { SIZES, type Size } from "@kumu/render/raster";
 import { checkThemeSelection } from "@kumu/elements/spec/schema";
-import { checkSavedCss, deckTheme, resolveDeckTheme } from "@kumu/slides-core/theme";
+import { checkSavedCss, deckTheme, resolveDeckTheme, scheme } from "@kumu/slides-core/theme";
 import { findSlideTheme } from "@kumu/slides-core/css/theme";
 import { themeSelection, type Dict } from "@kumu/elements/theme";
 import { COMMANDS, checkCommand } from "./commands.ts";
@@ -94,8 +94,9 @@ export function targetThemeOptions(a: SlideArgs, p: Dict, file: string, data: Di
   const options = slideLoadOptions(a);
   // 指定省略か保存済みと同名なら、手元にない定義を Google の値から読む。
   const named = !Object.hasOwn(input, "theme") && !Object.hasOwn(input, "theme_file");
-  const fallback = named && (!explicit || name === mark) && (name === undefined || typeof name === "string" && (
-    name === "inline" && !explicit || name !== "inline" && /^[A-Za-z0-9_-]+$/.test(name) && !findSlideTheme(name, options.themeDirs, fs)));
+  const lookup = named && (!explicit || name === mark) && typeof name === "string" && name !== "inline" && /^[A-Za-z0-9_-]+$/.test(name);
+  const found = lookup ? findSlideTheme(name, options.themeDirs, fs) : undefined;
+  const fallback = explicit ? lookup && !found : !found || (!found.file && Object.keys(scheme(p)).length > 0);
   if (fallback) options.themeFromDeck = { masters: p.masters, layouts: p.layouts };
   const resolved = resolveDeckTheme(input, { ...options, deckFile, fs, origin });
   checkSavedCss(p, want, resolved.file);

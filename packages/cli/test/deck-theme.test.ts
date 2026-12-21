@@ -90,6 +90,24 @@ for (const marker of ["navy", "inline", null]) test(`保存済みテーマ ${mar
   }
 });
 
+test("テーマ省略時は同名の組み込みより保存済みの配色を優先し、明示指定と手元の CSS は反映する", async () => {
+  delete process.env.KUMU_THEME_DIR;
+  const folder = join(dir, "saved-palette"), file = join(folder, "deck.json");
+  mkdirSync(folder);
+  write(join(folder, "p.json"), page);
+  const remote = { ...themePages("navy", { ACCENT: "0A7060" }), slides: [] };
+  const client = new GoogleClient({ token: "t", fetch: async (_, init) => {
+    expect(init.method ?? "GET").toBe("GET");
+    return Response.json(remote);
+  } });
+  write(file, deck({ theme_name: "navy" }));
+  expect((await cli(["plan", file], client)).theme).toContain("ACCENT");
+  write(file, deck());
+  expect((await cli(["plan", file], client)).theme).toEqual([]);
+  writeFileSync(join(folder, "navy.css"), ":root { --accent: #123456 }");
+  expect((await cli(["plan", file, "--theme-dir", folder], client)).theme).toContain("ACCENT");
+});
+
 test("保存時の部品 CSS を同名の組み込みテーマで代用せず、ファイルの復元後は再試行できる", async () => {
   const folder = join(dir, "shadowed"), file = join(folder, "deck.json");
   mkdirSync(folder);

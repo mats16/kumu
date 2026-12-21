@@ -15,7 +15,7 @@ import { BUILTIN, footerFrames, PAGE_W, snap, type Block, type LayoutDefs, type 
 import {
   BADGE_CLEAR, BADGE_PT, COVER_TITLE_GAP, LEAD_AT, SECTION_SUB_GAP, SECTION_TITLE_GAP, TITLE_GAP, badgeBoxes, KICKER_TAB_PT, kickerCornerBoxes, pageLayoutOf, type BadgePlacement, type KickerSpec,
 } from "./page-layout.ts";
-import { bandH } from "../measure.ts";
+import { bandH, specTextW } from "../measure.ts";
 import type { DeckSuppressionItem } from "../spec/compose-deck.ts";
 import type { ResolvedPage, SpecDeck } from "../spec/layout-page.ts";
 import { draw, type DrawCall, type TextOptions } from "../spec/draw.ts";
@@ -233,6 +233,28 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
     try { return this.text(sid, kw); } finally { this.at = at; this.currentOrigin = prevOrigin; }
   }
 
+  private headerText(sid: string, field: "title" | "lead", style: PageStyle["title"] | undefined, frame: TextOptions & { parts: string; size: number }, minDefaultSize?: number) {
+    const { parts, w, h } = frame;
+    const requested = style?.size ?? frame.size, bold = style?.bold ?? frame.bold ?? false;
+    const metrics = this.theme.metrics, avail = w - 2 * INSET;
+    let size = requested;
+    if (style?.size !== undefined) {
+      const lines = parts.split(/[\n\v]/).length;
+      const spacing = frame.spacing ?? (lines > 1 ? 125 : 100);
+      const heightLimit = h * IN_PT / (lines * LINE * spacing / 100);
+      const widthLimit = avail / specTextW(parts, 1, false, bold, metrics);
+      size = Math.min(requested, heightLimit, widthLimit);
+      if (size >= 0.5 && size < requested) size = Math.floor(size * 2) / 2;
+    } else if (minDefaultSize !== undefined) {
+      const width = emWidth(parts, false, bold, undefined, metrics);
+      if (width > 0) size = Math.min(requested, Math.max(minDefaultSize, Math.floor(avail * IN_PT / width * 2) / 2));
+    }
+    const where = this.at ? `${this.at}.${field}` : null;
+    if (size < requested) this.warn(`Reduced ${field === "title" ? "heading" : "lead"} to ${size} pt: "${parts}"`, where, undefined, this.pageAt(field));
+    if (field === "lead" && estLines(parts, avail, size, false, bold, metrics) > 1) this.warn(`Lead may wrap onto a second line: "${parts}"`, where, undefined, this.pageAt(field));
+    this.fieldText(sid, field, { ...frame, ...style, size });
+  }
+
   page({ title, css, bg, lead = null, kicker = null, pageLayout = null, background = null, badges = null, badgePlacement = "slot" }: { title: string; css?: PageStyle; bg?: string; lead?: string | null; kicker?: string | KickerSpec | null; pageLayout?: string | null; background?: Background | null; badges?: Badge[] | null; badgePlacement?: BadgePlacement }): string {
     const metrics = this.theme.metrics;
     const t = pageLayoutOf(this.layoutDefs, pageLayout, "page").title, tw = t.w!;
@@ -272,18 +294,8 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
         this.warn(`Kicker "${text}" may wrap before the top-right badges (${Math.max(kw - 2 * INSET, 0).toFixed(2)} in available). Shorten it or use fewer badges.`, this.at ? `${this.at}.${field}` : null, undefined, obj ? this.pageAt("kicker", "text") : this.pageAt("kicker"));
       this.fieldText(sid, field, { x: t.x - INSET, y: t.y, w: Math.max(kw, 2 * INSET + 0.1), h: 0.26, parts: text, size: 11, color: accent, bold: true });
     }
-    const requested = css?.title.size ?? 24, bold = css?.title.bold ?? true;
-    const width = emWidth(title, false, bold, undefined, metrics);
-    const fit = width > 0 ? tw * 72 / width : requested;
-    const offset = requested % 0.5;
-    const fitted = Math.floor((fit - offset) * 2) / 2 + offset;
-    const sz = Math.min(requested, Math.max(18, fitted));
-    if (sz < requested) this.warn(`Reduced heading to ${sz} pt: "${title}"`, this.at ? `${this.at}.title` : null, undefined, this.pageAt("title"));
-    this.fieldText(sid, "title", { x: t.x - INSET, y: snap(t.y + TITLE_GAP), w: tw + 2 * INSET, h: 0.5, parts: title, size: sz, color: css?.title.color ?? head, bold });
-    if (lead) {
-      if (estLines(lead, tw, css?.lead.size ?? 12, false, css?.lead.bold ?? false, metrics) > 1) this.warn(`Lead may wrap onto a second line: "${lead}"`, this.at ? `${this.at}.lead` : null, undefined, this.pageAt("lead"));
-      this.fieldText(sid, "lead", { x: t.x - INSET, y: snap(t.y + LEAD_AT), w: tw + 2 * INSET, h: 0.34, parts: lead, size: 12, ...(dark ? { color: ink } : {}), ...css?.lead });
-    }
+    this.headerText(sid, "title", css?.title, { x: titleBox[0], y: titleBox[1], w: titleBox[2], h: titleBox[3], parts: title, size: 24, color: head, bold: true }, 18);
+    if (lead) this.headerText(sid, "lead", css?.lead, { x: t.x - INSET, y: snap(t.y + LEAD_AT), w: tw + 2 * INSET, h: 0.34, parts: lead, size: 12, ...(dark ? { color: ink } : {}) });
     return sid;
   }
 
@@ -294,7 +306,7 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
     const t = l.title, ty = snap(t.y + COVER_TITLE_GAP);
     this.fieldText(s, "kicker", { x: t.x - INSET, y: t.y, w: tw, h: 0.3, parts: kicker, size: 11, color: accent, bold: true });
     const lines = title.split("\n").length;
-    this.fieldText(s, "title", { x: t.x - INSET, y: ty, w: tw, h: 0.62 * lines, parts: title, size: 34, color: head, bold: true, spacing: 110, ...css?.title });
+    this.headerText(s, "title", css?.title, { x: t.x - INSET, y: ty, w: tw, h: 0.62 * lines, parts: title, size: 34, color: head, bold: true, spacing: 110 });
     if (sub) this.fieldText(s, "sub", { x: t.x - INSET, y: ty + 0.62 * lines + 0.23, w: tw, h: 0.4, parts: sub, size: 13, color: accent, bold: true });
     const at = (b: Block, field: "company" | "speaker") => ({ x: b.x - INSET, y: b.y, w: blockWidth(b, tw, `cover ${field}`, field) });
     const { name, role, company } = speaker ?? this.theme.author;
@@ -312,7 +324,7 @@ export class SceneBuilder extends ElementBuilder implements SpecDeck {
     this.addBadges(s, badges, badgePlacement);
     const t = l.title;
     this.fieldText(s, "num", { x: t.x - INSET, y: t.y, w: tw, h: 1.4, parts: num, size: 88, color: decor, bold: true });
-    this.fieldText(s, "title", { x: t.x - INSET, y: snap(t.y + SECTION_TITLE_GAP), w: tw, h: 0.6, parts: title, size: 30, color: head, bold: true, ...css?.title });
+    this.headerText(s, "title", css?.title, { x: t.x - INSET, y: snap(t.y + SECTION_TITLE_GAP), w: tw, h: 0.6, parts: title, size: 30, color: head, bold: true });
     if (sub) this.fieldText(s, "sub", { x: t.x - INSET, y: snap(t.y + SECTION_SUB_GAP), w: tw, h: 0.4, parts: sub, size: 12.5, color: accent, bold: true });
     return s;
   }

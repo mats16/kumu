@@ -28,6 +28,9 @@ export function collectSkills(skillsDir: string): EncodedSkillBundle {
   for (const name of dirs) {
     const files: Record<string, string> = {};
     walk(join(skillsDir, name), join(skillsDir, name), files);
+    if (name === "kumu-mode") {
+      files["agents/kumu-agent.md"] = readFileSync(join(skillsDir, "agents/kumu-agent.md")).toString("base64");
+    }
     out[name] = files;
   }
   return out;

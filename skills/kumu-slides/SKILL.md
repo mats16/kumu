@@ -1,10 +1,12 @@
 ---
 name: kumu-slides
 description: >-
-  Write slide decks as declarative JSON (slides/v1) with the kumu CLI - lint the JSON and look at every page rendered from SVG to WebP until it reads well. Separately, create or update a Google Slides deck from the finished deck.json and check the pages Google draws. Use when asked to make or revise slides or a presentation 「スライドを作って」「このページを直して」「見た目を確かめて」, when a folder has deck.json with "apiVersion": "slides/v1", when asked to put a finished deck on Google Slides 「Google Slides に公開して」「Google で組んで」「Google の見た目を確かめて」, when choosing or using an existing composer such as sharp, or when showing decks in a web page or app with @mats16/kumu/viewer 「Web ページにスライドを埋め込みたい」「ブラウザーで JSON から組みたい」. Creating or customizing reusable composer.ts rules belongs to kumu-slides-composers. Unbounded whiteboards and mind maps (canvas/v1) belong to kumu-canvas. Recording and checking the sources and claims behind a deck (refs.json) belongs to kumu-core.
+  Build and edit slides/v1 deck.json and page files, choose components, CSS themes and composers, preview variants, lint and render, embed viewers or publish to Google Slides when requested. For end-to-end planning use kumu-mode; for audience review use kumu-review.
 ---
 
 # Building slides from declarative JSON (kumu)
+
+For a new presentation start with [kumu-mode](../kumu-mode/SKILL.md). When called during production continue the selected playbook. Use [kumu-design](../kumu-design/SKILL.md) for composition decisions.
 
 Write structure and content in `slides/v1` JSON. Use [CSS themes](references/themes.md) for recurring visual rules, not HTML or a JSON theme object. Compare the [same pages with a custom theme](examples/css/deck.json) and [its CSS](examples/css/forest.css). Let the layout engine measure text and place components. Use a composer for structural expansion.
 

@@ -99,8 +99,8 @@ for (const section of sections) {
   }
 }
 index += "\n## Detailed references\n\n";
-for (const path of [...new Bun.Glob("skills/kumu-*/**/*.md").scanSync(".")].sort()) {
-  if (!path.endsWith("/SKILL.md") && !path.includes("/references/")) continue;
+for (const path of [...new Bun.Glob("skills/*/**/*.md").scanSync(".")].sort()) {
+  if (!path.endsWith("/SKILL.md") && !path.includes("/references/") && !path.startsWith("skills/kumu-mode/")) continue;
   const title = readFileSync(path, "utf8").match(/^# (.+)$/m)?.[1] ?? path;
   index += `- [${path.split("/")[1]} · ${title}](${raw}/${path})\n`;
 }
@@ -109,6 +109,8 @@ await Bun.write(`${root}/llms.txt`, index);
 await Bun.write(`${root}/llms-full.txt`, full);
 
 assert(index.includes("kumu-slides/references/components.md"));
+assert(index.includes("kumu-help/SKILL.md") && index.includes("setup-kumu/SKILL.md"));
+assert(index.includes("kumu-mode/playbooks/proposal.md") && index.includes("kumu-mode/production.md"));
 assert(!existsSync(`${root}/ja/llms.txt`) && !existsSync(`${root}/ja/llms-full.txt`));
 for (const out of [root, root + "/ja"]) {
   for (const [id] of pages) {

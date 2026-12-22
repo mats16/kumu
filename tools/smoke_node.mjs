@@ -139,7 +139,6 @@ import type { BuiltinElementJson } from "${entry}";
   assert.equal(search("search", "原稿検").matches[0].snippet, "原稿検索");
   assert.equal(search("index", "--status").files, 1);
   const skillsRes = JSON.parse(run("npx", ["--no-install", "kumu", "skills", "--out", join(d, "skills-out")]));
-  const examples = join(d, "skills-out/kumu-flow-builder/examples");
   const recipe = join(searchEnv.KUMU_HOME, "recipes", "brief");
   mkdirSync(recipe, { recursive: true });
   writeFileSync(join(recipe, "RECIPE.md"), "---\ndescription: Present results\n---\nCheck denominators.");
@@ -147,12 +146,6 @@ import type { BuiltinElementJson } from "${entry}";
   assert.equal(menu.items[0].id, "user/brief");
   assert.ok(!("body" in menu.items[0]));
   assert.equal(JSON.parse(run("npx", ["--no-install", "kumu", "recipes", "read", "user/brief"], { env: searchEnv })).body, "Check denominators.");
-  const workflows = join(searchEnv.KUMU_HOME, "workflows");
-  mkdirSync(workflows, { recursive: true });
-  for (const name of ["slides", "autonomous-deck", "release-notes"]) {
-    const file = name + ".workflow.json";
-    copyFileSync(join(examples, file), join(workflows, file));
-  }
   const mcp = new Client({ name: "node-smoke", version: "1" });
   try {
     await mcp.connect(new StdioClientTransport({ command: process.execPath, args: ["node_modules/@mats16/kumu/cli.js", "mcp"],
@@ -163,7 +156,7 @@ import type { BuiltinElementJson } from "${entry}";
       return JSON.parse(res.content[0].text);
     };
     assert.ok(!existsSync(join(searchEnv.KUMU_HOME, "state/live.json")));
-    for (const name of ["kumu-core", "kumu-slides"]) {
+    for (const name of ["kumu-mode", "kumu-arena", "kumu-prototype", "kumu-help", "setup-kumu", "kumu-core", "kumu-review", "kumu-slides"]) {
       const uri = `skill://kumu/${name}/SKILL.md`;
       assert.ok(mcp.getInstructions().includes(uri));
       assert.ok((await mcp.listResources()).resources.some(r => r.uri === uri));
@@ -172,45 +165,19 @@ import type { BuiltinElementJson } from "${entry}";
     }
     assert.equal((await mcp.readResource({ uri: "skill://kumu/kumu-slides/references/visual-review.md" })).contents[0].text,
       readFileSync(join(d, "skills-out/kumu-slides/references/visual-review.md"), "utf8"));
+    for (const path of ["worker.md", "agents/kumu-agent.md"]) {
+      const uri = `skill://kumu/kumu-mode/${path}`;
+      const installed = readFileSync(join(d, "skills-out/kumu-mode", path), "utf8");
+      assert.equal((await mcp.readResource({ uri })).contents[0].text, installed);
+      assert.equal(readFileSync(join(d, "node_modules/@mats16/kumu/skills", path === "worker.md" ? "kumu-mode" : "", path), "utf8"), installed);
+    }
     assert.deepEqual(await call("live_list", {}), []);
     assert.deepEqual(await call("recipes_list", {}), menu);
     assert.deepEqual(await call("feedback_stats", {}), { runs: 0, groups: [] });
     assert.deepEqual(JSON.parse(run("npx", ["--no-install", "kumu", "feedback", "list"], { env: searchEnv })),
       { observations: [], notes: [], proposals: [] });
     assert.equal((await call("recipes_read", { id: "user/brief" })).body, "Check denominators.");
-    assert.equal((await call("workflow_schema", {})).type, "object");
-    assert.deepEqual((await call("workflow_validate", { name: "slides" })).steps.find(s => s.id === "review").depends_on, ["render", "sources"]);
-    assert.deepEqual((await call("workflow_start", { runId: crypto.randomUUID(), name: "autonomous-deck" })).ready, ["prepare"]);
-    const args = { runId: crypto.randomUUID(), name: "release-notes" };
-    const { runId, ready } = await call("workflow_start", args);
-    assert.deepEqual(ready, ["draft", "issues"]);
-    assert.equal((await call("workflow_start", args)).reused, true);
-    const finish = async (step, status = "done") => {
-      const { attempt } = await call("journal_write_status", { status: "started", runId, step });
-      const receipt = await call("journal_write_status", { runId, step, attempt, status, text: status === "done" ? "Verified" : "Review?" });
-      assert.deepEqual(Object.keys(receipt).sort(), ["id", "next", "position"]);
-      return call("workflow_status", { runId });
-    };
-    const memo = await call("journal_write_note", { runId, body: "Context" });
-    const journal = await call("journal_read", { runId, kind: "note" });
-    assert.equal(journal.entries[0].id, memo.id);
-    await finish("draft");
-    await finish("issues");
-    await finish("check");
-    const waiting = await finish("review", "needs_input");
-    assert.equal(waiting.status, "needs_input");
-    await call("workflow_decide", { runId, step: "review", revision: waiting.revision, action: "answer", text: "Yes" });
-    const final = await finish("review");
-    assert.equal(final.status, "completed");
-    const reopened = await call("journal_write_status", { status: "started", runId, step: "draft", revision: final.revision, text: "Revise" });
-    const scope = { runId, step: "draft", attempt: reopened.attempt };
-    const { id } = await call("journal_write_dispatch", { ...scope, name: "Review", task: "Check the draft" });
-    await call("journal_write_dispatch_result", { ...scope, dispatchId: id, status: "done", text: "Checked" });
-    assert.equal((await call("journal_read", { runId, kind: "dispatch_result" })).entries[0].content.dispatchId, id);
-    await call("journal_write_status", { ...scope, status: "done", text: "Edited" });
-    const revised = await call("workflow_status", { runId });
-    assert.deepEqual(revised.ready, ["check"]);
-    assert.equal(revised.states.issues.status, "done");
+    assert.ok(!(await mcp.listTools()).tools.some(tool => /^(workflow|journal)_/.test(tool.name)));
     assert.ok(!existsSync(join(searchEnv.KUMU_HOME, "state/live.json")));
     writeFileSync(join(d, "preview.json"), JSON.stringify({ apiVersion: "slides/v1", kind: "page", title: "Preview" }));
     const preview = await call("live_open", { file: "preview.json" });
@@ -221,13 +188,11 @@ import type { BuiltinElementJson } from "${entry}";
     const state = join(searchEnv.KUMU_HOME, "state/live.json");
     if (existsSync(state)) process.kill(JSON.parse(readFileSync(state, "utf8")).pid);
   }
-  assert.deepEqual(skillsRes.skills, ["kumu-canvas", "kumu-core", "kumu-docs", "kumu-flow-builder", "kumu-recipes", "kumu-slides", "kumu-slides-composers"]);
-  assert.ok(files.includes("skills/kumu-flow-builder/SKILL.md"));
-  assert.ok(files.includes("skills/kumu-flow-builder/examples/deck-workflow.md"));
-  assert.ok(files.includes("skills/kumu-flow-builder/examples/research-to-delivery.md"));
-  for (const path of ["SKILL.md", "references/recipes.md", "references/feedback.md", "references/dreaming.md", "examples/dreaming.workflow.json"])
+  assert.deepEqual(skillsRes.skills, files.filter(path => /^skills\/[^/]+\/SKILL\.md$/.test(path)).map(path => path.split("/")[1]).sort());
+  assert.ok(files.includes("skills/kumu-mode/SKILL.md"));
+  assert.ok(files.includes("skills/kumu-mode/playbooks/proposal.md"));
+  for (const path of ["SKILL.md", "references/recipes.md", "references/feedback.md", "references/dreaming.md"])
     assert.ok(files.includes("skills/kumu-recipes/" + path));
-  assert.ok(files.includes("skills/kumu-flow-builder/references/comparing-workflows.md"));
   assert.ok(readdirSync(join(d, "skills-out/kumu-slides")).includes("SKILL.md"));
   // プラグインの定義通りに、同梱スクリプトからインストールした CLI を実行する。
   const plugin = join(d, "node_modules/@mats16/kumu/skills");

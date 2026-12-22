@@ -7,7 +7,6 @@ import type { SlidesState } from "../../server/slides.ts";
 import { pageFromHash, replacePageHash } from "@kumu/viewer/page-links";
 import { useRenderedPages } from "@kumu/viewer/use-rendered-pages";
 import { PublishButton } from "./Publish.tsx";
-import { WorkflowButton } from "../Workflows.tsx";
 import { SettingsButton } from "../settings.tsx";
 import { Chat, CHAT_ICON } from "../chat/Chat.tsx";
 import { Annotate } from "./Annotate.tsx";
@@ -112,7 +111,7 @@ export function SlidesApp({ input: source, title, canPublish, feedback, error, r
         <span class="live-brand">kumu</span>
         {!home && <Icon class="slides-mark" size={23} d={SERVICE_ICON.slides} />}
         {title}
-        <SettingsButton /><WorkflowButton />
+        <SettingsButton />
         {undoId && <Button class="live-undo" title={tr("Undo", "元に戻す")} onClick={() => void undo(undoId)}><Icon d="M9 5L4 10l5 5M4 10h10a6 6 0 0 1 6 6v3" /><span>{tr("Undo", "元に戻す (Undo)")}</span></Button>}
         <IconButton d={PAGE_ICON} label={tr("Page checks", "ページの点検")} aria-pressed={panel === "page"} onClick={() => setPanel(panel === "page" ? null : "page")} />
         {slideshow.controls}

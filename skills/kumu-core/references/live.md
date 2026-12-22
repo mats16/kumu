@@ -10,15 +10,13 @@
 }
 ```
 
-`kumu mcp` serves local workflow, recipe and feedback tools in its own process. Startup, discovery and these tools neither start nor connect to Live, so an older Live version cannot block them. `live_list` returns an empty list until this connection opens a preview.
+`kumu mcp` serves local recipe and feedback tools in its own process. Startup, discovery and these tools neither start nor connect to Live, so an older Live version cannot block them. `live_list` returns an empty list until this connection opens a preview.
 
 ## Read skills through MCP
 
-The server distributes bundled skills, including `kumu-core` and `kumu-slides`, as well as installed workflow skills. No local skill installation is required. Use `resources/list` for descriptions and `resources/read` for `skill://kumu/<name>/SKILL.md`. Clients supporting the MCP Skills extension can use `skills/list` and `skills/get` for frontmatter and file digests, then read the files through `resources/read`.
+The server distributes bundled skills, including `kumu-mode`, `kumu-core` and `kumu-slides`. No local skill installation is required. Use `resources/list` for descriptions and `resources/read` for `skill://kumu/<name>/SKILL.md`. Clients supporting the MCP Skills extension can use `skills/list` and `skills/get` for frontmatter and file digests, then read the files through `resources/read`.
 
 Resolve relative links against the resource URI. From `skill://kumu/kumu-slides/SKILL.md`, `references/visual-review.md` resolves to `skill://kumu/kumu-slides/references/visual-review.md`, and `../kumu-core/SKILL.md` resolves to `skill://kumu/kumu-core/SKILL.md`. Read these URIs through MCP rather than searching the filesystem. Text files retain their original content; images are returned as base64 blobs with their MIME type. To use an example locally, save its files and required assets in your working directory; the URI itself is not a local CLI input path.
-
-Bundled skill names are reserved in MCP discovery. A workflow with the same name remains callable through workflow tools but needs a different filename to appear as a skill.
 
 Explicit `kumu live` or MCP `live_open` starts or reuses the shared loopback server. Connections using the same `KUMU_HOME` (default `~/.kumu`) share that process and port. Each connection keeps its own working directory and build settings. The server inherits executable search paths and credentials from the first preview launch. Use separate homes for different accounts or trust boundaries. Close Live clients before using previews with a different version. A version mismatch fails the preview request; local MCP tools remain available. The server exits after 60 seconds without clients. A browser tab or an MCP connection that has never requested a preview does not keep it alive.
 
@@ -54,8 +52,6 @@ These descriptions cover ordinary MCP connections. In Channels mode, `live_open`
 - `live_list` returns this connection's open files, IDs and URLs. `live_close` takes `{sessionId}` and releases this connection's preview. A disconnect releases all its previews. Closing the last reference drops the in-memory queue, so finish pending feedback first.
 - `live_wait` takes `{sessionId}` and waits up to 50 seconds for a Slides or Canvas instruction. A timeout permits another wait. The feedback includes the user's prompt, imagePath, feedbackPath and baseHash. Check the source against baseHash before editing. `live_ack` takes `{sessionId,id}` after handling an instruction. Until acknowledged, the instruction can be delivered again. Use one receiver per shared preview.
 - `live_propose` takes `{sessionId,target,variants?}` for Slides. A target such as `p01.json#/body/0` identifies the element. Omitting variants generates alternatives. See [slide feedback](../../kumu-slides/references/live.md) for the variant format.
-
-The local MCP server manages [saved workflows](../../kumu-flow-builder/references/runs.md). Open Workflows from the picker or a preview to see progress and history, answer questions, allow retries or cancel an inactive run. Choose a run from the left list (a horizontal list on narrow screens). Expand **Run details** above the graph for the folder, description, run ID and revision. The side panel shows the latest events first. Expand a history row to read its report or note. Select a graph node to see its details, then close the details with × to return to history. The graph shows each step’s latest attempt and its delegated work on dotted branches. Select an assignment for its own details, timing and result. Times are elapsed while active and fixed after completion (mm:ss or h:mm:ss). Assignment timing starts at registration and ends at the result or interruption, so it includes waiting. Parallel times overlap. Select a step for elapsed time, last update and working notes. Use **Return step to ready** only after confirming all agents on that step have stopped. It invalidates the attempt and pending assignments but cannot stop edits.
 
 ## Direct connections
 

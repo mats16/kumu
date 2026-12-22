@@ -4,7 +4,6 @@ import { basename, join, relative, sep } from "node:path";
 import { KumuError } from "@kumu/core/errors";
 import { createInput, type NewInput } from "../../create-input.ts";
 import { createCatalog, type Material } from "../../search/catalog.ts";
-import { mountWorkflows } from "./workflows.ts";
 import { createLocalApp, errorStatus, sendShell } from "./app.ts";
 import { openInOs, type LocalServer } from "./listen.ts";
 
@@ -48,7 +47,6 @@ export function newInputs(dir: string): NewCandidate[] {
 export function pickInPage(server: LocalServer, candidates: (dir: string, query: string) => LiveCandidate[], root: string, open: boolean, show: (candidate: LiveCandidate, file: string, pickerUrl: () => string, previewPath: string) => Promise<void>): void {
   const base = new URL(server.url).pathname;
   const app = createLocalApp(() => server.port, server.refreshBrand, server.web);
-  mountWorkflows(app, server.web, directory);
   const active = new Map<string, { pickerUrl: string; ready: Promise<void> }>();
   function previewPath(item: LiveCandidate, file: string) {
     return item.kind + "/" + relative(root, file).split(sep).map(part => encodeURIComponent(part)).join("/");
@@ -123,8 +121,6 @@ export function pickInPage(server: LocalServer, candidates: (dir: string, query:
   app.get("/:kind{slides|canvas|docs}/*", async c => {
     const url = new URL(c.req.url);
     const parts = url.pathname.split("/").slice(2);
-    const workflows = parts.at(-1) === "workflows";
-    if (workflows) parts.pop();
     let names: string[];
     try { names = parts.map(decodeURIComponent); } catch { return c.notFound(); }
     if (names.some(name => !name || name.includes("/") || name.includes("\\") || name.startsWith("."))) return c.notFound();
@@ -133,10 +129,10 @@ export function pickInPage(server: LocalServer, candidates: (dir: string, query:
     const item = candidates(dir, "").find(item => !item.create && !item.incompatible && item.kind === c.req.param("kind") && item.file === file);
     if (!item) return c.notFound();
     const source = join(dir, item.file);
-    const key = previewPath(item, source) + (workflows ? "/workflows" : "");
+    const key = previewPath(item, source);
     if (url.pathname !== "/" + key) return c.redirect(base + key);
     await display(item, source, path);
-    return sendShell(c, server.web, item.title || "kumu live", workflows ? { workflows } : undefined);
+    return sendShell(c, server.web, item.title || "kumu live");
   });
   server.use(app);
   console.error(`${server.url} (open or create a file)`);

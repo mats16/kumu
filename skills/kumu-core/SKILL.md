@@ -1,12 +1,12 @@
 ---
 name: kumu-core
 description: >-
-  Research a question on its own, update earlier findings, or reuse evidence across kumu Canvas, Slides and Docs. Use for choosing information sources, recording or verifying sources and claims in refs.json (refs/v1), merging parallel research, finding earlier work with kumu search, saving and reusing external images, or carrying research from a board into slides or a document. Handles 「資料は作らずに調べて」「前の調査を更新して」「出典を控えて」「数字を出典と照らして」「前の資料を探して」「ロゴを使い回して」「調べながら図に整理して」. Board, page and document authoring belong to kumu-canvas, kumu-slides and kumu-docs.
+  Search earlier work, manage shared images, and record, verify or merge refs.json ledgers across Canvas, Slides and Docs. Use for 「前の資料を探して」「ロゴを使い回して」「出典を控えて」. For an investigation use kumu-research; for a slide claim audit use kumu-fact-check.
 ---
 
 # Research and shared images for kumu
 
-Research can start before a file exists and continue while you sketch a board. Images and evidence can each be reused independently.
+Use [kumu-research](../kumu-research/SKILL.md) to investigate a new question. Research can start before a file exists and continue while you sketch a board. Images and evidence can each be reused independently.
 
 | Task | What to read |
 |---|---|

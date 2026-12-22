@@ -63,6 +63,8 @@ Independent investigations may both use `F1`. With `--rename-conflicts`, the fir
 
 ## Research in parallel: one file per writer, then merge
 
+For each authorized researcher, use the [worker.md](../../kumu-mode/worker.md#every-delegation-including-re-delegation) first-read prefix with a resolved locator before the assignment.
+
 One ledger written by several agents at once loses edits and repeats IDs. Give each writer its own file and **assign each writer an ID prefix before they start** (`P-S1`, `P-F1` for one, `Q-S1` for another): a collision prevented costs nothing, a collision found at merge costs renaming IDs and every reference to them.
 
 ```sh

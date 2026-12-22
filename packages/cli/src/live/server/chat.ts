@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -10,7 +10,6 @@ import type { CanUseTool, EffortLevel, HookCallback, Options, SDKUserMessage } f
 import { KumuError } from "@kumu/core/errors";
 import { imageSize } from "@kumu/core/image";
 import { isDict } from "@kumu/elements/spec/schema";
-import { workflowsDir } from "../../workflow/run.ts";
 import { cliArgs } from "../../cli-args.ts";
 import { ENV, saveSettings, uiSettings } from "../../config.ts";
 import { ConflictError } from "../../source-file.ts";
@@ -301,13 +300,10 @@ export function chatApi(skill: Skill, ctx: PreviewContext, file: string, selecti
       const replyLanguage = uiSettings().reply_language;
       const path = join(dir, "kumu");
       installSkills({ out: join(path, "skills") });
+      mkdirSync(join(path, "agents"));
+      copyFileSync(join(path, "skills/kumu-mode/agents/kumu-agent.md"), join(path, "agents/kumu-agent.md"));
       const env = chatEnv(path, ctx.env);
       const result = await claude(skill, path, JSON.stringify({ file, ...context, prompt }), images, progress, {
-        ...(existsSync(workflowsDir()) && {
-          // Claude Code 2.1.325 以前も使えるよう、秘密情報を含まない起動引数だけを渡す。
-          mcpServersDelivery: "argv",
-          mcpServers: { kumu: { command: process.execPath, args: [...cliArgs(), "mcp"] } },
-        }),
         ...(replyLanguage && { settings: { language: replyLanguage === "en" ? "English" : "Japanese" } }),
         cwd: ctx.cwd ?? process.cwd(), abortController: controller, model, effort, canUseTool, resume, env,
         hooks: { PostToolUse: [{ matcher: "^(Write|Edit|MultiEdit)$", hooks: [lint(skill, lintArgs, env)] }] },

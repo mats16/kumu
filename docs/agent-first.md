@@ -39,4 +39,6 @@ AI agents (Claude Code and the like) use kumu's CLI, library and skills more tha
 
 ## Checking
 
+Use the [presentation behavior cases](../evals/slides.md) to compare routing, artifacts and scope limits for [kumu-mode](../skills/kumu-mode/SKILL.md) and its specialists. The bundled link test checks reachability, not model behavior.
+
 That a new name or description "makes agents confuse things less" is a hypothesis. Give the same request, before and after the change, to fresh sessions with the skills installed, and compare. Look beyond which skill was picked: whether what was written and the commands run were right, and whether the change stayed within the requested scope. Run each request several times; one run decides nothing.

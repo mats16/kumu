@@ -38,11 +38,10 @@ test("MCP は Live を起動せず、旧バージョンの Live が残っても�
             args: [join(ROOT, "packages/cli/src/cli.ts"), "mcp", ...(channel ? ["--claude-channel"] : [])],
             cwd, env: { KUMU_HOME: home },
           }));
-          expect((await client.listTools()).tools.some(t => t.name === "workflow_schema")).toBe(true);
-          expect((await client.callTool({ name: "workflow_schema", arguments: {} })).isError).not.toBe(true);
+          expect((await client.listTools()).tools.some(tool => /^(workflow|journal)_/.test(tool.name))).toBe(false);
           expect((await client.callTool({ name: "recipes_list", arguments: {} })).isError).not.toBe(true);
           const { resources } = await client.listResources();
-          for (const name of ["kumu-core", "kumu-slides"]) {
+          for (const name of ["kumu-mode", "kumu-help", "setup-kumu", "kumu-core", "kumu-review", "kumu-slides"]) {
             const uri = `skill://kumu/${name}/SKILL.md`;
             expect(resources.some(r => r.uri === uri)).toBe(true);
             expect((await client.readResource({ uri })).contents[0]).toHaveProperty("text");
@@ -63,7 +62,7 @@ test("MCP は Live を起動せず、旧バージョンの Live が残っても�
                 expect(closing).toMatchObject({ isError: true, content: [{ type: "text", text: expect.stringContaining("Open the file with live_open") }] });
               } finally { respond!(); }
               expect(await opening).toMatchObject({ isError: true, content: [{ type: "text", text: expect.stringContaining("Live is running kumu 0.9.1") }] });
-              expect((await client.callTool({ name: "workflow_schema", arguments: {} })).isError).not.toBe(true);
+              expect((await client.callTool({ name: "recipes_list", arguments: {} })).isError).not.toBe(true);
             }
           } else expect(existsSync(state)).toBe(false);
         } finally { await client.close(); }

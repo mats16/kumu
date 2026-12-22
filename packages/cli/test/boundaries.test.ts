@@ -181,7 +181,7 @@ test("検索と日本語処理の依存を一方向に保ち、CLI と Live は 
         : internal ? spec.slice("@kumu/cli/".length) + ".ts" : spec;
       const forbidden =
         (from === "search/sqlite.ts" && internal && !typeOnly) ||
-        (to === "node:sqlite" && from !== "search/sqlite.ts" && from !== "live/relay.ts" && from !== "workflow/store.ts") ||
+        (to === "node:sqlite" && from !== "search/sqlite.ts" && from !== "live/relay.ts") ||
         (to.startsWith("lindera-wasm") && from !== "japanese/tokenizer.ts") ||
         ((search || japanese) && internal && !searchImports[from]?.includes(to)) ||
         (!search && to.startsWith("search/") && to !== "search/catalog.ts") ||

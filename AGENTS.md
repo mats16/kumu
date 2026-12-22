@@ -22,7 +22,7 @@ Regenerate affected assets before verification. Never edit generated viewer, Liv
 - Check [dependency rules](packages/cli/test/boundaries.test.ts) when moving code. Use Node APIs in the npm package. Bun-only APIs belong in tests and tools.
 - Keep browser compilers free of `node:` imports. Inject `VirtualFS` (`nodeFs()` on Node, supplied files in browsers). Slides and Canvas share element notation in `elements` and own their respective layout logic.
 - Keep `viewer` independent of Live, chat, server clients and compilers. Keep shared UI independent of transport and source formats. Live uses Hono RPC, type-only server imports and `tr` from `@kumu/ui`.
-- Only `slides-google/src/google/` imports `@kumu/google` within that package. Keep remote metadata out of scenes and page hashes. `docs-google` must not import render. Keep `omnigent/` experiments outside the npm package.
+- Only `slides-google/src/google/` imports `@kumu/google` within that package. Keep remote metadata out of scenes and page hashes. `docs-google` must not import render.
 - Pass settings, metrics, files and clients explicitly. Avoid mutable module globals. Supply author and copyright as arguments. The library ignores host settings except that Node-only `@kumu/core/home` reads `KUMU_HOME` per call for default paths. Explicit paths win.
 - Count characters with `codePoints()` from `@kumu/core/py`. Slides API indexes use UTF-16. Use `roundHalfEven` for binary half-even rounding.
 

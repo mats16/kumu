@@ -28,6 +28,6 @@ kumu skills --agent codex --scope project
 
 1 行目で変更予定を確認し、2 行目で現在のプロジェクトに同梱スキルを追加します。Claude Code では `codex` を `claude` に変更します。プラグインで同じスキルを読み込んでいる場合は重複を避けてください。
 
-依頼例は「注文処理を説明するスライドを 2 枚作り、lint と全ページの画像確認をして、手元の HTML の場所を教えて。Google には公開しないで」です。
+初期設定は `setup-kumu`、使い方の相談は `kumu-help`、資料作成は `kumu-mode` を使います。いずれもシェルのコマンドではなく、エージェントのスキルです。上の手順で導入した Codex での依頼例は「$kumu-mode 注文処理を説明するスライドを 2 枚作り、lint と全ページの画像確認をして、手元の HTML の場所を教えて。Google には公開しないで」です。
 
 ドキュメントを読むエージェントには [llms.txt](https://mats16.github.io/kumu/llms.txt) を渡せます。[導入方法の詳細](../../kumu-slides/references/install.md)（英語）にはバージョン固定や単体版の手順もあります。

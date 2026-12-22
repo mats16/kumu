@@ -436,10 +436,16 @@ test("comments は全スレッドを読み、Google の順と原稿の順、引�
   const client = new GoogleClient({ token: "test", fetch: async (url, init) => {
     expect(init.method).toBe("GET");
     expect(url).toStartWith(`${SLIDES}/pid?commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED&fields=title,comments,slides(objectId,commentAnchors,`);
+    expect(url).toContain("notesPage(objectId,commentAnchors,notesProperties(speakerNotesObjectId),pageElements(objectId,shape(text)))");
     return Response.json({ slides: [
       { objectId: "p", pageElements: [{ objectId: "table1", shape: { text } }],
         commentAnchors: [{ anchorId: "shape", objectAnchors: [{ objectId: "table1", shapeTextAnchors: { ranges } }] }] },
       { objectId: slideId, pageElements: [{ objectId: "table1:00001", table: { tableRows: [{ tableCells: [{ text }, { text }] }, {}] } }],
+        slideProperties: { notesPage: {
+          objectId: "notes-page", notesProperties: { speakerNotesObjectId: "speaker" },
+          pageElements: [{ objectId: "header", shape: { text } }, { objectId: "speaker", shape: { text } }],
+          commentAnchors: [{ anchorId: "note", objectAnchors: [{ objectId: "speaker", shapeTextAnchors: { ranges } }] }],
+        } },
         commentAnchors: [
           { anchorId: "cell", objectAnchors: [{ objectId: "table1:00001", tableCellAnchors: { cellRanges: [{ cellLocation: { columnIndex: 1 }, ranges }] } }] },
           { anchorId: "page", objectAnchors: [{ objectId: slideId }] },
@@ -449,19 +455,23 @@ test("comments は全スレッドを読み、Google の順と原稿の順、引�
       { commentId: "2", status: "RESOLVED", plainTextQuote, headPost },
       { commentId: "3", anchorId: "removed", headPost }, { headPost: { deleted: true } },
       { commentId: "4", anchorId: "page", headPost }, { commentId: "5", anchorId: "shape", headPost },
+      { commentId: "6", anchorId: "note", plainTextQuote, headPost },
     ] });
   } });
   let result: any;
   console.log = s => { result = JSON.parse(s); };
   await kumu(["comments", file], client);
-  const [a, b, c, page, shape] = result.comments;
-  expect(result.comments).toHaveLength(5);
+  const [a, b, c, page, shape, note] = result.comments;
+  expect(result.comments).toHaveLength(6);
   expect(a).toMatchObject({ id: "1", author: "著者", resolved: false, content: "変更", replies: [{ content: "確認" }] });
   expect(a.location).toEqual({ match: "anchor", candidates: [{ page: 2, slideId, firstText: "対象です", source: { page: 1, file: expect.stringMatching(/list\.json$/) },
     elements: [{ elementId: "table1:00001", row: 1, column: 2, ranges, text: "  対象です \n" }] }] });
   expect(b.resolved).toBe(true);
   expect(b.location.match).toBe("quote");
-  expect(b.location.candidates).toHaveLength(2);
+  expect(note.location).toEqual({ match: "anchor", candidates: [{ ...a.location.candidates[0], notesPageId: "notes-page",
+    elements: [{ elementId: "speaker", ranges, text: "  対象です \n" }] }] });
+  expect(b.location.candidates).toHaveLength(3);
+  expect(b.location.candidates[2].elements).toEqual([{ elementId: "speaker", text: "  対象です \n" }]);
   expect(c.location).toEqual({ match: "unknown", candidates: [] });
   expect(page.location).toEqual({ match: "anchor", candidates: [{ ...a.location.candidates[0], elements: [] }] });
   expect(shape.location.candidates[0].elements).toEqual([{ elementId: "table1", text: "  対象です \n", ranges }]);

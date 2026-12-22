@@ -64,19 +64,25 @@ export async function slideComments(input: string, client: GoogleClient) {
   }
   if (!/^[\w-]+$/.test(pid)) throw new KumuError("Pass a linked deck.json, Google Slides URL or presentation ID to comments.");
   const fields = "title,comments,slides(objectId,commentAnchors,pageElements(objectId,title,description,"
-    + "shape(text),table(tableRows(tableCells(location,text))),elementGroup(children)))";
+    + "shape(text),table(tableRows(tableCells(location,text))),elementGroup(children)),"
+    + "slideProperties(notesPage(objectId,commentAnchors,notesProperties(speakerNotesObjectId),pageElements(objectId,shape(text)))))";
   const deck = await client.request("GET", `${SLIDES}/${pid}?commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED&fields=${fields}`);
-  const pages = ((deck.slides ?? []) as Dict[]).map((s: Dict, i: number) => {
+  const pages = ((deck.slides ?? []) as Dict[]).flatMap((s: Dict, i: number) => {
     const slideId = s.objectId;
     const source = sources.get(PAGE_KEY.exec(slideId)?.[1] ?? "") ?? undefined;
     const items = elements(s.pageElements).flatMap(targets);
-    return { page: i + 1, slideId, source, firstText: items.find(e => e.text?.trim())?.text?.trim(), items, anchors: (s.commentAnchors ?? []) as Dict[] };
+    const page = { page: i + 1, slideId, source, firstText: items.find(e => e.text?.trim())?.text?.trim() };
+    const body = { ...page, items, anchors: (s.commentAnchors ?? []) as Dict[], notesPageId: undefined };
+    const notes = s.slideProperties?.notesPage;
+    if (!notes) return [body];
+    const speaker = elements(notes.pageElements).find(e => e.objectId === notes.notesProperties?.speakerNotesObjectId);
+    return [body, { ...page, notesPageId: notes.objectId, items: speaker ? targets(speaker) : [], anchors: (notes.commentAnchors ?? []) as Dict[] }];
   });
   const comments = ((deck.comments ?? []) as Dict[]).filter(c => !c.headPost.deleted).map(c => {
     const quote = c.plainTextQuote;
     const anchored = pages.flatMap(({ items, anchors, ...page }) =>
       anchors.filter(a => a.anchorId && a.anchorId === c.anchorId)
-        .map(a => ({ ...page, elements: anchoredElements(a, page.slideId, items) })));
+        .map(a => ({ ...page, elements: anchoredElements(a, page.notesPageId ?? page.slideId, items) })));
     const candidates = anchored.length ? anchored : pages.flatMap(({ items, anchors, ...page }) => {
       const matches = quote?.trim() ? items.filter(e => e.text?.includes(quote.trim())).map(({ rawText, ...target }) => target) : [];
       return matches.length ? [{ ...page, elements: matches }] : [];

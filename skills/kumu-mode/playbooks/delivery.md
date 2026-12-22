@@ -4,7 +4,7 @@ Before handing off a deck, reconcile the [review](../../kumu-review/SKILL.md) wi
 
 - Match the original request to the delivered pages, notes, format and decision. For a timebox, give a per-section allocation and total, distinguishing an estimate from a measured run.
 - Check consequential claims against originals, including notes and summary tables. Recompute decisive figures. For linked evidence check `kumu refs-dump deck.json`. Resolve or report each material finding.
-- Run final lint and render. After any edit run `kumu render deck.json --out render/review --changed` in the same dedicated review directory without a page filter. Reopen every changed image, including the cover. Count unchanged images only if previously inspected. Compare coverage with `kumu pages deck.json --brief`; recheck order after structural changes. Regenerate stale exports.
+- Before exporting or publishing, run `kumu lint deck.json --external` for an external audience, or `kumu lint deck.json` for internal use. Resolve disclosure errors before delivery. Render the final deck. After any edit run `kumu render deck.json --out render/review --changed` in the same dedicated review directory without a page filter. Reopen every changed image, including the cover. Count unchanged images only if previously inspected. Compare coverage with `kumu pages deck.json --brief`; recheck order after structural changes. Regenerate stale exports.
 - Report review type, final image coverage, substantive fixes and unresolved checks briefly. If a material check is blocked, label the local draft and do not publish. Never infer independent review from separate passes by the author.
 
 ## Outputs

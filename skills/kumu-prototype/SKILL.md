@@ -8,6 +8,8 @@ description: >-
 
 Use this when a visual choice needs an experiment. A pilot checks whether one chosen design works; a prototype tests competing ways to read the same facts. Do not generate alternatives for a settled template, mechanical correction, critique or outline-only request.
 
+Before defining hypotheses or building alternatives, check the [active contest policy](../setup-kumu/SKILL.md#arena-preferences). Automatic prototypes are allowed only under `adaptive`. Under `explicit` or `off`, use one design unless the user explicitly requests local mockups; `off` still forbids Arena. An ordinary deck request does not request alternatives.
+
 ## Define the test before drawing
 
 Identify the audience, decision and the mistake to prevent. Use the approved brief and [recipe selection](../kumu-recipes/SKILL.md#select-recipes) for new material. For an existing deck, run `kumu pages deck.json --brief` and identify the actual page path and target. Keep the original as a control. Freeze the facts, decision scope, units, qualifications, links, fact IDs, notes, theme and build settings. Check the source and ledger, not just the current page: do not propagate a known error.

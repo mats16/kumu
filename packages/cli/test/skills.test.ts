@@ -99,6 +99,29 @@ test("kumu-mode から各手順とすべてのスキルの Markdown を同梱フ
   for (const name of bundle.keys()) expect(visited).toContain(`/${name}/SKILL.md`);
 });
 
+test("最終配布の手順は社外向け lint を出力経路の前に要求する", () => {
+  const delivery = Buffer.from(readSkillBundle().get("kumu-mode")!.files.get("playbooks/delivery.md")!).toString();
+  expect(delivery).toContain("Before exporting or publishing, run `kumu lint deck.json --external` for an external audience");
+  expect(delivery).toContain("or `kumu lint deck.json` for internal use");
+  expect(delivery).toContain("Resolve disclosure errors before delivery");
+  expect(delivery.indexOf("kumu lint deck.json --external")).toBeLessThan(delivery.indexOf("## Outputs"));
+});
+
+test("試作の入口は自動生成前に方針を確認し、明示的なローカル試作だけを例外にする", () => {
+  const bundle = readSkillBundle();
+  const prototype = Buffer.from(bundle.get("kumu-prototype")!.files.get("SKILL.md")!).toString();
+  const gate = prototype.indexOf("Before defining hypotheses or building alternatives, check");
+  expect(gate).toBeGreaterThanOrEqual(0);
+  expect(gate).toBeLessThan(prototype.indexOf("## Define the test before drawing"));
+  expect(prototype).toContain("Automatic prototypes are allowed only under `adaptive`");
+  expect(prototype).toContain("Under `explicit` or `off`, use one design unless the user explicitly requests local mockups");
+  expect(prototype).toContain("`off` still forbids Arena");
+  expect(Buffer.from(bundle.get("kumu-mode")!.files.get("production.md")!).toString())
+    .toContain("Check the policy before generating alternatives, not just before judging them");
+  expect(Buffer.from(bundle.get("setup-kumu")!.files.get("SKILL.md")!).toString())
+    .toContain("Apply the policy before generating any alternatives");
+});
+
 test("parseAgents はカンマ区切り・all・重複除去と未知名の近い候補を扱う", () => {
   expect(parseAgents(["claude,codex", "claude"])).toEqual(["claude", "codex"]);
   expect(parseAgents(["all"])).toEqual([...AGENT_NAMES]);

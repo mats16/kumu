@@ -28,7 +28,7 @@ Show a short table of current → proposed model and effort for research, author
 
 ## Arena preferences
 
-The runner count applies only to same-brief generation. [Prototype](../kumu-prototype/SKILL.md) uses the requested visual hypotheses (two by default); Arena judges those existing artifacts without launching more creators. Disabling contests does not prevent explicitly requested local mockups.
+Apply the policy before generating any alternatives, including [Prototype](../kumu-prototype/SKILL.md). The runner count applies only to same-brief generation. Prototype uses the requested visual hypotheses (two by default); Arena judges those existing artifacts without launching more creators. Disabling contests does not prevent explicitly requested local mockups.
 
 When configuring [Arena](../kumu-arena/SKILL.md), read any existing host preferences and show only proposed changes. Offer `adaptive` (default: material design forks), `explicit` (only requested contests) or `off`. Ask for the number of new candidates per decision (default 3, integer 2–8, excluding the original) and any total time or cost limit. Stop before exceeding it; if fewer than two candidates fit, report the skipped comparison.
 

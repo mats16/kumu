@@ -42,6 +42,23 @@ const at = (rs: Dict[], s: string): [number, number, number] => {
 };
 const close = (a: number[], b: number[]) => expect(a.map((v) => Math.round(v * 1000) / 1000)).toEqual(b.map((v) => Math.round(v * 1000) / 1000));
 const PAGE = { type: "page", kicker: "キッカー", title: "見出し", lead: "リード", body: [{ type: "text", text: "本文" }], citation: "出典: 例" };
+
+test.each([false, true])("領域内の stack は後から置く領域の完全な ID を優先する: %#", async (authored) => {
+  const first = [{ type: "stack", items: [
+    { type: "card", id: "db", title: "DB", h: 0.75 },
+    { type: "card", id: "api", title: "API", h: 0.75 },
+    { type: "arrow", from: "db.top", to: "api" },
+  ] }];
+  const second = [{ type: "card", id: "db.top", title: "外の DB", h: 0.75 }];
+  const theme = { pageLayouts: { page: { areas: {
+    first: { x: 1, y: 3, w: 4, h: 2.5, ...(!authored ? { content: first } : {}) },
+    second: { x: 7, y: 3, w: 4, h: 2.5, ...(!authored ? { content: second } : {}) },
+  } } } };
+  const loaded = await load([{ type: "page", title: "領域の ID", ...(authored ? { areas: { first, second } } : {}) }], theme);
+  const cards = loaded.deck.resolved[0]!.els.filter((element) => element.call === "card");
+  expect(cards).toHaveLength(3);
+  expect(cards[1]!.y - cards[0]!.y - cards[0]!.h!).toBeCloseTo(0.24);
+});
 const COVER = { type: "cover", kicker: "社内", title: "表紙", subtitle: "副題" };
 const photo = fitPng(2, 1); // 横長の画像（4096 × 2048）
 

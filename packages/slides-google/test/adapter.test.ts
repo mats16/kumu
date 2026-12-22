@@ -8,6 +8,7 @@ import { rasterPixels } from "@kumu/render/raster";
 import { encodeGoogleSlides } from "../src/presentation/encode.ts";
 import { fromGooglePresentation } from "../src/presentation/decode.ts";
 import { simulatePresentation } from "../src/presentation/simulate.ts";
+import { mismatch } from "../src/compare/pixels.ts";
 import type { Dict } from "@kumu/elements/theme";
 
 const size = (w: number, h: number) => ({ width: { magnitude: w, unit: "PT" }, height: { magnitude: h, unit: "PT" } });
@@ -17,6 +18,48 @@ const roundTrip = (scene: SceneDeck): Dict => {
   const e = encodeGoogleSlides(resolveTextLayout(scene, new Faces([])), { run: "adapter", insertSoftBreaks: false });
   return { ...simulatePresentation(e.requests, { name: "Adapter", notes: {} }, {}, { full: true }), pageSize: size(scene.pageSize.w, scene.pageSize.h) };
 };
+
+test.each([
+  { transforms: [] },
+  { transforms: [[0, 1, -1, 0, 100, 30]] },
+  { transforms: [[-1, 0, 0, 1, 150, 0], [0, 1, -1, 0, 80, 30]] },
+  { transforms: [[0, 1, -1, 0, 80, 60], [0, -1, 1, 0, 20, 20], [0, 1, -1, 0, 10, 10]] },
+  { transforms: [[1, 0, 0, -1, 0, 120], [0, 1, -1, 0, 80, 20]] },
+  { transforms: [[0, 2, -2, 0, 100, 20]] },
+  { transforms: [[0, 0.5, -0.5, 0, 100, 20]] },
+  { transforms: [[0, 2, -0.5, 0, 100, 20]] },
+  { transforms: [[0, -0.5, 2, 0, 100, 80]] },
+  { transforms: [[0, 1, -1, 0, 100, 20], [2, 0, 0, 0.5, 0, 0]] },
+  { transforms: [[0, 2, -2, 0, 100, 20], [0.5, 0, 0, 0.5, 0, 0]] },
+  { transforms: [[0, 1, 0, 0, 100, 20]] },
+] satisfies { transforms: SceneTransform[] }[])("親と自身の変形を持つ短い矢印と通常の矢印は Google 往復で向きが変わらない: %#", async ({ transforms }) => {
+  const empty = resolveTextLayout(fromGooglePresentation(presentation([])), new Faces([]));
+  for (const length of [5, 7.2, 12, 24]) for (const own of [undefined, [1, 0, 0, -1, 0, 20] as const, [2, 0, 0, 0.5, 5, 5] as const]) {
+    let node: SceneNode<"resolved"> = { kind: "line", id: "tiny", category: "STRAIGHT", x1: 10, y1: 10, x2: 10 + length, y2: 10,
+      width: 1.25, color: { hex: "000000" }, endArrow: "FILL_ARROW", transform: own };
+    for (const [index, transform] of transforms.slice().reverse().entries())
+      node = { kind: "group", id: `group${index}`, transform, children: [node] };
+    const scene = { ...empty, pages: [{ ...empty.pages[0]!, nodes: [node] }] };
+    const decoded = resolveTextLayout(fromGooglePresentation(roundTrip(scene)), new Faces([]));
+    const before = await rasterPixels(renderScenePageToSvg(scene, 0), { size: [400, 300], fonts: [] });
+    const after = await rasterPixels(renderScenePageToSvg(decoded, 0), { size: [400, 300], fonts: [] });
+    expect(before.rgba.some((channel, offset) => offset % 4 === 0 && channel < 128 && before.rgba[offset + 3]! > 128)).toBe(true);
+    expect(mismatch(before, after, 0, 0).reduce((sum, pixel) => sum + pixel, 0)).toBe(0);
+  }
+});
+
+test.each(["STRAIGHT", "BENT"] as const)("EMU 正規化済みの直線と折れ線は変形後のページ座標で矢じりと軸を描く: %s", async (category) => {
+  const empty = resolveTextLayout(fromGooglePresentation(presentation([])), new Faces([]));
+  for (const length of [0.02, 0.1016].map((scale) => scale * 3000000 / 12700)) for (const transform of [[0, 2, -0.5, 0, 100, 20], [1, 0.5, 0.5, 1, 30, 20]] as const) {
+    const node = { kind: "line", id: "line", category, x1: 10, y1: 10, x2: 10 + length, y2: 10 + length,
+      width: 1.25, color: { hex: "000000" }, endArrow: "FILL_ARROW", transform } as const;
+    const scene = { ...empty, pages: [{ ...empty.pages[0]!, nodes: [node] }] };
+    const decoded = resolveTextLayout(fromGooglePresentation(roundTrip(scene)), new Faces([]));
+    const before = await rasterPixels(renderScenePageToSvg(scene, 0), { size: [400, 300], fonts: [] });
+    const after = await rasterPixels(renderScenePageToSvg(decoded, 0), { size: [400, 300], fonts: [] });
+    expect(mismatch(before, after, 0, 0).reduce((sum, pixel) => sum + pixel, 0)).toBe(0);
+  }
+});
 
 test("100% 未満と段落ごとの行間を、本文と表セルの Google 出力に保持する", async () => {
   const c = await compileDeck({ apiVersion: "slides/v1", kind: "page", title: "行間", body: [{ type: "text", text: "Line one<br>Line two", lineSpacing: 80 }] }, { copyright: "", logWarnings: false });

@@ -23,7 +23,7 @@ import { measureBars, placeBars } from "./elements/bars.ts";
 import { type BadgeContainer, type PendingBadge } from "./elements/badge.ts";
 import { checkCard, measureCard, placeCard } from "./elements/card.ts";
 import { measureCode, placeCode } from "./elements/code.ts";
-import { measureRow, measureStack, placeItems, placeRow } from "./elements/container.ts";
+import { elementId, measureRow, measureStack, placeItems, placeRow, stackGap } from "./elements/container.ts";
 import { checkFlow, measureFlow, placeFlow } from "./elements/flow.ts";
 import { measureGantt, placeGantt } from "./elements/gantt.ts";
 import { measureImage, placeIcon, placeImage, placeNum } from "./elements/image.ts";
@@ -104,6 +104,7 @@ export class ElementLayout {
   readonly bounds: R;
   out: DrawCall[] = []; // 解いた形
   ids = new Map<string, R>(); // id → (x, y, w, h)
+  declaredIds = new Set<string>();
   arrows: ArrowEntry[] = []; // あとで引く矢印
   /** 組むときの警告と、出したときに確かめ・置いていた部品の場所 */
   warns: { message: string; origin?: SourceOrigin }[] = [];
@@ -171,6 +172,17 @@ export class ElementLayout {
     p.read = this.read;
     p.assetPaths = this.assetPaths;
     return p;
+  }
+
+  collectIds(items: unknown): void {
+    if (!Array.isArray(items)) return;
+    for (const item of items) {
+      if (!isDict(item)) continue;
+      const id = elementId(item);
+      if (id !== undefined) this.declaredIds.add(id);
+      if ((CONTAINERS as readonly unknown[]).includes(item.type)) this.collectIds(item.items);
+      if (item.type === "flow") this.collectIds(item.nodes);
+    }
   }
 
   /** composer が書き換えた部品の元の場所（ページと、テーマの領域の中身の書き換え）。止める文と警告は、この場所で書く */
@@ -316,7 +328,7 @@ export class ElementLayout {
   private placeInner(e: SpecElement, x: number, y: number, w: number, h: number, loc: string): void {
     const kind = e.type, v: AnyElement = e;
     if (kind === "icon" || kind === "num") [w, h] = [this.fixedW(e)!, this.measure(e, 0, loc)];
-    const i = e.id;
+    const i = elementId(e);
     if (i !== undefined && i !== null) {
       if (this.ids.has(i)) throw new KumuError(`${loc}: duplicate id "${i}"`);
       this.ids.set(i, [x, y, w, h]);
@@ -349,7 +361,7 @@ export class ElementLayout {
       case "list": return placeList(this, e, x, y, w, loc);
       case "bars": return placeBars(this, e, x, y, w, h, loc);
       case "frame": placeItems(this, e.items, x, y, w, 0, `${loc}.items`, { frame: h }); return;
-      case "stack": placeItems(this, e.items, x, y, w, e.gap ?? GAP, `${loc}.items`); return;
+      case "stack": placeItems(this, e.items, x, y, w, e.gap ?? stackGap(this, e.items, GAP), `${loc}.items`); return;
       case "flow": return placeFlow(this, e, x, y, w, loc);
       default: return placeRow(this, e as ElementOf<"row" | "grid">, x, y, w, loc); // arrow は置かない（placeItems があとで引く）
     }

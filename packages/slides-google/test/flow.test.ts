@@ -309,6 +309,26 @@ test("行の矢印は短ければ間隔を保って警告し、消失や逆転�
   for (const gap of [0.16, 0.1]) await expect(row(gap)).rejects.toThrow("point backwards");
 });
 
+test.each([
+  { leftGap: undefined, rightGap: undefined, arrow: true, heights: [0.75, 0.75, 0.75], rightHeights: [0.75, 0.75, 0.75], warn: true },
+  { leftGap: 0.6, rightGap: 0.6, arrow: true, heights: [0.75, 0.75], rightHeights: [0.75, 0.75], warn: false },
+  { leftGap: 0, rightGap: 0.24, arrow: false, heights: [0.75, 0.75], rightHeights: [0.75, 0.75], warn: true },
+  { leftGap: 0.24, rightGap: 0.26, arrow: false, heights: [0.75, 0.75, 0.75], rightHeights: [0.75, 0.75, 0.75], warn: true },
+  { leftGap: 0.24, rightGap: 0.24, arrow: false, heights: [0.75, 0.75], rightHeights: [0.85, 0.75], warn: true },
+  { leftGap: 0.24, rightGap: 0.24, arrow: false, heights: [0.75, 0.75], rightHeights: [0.75, 1], warn: false },
+  { leftGap: 0.24, rightGap: 0.34, arrow: false, heights: [0.85, 0.85, 0.75], rightHeights: [0.75, 0.75, 0.75], warn: false },
+])("隣り合う stack の整列警告は実際の間隔と累積位置を使う: %#", async ({ leftGap, rightGap, arrow, heights, rightHeights, warn }) => {
+  const { warnings, els } = await build([{ type: "row", items: [
+    { type: "stack", gap: leftGap, items: [...heights.map((h, index) => ({ type: "card", id: `left${index}`, title: `L${index}`, h })),
+      ...(arrow ? [{ type: "arrow", from: "left0.bottom", to: "left1.top" }] : [])] },
+    { type: "stack", gap: rightGap, items: rightHeights.map((h, index) => ({ type: "card", title: `R${index}`, h })) },
+  ] }]);
+  const cards = els.filter((element) => element.call === "card");
+  const displaced = heights.some((_, index) => Math.abs(cards[index]!.y - cards[heights.length + index]!.y) > 0.03);
+  expect(displaced).toBe(warn);
+  expect(warnings.some((warning) => warning.includes("unaligned-row"))).toBe(warn);
+});
+
 test("ID 間の短い直線は矢じりのある場合だけ線幅に応じて警告する", async () => {
   const draw = (lineWidth: number, arrowhead = true, gap = 0.2) => build([
     { type: "row", gap, items: ["a", "b"].map((id) => ({ type: "card", id, title: id })) },

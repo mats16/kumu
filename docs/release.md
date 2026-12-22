@@ -8,6 +8,8 @@
 
 - Local slide previews now reproduce Google's right-facing fallback for extremely short filled arrowheads, including attached, vertical, reversed and diagonal segments. Explicit gaps, line widths and Google requests are unchanged. Keep the short-arrow warning: matching previews do not make these cramped arrows legible.
 
+- The `unaligned-row` warning now compares cumulative item positions, including each stack's effective gap. Scaled or rotated line groups keep arrowhead cutoff decisions and physical-point stroke widths consistent with Google decoding.
+
 - **Breaking (Slides themes).** Use [CSS](../skills/kumu-slides/references/themes.md) instead of JSON theme files or inline theme objects. `theme_file` and named theme lookup use `.css`; `theme` is a CSS string, including in the SDK. Built-in names are unchanged. CSS component rules are resolved locally, not copied to Google. A `requiresCss` theme marker prevents fallback to incomplete saved styling. Keep the stylesheet and check `plan` for page rebuilds that may detach comments. Canvas and Docs are unchanged.
 
 - **Breaking (Slides).** The CLI, Live and search now use [slides/v1 JSON](../skills/kumu-slides/SKILL.md) instead of HTML/CSS sources. Create `deck.json` with a `pages` array of JSON filenames. Use `kumu schema slides`, `kumu pages deck.json` and `kumu variants` for authoring. The `kumu html deck.json --out view` command still exports a standalone viewer. Existing HTML sources are not converted. Recreate pages in JSON, check `remote.google.fileId` and review `kumu plan deck.json` before updating an existing presentation. Rebuilt pages can lose comments. Refresh installed skills and workflow examples.

@@ -213,14 +213,12 @@ function drawTextNode(node: TextNode<"resolved">, opts: NodeSvgOptions): string 
   return drawLines(node.lines, node.textHeight ?? 0, frame, node.valign, opts);
 }
 
-export function arrowHead(kind: string | undefined, tip: [number, number], from: [number, number], wt: number, color: string, transform?: SceneTransform): [string, number] {
+export function arrowHead(kind: string | undefined, tip: [number, number], from: [number, number], wt: number, color: string): [string, number] {
   if (!kind || kind === "NONE") return ["", 0];
   const len = Math.max(wt * 6.48, 4), half = len * 0.45;
   const dx = tip[0] - from[0], dy = tip[1] - from[1], dl = Math.hypot(dx, dy) || 1;
   const short = kind === "FILL_ARROW" && dl < 6 * wt;
-  const [scaleX, shearY, shearX, scaleY] = transform ?? [1, 0, 0, 1];
-  const determinant = scaleX * scaleY - shearX * shearY || 1;
-  const ux = short ? scaleY / determinant : dx / dl, uy = short ? -shearY / determinant : dy / dl, nx = -uy, ny = ux;
+  const ux = short ? 1 : dx / dl, uy = short ? 0 : dy / dl, nx = -uy, ny = ux;
   const P = (a: number, b: number): string => `${num(tip[0] - ux * a + nx * b)} ${num(tip[1] - uy * a + ny * b)}`;
   // Google は極短い塗り矢じりを接続や線の向きによらず右向きにし、底辺を終点に置く。
   if (short) {
@@ -240,9 +238,14 @@ function drawLineNode(node: LineNode, transform?: SceneTransform): string {
     : node.lineType?.includes("CONNECTOR_2") || sv !== ev
       ? (sv ? [[x1, y1], [x1, y2], [x2, y2]] : [[x1, y1], [x2, y1], [x2, y2]])
       : sv ? [[x1, y1], [x1, (y1 + y2) / 2], [x2, (y1 + y2) / 2], [x2, y2]] : [[x1, y1], [(x1 + x2) / 2, y1], [(x1 + x2) / 2, y2], [x2, y2]];
+  if (transform) for (const point of pts) {
+    const [localX, localY] = point;
+    point[0] = transform[0] * localX + transform[2] * localY + transform[4];
+    point[1] = transform[1] * localX + transform[3] * localY + transform[5];
+  }
   const col = hexCss(node.color);
-  const [sh, ss] = arrowHead(node.startArrow, pts[0]!, pts[1]!, node.width, col, transform);
-  const [eh, es] = arrowHead(node.endArrow, pts.at(-1)!, pts.at(-2)!, node.width, col, transform);
+  const [sh, ss] = arrowHead(node.startArrow, pts[0]!, pts[1]!, node.width, col);
+  const [eh, es] = arrowHead(node.endArrow, pts.at(-1)!, pts.at(-2)!, node.width, col);
   const trim = (a: [number, number], b: [number, number], d: number): [number, number] => {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     return l > d && d > 0 ? [a[0] + ((b[0] - a[0]) * d) / l, a[1] + ((b[1] - a[1]) * d) / l] : a;
@@ -316,7 +319,7 @@ export function drawNode(node: SceneNode<"resolved">, opts: NodeSvgOptions, page
     parent[0] * own[2] + parent[2] * own[3], parent[1] * own[2] + parent[3] * own[3],
     parent[0] * own[4] + parent[2] * own[5] + parent[4], parent[1] * own[4] + parent[3] * own[5] + parent[5],
   ] : parent ?? own;
-  const attrs = originAttrs(node, pageFile) + (node.transform ? ` transform="matrix(${node.transform.join(" ")})"` : "");
+  const attrs = originAttrs(node, pageFile);
   if (node.kind === "group") {
     const inner = node.children.map((c) => drawNode(c, opts, pageFile, transform)).filter(Boolean).join("");
     return inner ? `<g${attrs}>${inner}</g>` : "";
@@ -328,5 +331,5 @@ export function drawNode(node: SceneNode<"resolved">, opts: NodeSvgOptions, page
   else if (node.kind === "image") inner = drawImageNode(node, opts);
   else if (node.kind === "icon") inner = drawIconNode(node, opts);
   else if (node.kind === "table") inner = drawTableNode(node, opts);
-  return inner ? `<g${attrs}>${inner}</g>` : "";
+  return inner ? `<g${attrs}${transform && node.kind !== "line" ? ` transform="matrix(${transform.join(" ")})"` : ""}>${inner}</g>` : "";
 }

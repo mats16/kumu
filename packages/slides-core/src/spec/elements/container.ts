@@ -135,12 +135,21 @@ export function placeRow(sp: ElementLayout, e: RowLike, x: number, y: number, w:
       sp.warn(`${loc} (row).gap: only ${fixed(span)} in remains for each arrow after padding. ${fix}`);
   }
   if (kind === "row" && !truth(e.arrows) && Math.max(...ws) - Math.min(...ws) < 0.01 && !sp.quiet.has("unaligned-row")) { // 同じ形の列（unaligned-row）
-    const cols = e.items!.filter((c) => c.type === "stack").map((c) => c.items.filter((t) => t.type !== "arrow"));
+    const stacks = e.items!.filter((c) => c.type === "stack");
+    const cols = stacks.map((stack) => stack.items.filter((item) => item.type !== "arrow"));
     const shapes = cols.map((c) => c.map((t) => t.type as string));
     if (cols.length === ws.length && ws.length > 1 && shapes[0]!.length > 1 && shapes.every((s) => s.join("\0") === shapes[0]!.join("\0"))) {
-      const hs = cols.map((c, ci) => c.map((t) => sp.measure(t, sp.slotW(t, ws[ci]!), loc)));
-      if (Array.from({ length: shapes[0]!.length - 1 }, (_, i) => i).some((i) => Math.max(...hs.map((hh) => hh[i]!)) - Math.min(...hs.map((hh) => hh[i]!)) > 0.03))
-        sp.warn(`${loc} (row): adjacent stacks have the same structure but different row heights, misaligning later rows. Arrange items in row order in a grid (columns: ${cols.length})`
+      const offsets = cols.map((items, column) => {
+        const stack = stacks[column]!, gap = stack.gap ?? stackGap(sp, stack.items, GAP);
+        let top = 0;
+        return items.map((item) => {
+          const offset = top;
+          top += sp.measure(item, sp.slotW(item, ws[column]!), loc) + gap;
+          return offset;
+        });
+      });
+      if (offsets[0]!.some((_, row) => Math.max(...offsets.map((column) => column[row]!)) - Math.min(...offsets.map((column) => column[row]!)) > 0.03))
+        sp.warn(`${loc} (row): adjacent stacks have the same structure but different item heights or gaps, misaligning later rows. Arrange items in row order in a grid (columns: ${cols.length})`
           + " to align heights within each row (unaligned-row).");
     }
   }

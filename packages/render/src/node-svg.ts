@@ -2,7 +2,7 @@
 import { FONT } from "@kumu/core/brand";
 import { rootOrigin } from "@kumu/core/origin";
 import { codePoints } from "@kumu/core/py";
-import { CELL_X, CELL_Y, shapeTextFrame, TEXT_X, type IconNode, type ImageNode, type LineNode, type RectPt, type ResolvedColor, type ResolvedPiece, type ResolvedTextLine, type SceneNode, type ShapeNode, type StrokeStyle, type TableNode, type TextLink, type TextNode } from "@kumu/core/scene";
+import { CELL_X, CELL_Y, shapeTextFrame, TEXT_X, type IconNode, type ImageNode, type LineNode, type RectPt, type ResolvedColor, type ResolvedPiece, type ResolvedTextLine, type SceneNode, type SceneTransform, type ShapeNode, type StrokeStyle, type TableNode, type TextLink, type TextNode } from "@kumu/core/scene";
 
 
 import { esc, num, hexCss, type ResolveImage, type ResolveIcon } from "./svg.ts";
@@ -213,14 +213,15 @@ function drawTextNode(node: TextNode<"resolved">, opts: NodeSvgOptions): string 
   return drawLines(node.lines, node.textHeight ?? 0, frame, node.valign, opts);
 }
 
-export function arrowHead(kind: string | undefined, tip: [number, number], from: [number, number], wt: number, color: string, connection?: LineNode["endConnection"]): [string, number] {
+export function arrowHead(kind: string | undefined, tip: [number, number], from: [number, number], wt: number, color: string): [string, number] {
   if (!kind || kind === "NONE") return ["", 0];
   const len = Math.max(wt * 6.48, 4), half = len * 0.45;
   const dx = tip[0] - from[0], dy = tip[1] - from[1], dl = Math.hypot(dx, dy) || 1;
-  const ux = dx / dl, uy = dy / dl, nx = -uy, ny = ux;
+  const short = kind === "FILL_ARROW" && dl < 6 * wt;
+  const ux = short ? 1 : dx / dl, uy = short ? 0 : dy / dl, nx = -uy, ny = ux;
   const P = (a: number, b: number): string => `${num(tip[0] - ux * a + nx * b)} ${num(tip[1] - uy * a + ny * b)}`;
-  // 図形に接続しない矢印では Google は軸を線幅の 6 倍だけ詰められないとき、終点を矢じりの底辺の中心にする。
-  if (!connection && kind === "FILL_ARROW" && dl < 6 * wt) {
+  // Google は極短い塗り矢じりを接続や線の向きによらず右向きにし、底辺を終点に置く。
+  if (short) {
     const side = 6.5 * wt * Math.tan(Math.PI / 9);
     return [`<path d="M${P(-6 * wt, 0)}L${P(wt / 2, side)}L${P(wt / 2, -side)}Z" fill="${color}"/>`, 0];
   }
@@ -228,7 +229,7 @@ export function arrowHead(kind: string | undefined, tip: [number, number], from:
   return [`<path d="M${P(0, 0)}L${P(len, half)}L${P(len, -half)}Z" fill="${color}"/>`, len * 0.8];
 }
 
-function drawLineNode(node: LineNode): string {
+function drawLineNode(node: LineNode, transform?: SceneTransform): string {
   const sv = node.startConnection?.site === 0 || node.startConnection?.site === 2;
   const ev = node.endConnection?.site === 0 || node.endConnection?.site === 2;
   const { x1, y1, x2, y2 } = node;
@@ -237,9 +238,14 @@ function drawLineNode(node: LineNode): string {
     : node.lineType?.includes("CONNECTOR_2") || sv !== ev
       ? (sv ? [[x1, y1], [x1, y2], [x2, y2]] : [[x1, y1], [x2, y1], [x2, y2]])
       : sv ? [[x1, y1], [x1, (y1 + y2) / 2], [x2, (y1 + y2) / 2], [x2, y2]] : [[x1, y1], [(x1 + x2) / 2, y1], [(x1 + x2) / 2, y2], [x2, y2]];
+  if (transform) for (const point of pts) {
+    const [localX, localY] = point;
+    point[0] = transform[0] * localX + transform[2] * localY + transform[4];
+    point[1] = transform[1] * localX + transform[3] * localY + transform[5];
+  }
   const col = hexCss(node.color);
-  const [sh, ss] = arrowHead(node.startArrow, pts[0]!, pts[1]!, node.width, col, node.startConnection);
-  const [eh, es] = arrowHead(node.endArrow, pts.at(-1)!, pts.at(-2)!, node.width, col, node.endConnection);
+  const [sh, ss] = arrowHead(node.startArrow, pts[0]!, pts[1]!, node.width, col);
+  const [eh, es] = arrowHead(node.endArrow, pts.at(-1)!, pts.at(-2)!, node.width, col);
   const trim = (a: [number, number], b: [number, number], d: number): [number, number] => {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     return l > d && d > 0 ? [a[0] + ((b[0] - a[0]) * d) / l, a[1] + ((b[1] - a[1]) * d) / l] : a;
@@ -306,18 +312,24 @@ function drawTableNode(node: TableNode<"resolved">, opts: NodeSvgOptions): strin
   return out;
 }
 
-export function drawNode(node: SceneNode<"resolved">, opts: NodeSvgOptions, pageFile?: string): string {
-  const attrs = originAttrs(node, pageFile) + (node.transform ? ` transform="matrix(${node.transform.join(" ")})"` : "");
+export function drawNode(node: SceneNode<"resolved">, opts: NodeSvgOptions, pageFile?: string, parent?: SceneTransform): string {
+  const own = node.transform;
+  const transform: SceneTransform | undefined = parent && own ? [
+    parent[0] * own[0] + parent[2] * own[1], parent[1] * own[0] + parent[3] * own[1],
+    parent[0] * own[2] + parent[2] * own[3], parent[1] * own[2] + parent[3] * own[3],
+    parent[0] * own[4] + parent[2] * own[5] + parent[4], parent[1] * own[4] + parent[3] * own[5] + parent[5],
+  ] : parent ?? own;
+  const attrs = originAttrs(node, pageFile);
   if (node.kind === "group") {
-    const inner = node.children.map((c) => drawNode(c, opts, pageFile)).filter(Boolean).join("");
+    const inner = node.children.map((c) => drawNode(c, opts, pageFile, transform)).filter(Boolean).join("");
     return inner ? `<g${attrs}>${inner}</g>` : "";
   }
   let inner = "";
   if (node.kind === "shape") inner = drawShapeNode(node, opts);
   else if (node.kind === "text") inner = drawTextNode(node, opts);
-  else if (node.kind === "line") inner = drawLineNode(node);
+  else if (node.kind === "line") inner = drawLineNode(node, transform);
   else if (node.kind === "image") inner = drawImageNode(node, opts);
   else if (node.kind === "icon") inner = drawIconNode(node, opts);
   else if (node.kind === "table") inner = drawTableNode(node, opts);
-  return inner ? `<g${attrs}>${inner}</g>` : "";
+  return inner ? `<g${attrs}${transform && node.kind !== "line" ? ` transform="matrix(${transform.join(" ")})"` : ""}>${inner}</g>` : "";
 }

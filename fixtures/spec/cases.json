@@ -10820,7 +10820,7 @@
   "ok": true,
   "error": null,
   "warnings": [
-   "[p1] spec.body[0] (row): adjacent stacks have the same structure but different row heights, misaligning later rows. Arrange items in row order in a grid (columns: 2) to align heights within each row (unaligned-row)."
+   "[p1] spec.body[0] (row): adjacent stacks have the same structure but different item heights or gaps, misaligning later rows. Arrange items in row order in a grid (columns: 2) to align heights within each row (unaligned-row)."
   ],
   "resolved": [
    {

@@ -360,6 +360,8 @@ Keys: `items` (required), `gap` (in), `itemRatios`, `arrows`, `valign` (`top`/`m
 
 Components top to bottom inside a `row` cell. Keys: `items` (required), `gap`.
 
+When an arrow joins two items of the same stack (or of the page body), the default gap becomes 0.6 in, as for a row with `arrows: true`, so the vertical shaft stays visible. Omit `gap` to keep it.
+
 ### `grid`
 
 Components in `columns` columns, wrapping to new rows ([dark.json](../examples/gallery/dark.json)). Keys: `items` (required), `columns` (required), `gap`.
@@ -474,6 +476,8 @@ A line between two components with an `id`, or between points `[x, y]` in a `fra
 ```
 
 Keys: `from`, `to` (required; `"id"`, `"id.side"` with side `top`/`bottom`/`left`/`right`, or `[x, y]`), `color`, `arrowhead` (default `true`), `dash`, `lineWidth` (pt), `route` (`straight`/`bent`), `label` (markup), `labelSide`, `offset` (shift from the box center in inches, for two lines between the same boxes), `num` (number circle on the line; explain it in a `list` below with `size: "xsmall"` and the same `markColor`), `depth` (in, for U-shaped arrows whose ends are on the same-facing sides).
+
+An explicit tiny gap is respected, but Google can draw an extremely short filled arrowhead pointing right even on an upward, downward or reversed connection. Local previews reproduce this fallback rather than promising a direction Google will not draw. Heed the short-arrow warning: increase the gap or reduce `lineWidth`. The default 0.6 in gap in a stack or body with connected items avoids this at the default line width.
 
 ### `image`
 

@@ -14,7 +14,7 @@ function elements(items: Dict[] = []): Dict[] {
 }
 
 function textOf(t?: Dict): string {
-  return (t?.textElements ?? []).map((e: Dict) => e.textRun?.content ?? "").join("").trim();
+  return (t?.textElements ?? []).map((e: Dict) => (e.textRun ?? e.autoText)?.content ?? "").join("");
 }
 
 function targets(e: Dict) {
@@ -65,7 +65,7 @@ export async function slideComments(input: string, client: GoogleClient) {
     const slideId = s.objectId;
     const source = sources.get(PAGE_KEY.exec(slideId)?.[1] ?? "") ?? undefined;
     const items = elements(s.pageElements).flatMap(targets);
-    return { page: i + 1, slideId, source, firstText: items.find(e => e.text)?.text, items, anchors: (s.commentAnchors ?? []) as Dict[] };
+    return { page: i + 1, slideId, source, firstText: items.find(e => e.text?.trim())?.text.trim(), items, anchors: (s.commentAnchors ?? []) as Dict[] };
   });
   const comments = ((deck.comments ?? []) as Dict[]).filter(c => !c.headPost.deleted).map(c => {
     const quote = c.plainTextQuote;

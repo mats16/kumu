@@ -429,10 +429,10 @@ test("comments は全スレッドを読み、Google の順と原稿の順、引�
   const file = join(dir, "d", "comments.json");
   writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "レビュー", pages: [PAGE], remote: { google: { fileId: "pid" } } }));
   const slideId = `slide_k${pageKey("list")}h0123456789abcdef`;
-  const text = { textElements: [{ textRun: { content: "対象" } }, { textRun: { content: "です\n" } }] };
+  const text = { textElements: [{ textRun: { content: "  対" } }, { textRun: { content: "象です \n" } }] };
   const plainTextQuote = "対象です";
   const headPost = { content: "変更", author: { displayName: "著者" } };
-  const ranges = [{ startIndex: 0, endIndex: 2 }];
+  const ranges = [{ startIndex: 2, endIndex: 4 }];
   const client = new GoogleClient({ token: "test", fetch: async (url, init) => {
     expect(init.method).toBe("GET");
     expect(url).toStartWith(`${SLIDES}/pid?commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED&fields=title,comments,slides(objectId,commentAnchors,`);
@@ -458,13 +458,17 @@ test("comments は全スレッドを読み、Google の順と原稿の順、引�
   expect(result.comments).toHaveLength(5);
   expect(a).toMatchObject({ id: "1", author: "著者", resolved: false, content: "変更", replies: [{ content: "確認" }] });
   expect(a.location).toEqual({ match: "anchor", candidates: [{ page: 2, slideId, firstText: "対象です", source: { page: 1, file: expect.stringMatching(/list\.json$/) },
-    elements: [{ elementId: "table1:00001", row: 1, column: 2, ranges, text: "対象です" }] }] });
+    elements: [{ elementId: "table1:00001", row: 1, column: 2, ranges, text: "  対象です \n" }] }] });
   expect(b.resolved).toBe(true);
   expect(b.location.match).toBe("quote");
   expect(b.location.candidates).toHaveLength(2);
   expect(c.location).toEqual({ match: "unknown", candidates: [] });
   expect(page.location).toEqual({ match: "anchor", candidates: [{ ...a.location.candidates[0], elements: [] }] });
-  expect(shape.location.candidates[0].elements).toEqual([{ elementId: "table1", text: "対象です", ranges }]);
+  expect(shape.location.candidates[0].elements).toEqual([{ elementId: "table1", text: "  対象です \n", ranges }]);
+  for (const thread of [a, shape]) {
+    const { text, ranges: [range] } = thread.location.candidates[0].elements[0];
+    expect(text.slice(range.startIndex, range.endIndex)).toBe("対象");
+  }
   await kumu(["comments", "https://docs.google.com/presentation/d/pid/edit"], client);
   expect(result.comments[0].location.candidates[0].source).toBeUndefined();
 });

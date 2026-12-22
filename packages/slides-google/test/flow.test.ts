@@ -314,8 +314,10 @@ test("ID 間の短い直線は矢じりのある場合だけ線幅に応じて�
     { type: "row", gap, items: ["a", "b"].map((id) => ({ type: "card", id, title: id })) },
     { type: "arrow", from: "a", to: "b", lineWidth, arrowhead },
   ]);
-  expect((await draw(0.25, true, 0.05)).warnings.join()).toContain("clear shaft");
-  expect((await draw(1.25)).warnings.join()).toContain("clear shaft");
+  const short = (await draw(0.25, true, 0.05)).warnings.join();
+  expect(short).toContain("clear shaft");
+  expect(short).not.toContain("reduce lineWidth");
+  expect((await draw(1.25)).warnings.join()).toContain("reduce lineWidth");
   expect((await draw(1)).warnings.join()).not.toContain("clear shaft");
   expect((await draw(1.25, false)).warnings.join()).not.toContain("clear shaft");
 });

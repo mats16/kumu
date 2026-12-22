@@ -99,3 +99,15 @@ test("暗い囲みの見出しアイコンは背景に合わせ、明示色を�
     expect(sp.out.find(c => c.call === "icon")!.color).toBe(sp.env.hexOf(specColor(iconColor ?? "ON_INVERSE")));
   }
 });
+
+test("中央に線がある辺では逆向きの指定端点があっても自動の端点を行き先側に置く", () => {
+  for (const sign of [1, -1]) {
+    const sp = layout({ ...a, x: 4 }, { ...a, id: "fixed", x: 4 - sign * 4 }, { ...a, id: "auto", x: 4 + sign * 4 },
+      { type: "arrow", from: [5, 1], to: [5, 2] },
+      { type: "arrow", from: "a.bottom", to: "fixed.bottom", fromOffset: sign * 0.8 },
+      { type: "arrow", from: "auto.bottom", to: "a.bottom" });
+    const end = sp.lines.find(([, pts]) => pts[0]![0] === 5 + sign * 4)![1].at(-1)!;
+    expect((end[0] - 5) * sign).toBeGreaterThan(0);
+    expect(end[0]).not.toBeCloseTo(5 + sign * 0.8);
+  }
+});

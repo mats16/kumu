@@ -223,23 +223,27 @@ export function uSlots(sp: ElementLayout): Map<ElementOf<"arrow">, Record<string
       const [x, y, w, h] = sp.ids.get(i)!;
       const c: Pt = (({ top: [x + w / 2, y], bottom: [x + w / 2, y + h], left: [x, y + h / 2], right: [x + w, y + h / 2] }) as Record<string, Pt>)[side]!;
       g.sort((p, q) => cmpTuple(p[0], q[0]));
-      const available: number[] = [];
-      if (sp.lines.some(([, ps]) => [ps[0]!, ps.at(-1)!].some((pt) => dist(c, pt) <= ARROW_PAD + 0.01))) { // 中央はほかの線の端
-        for (const [halfB, lo] of [[false, 0], [true, 0.5]] as [boolean, number][]) {
-          const part = g.filter((t) => t[0][0] === halfB);
-          part.forEach((_, n) => available.push(lo + (0.5 * (n + 1)) / (part.length + 1)));
-        }
-      } else g.forEach((_, n) => available.push((n + 1) / (g.length + 1)));
-      // 指定済みの端点に最も近い枠を先に取り、自動の端点は残りに順番に割り当てる。
-      const automatic = g.filter(([, e, k]) => {
+      const split = sp.lines.some(([, ps]) => [ps[0]!, ps.at(-1)!].some((pt) => dist(c, pt) <= ARROW_PAD + 0.01));
+      // 中央が埋まった辺は左右（上下）を独立に扱う。指定端は実際の位置、自動端は行き先で振り分ける。
+      const lanes = Array.from({ length: split ? 2 : 1 }, () => ({ fixed: [] as number[], automatic: [] as G[] }));
+      for (const entry of g) {
+        const [[positive], e, k] = entry;
         const shift = k === "from" ? e.fromOffset : e.toOffset;
-        if (shift === undefined) return true;
-        const t = 0.5 + shift / (TB.includes(side) ? w : h);
-        set(e, k, t);
-        available.splice(available.indexOf(minBy(available, v => Math.abs(v - t))), 1);
-        return false;
+        if (shift === undefined) {
+          lanes[split && positive ? 1 : 0]!.automatic.push(entry);
+        } else {
+          const t = 0.5 + shift / (TB.includes(side) ? w : h);
+          set(e, k, t);
+          if (!split || shift !== 0) lanes[split && shift > 0 ? 1 : 0]!.fixed.push(t);
+        }
+      }
+      lanes.forEach(({ fixed, automatic }, lane) => {
+        if (!automatic.length) return;
+        const count = fixed.length + automatic.length;
+        const available = Array.from({ length: count }, (_, n) => (lane + (n + 1) / (count + 1)) / lanes.length);
+        for (const t of fixed) available.splice(available.indexOf(minBy(available, v => Math.abs(v - t))), 1);
+        automatic.forEach(([, e, k], n) => set(e, k, available[n]!));
       });
-      automatic.forEach(([, e, k], n) => set(e, k, available[n]!));
     }
     sp.slots = slots;
   }

@@ -1,10 +1,6 @@
 # Autonomous slide production
 
-[Autonomous deck](../skills/kumu-flow-builder/examples/autonomous-deck.workflow.json) is a local slide workflow with independent AI reviews. See [saved runs](../skills/kumu-flow-builder/references/runs.md) for setup. Choose the model and effort in the host. For Claude Code, a starting instruction is “Propose a brief for this request. Once I confirm, run autonomous-deck through local delivery. Use the permitted material folder and independent AI reviewers.” Attach the request and available records. Installing the example, granting tools and setting spending limits belong to the host.
-
-Use the [brief and pilot instructions](../skills/kumu-flow-builder/references/autonomous-deck.md) to confirm a working hypothesis with the user before starting every production run. The host agent owns this exchange. Calling the MCP tool directly bypasses it. During the run, replace unresolved business decisions with explicit conditions or options. A lead can approve a slide that asks for a decision. It cannot make that business decision.
-
-The example follows [recipe selection](../skills/kumu-recipes/SKILL.md#select-recipes) before planning. Record why each selected recipe applies, its scope and its revision. Give the editor access to the selected recipes and the original exchanges so they can find unanswered commitments. Withhold those cues and the intended questions from the reader until the unaided reading is saved. Updating the bundled example does not replace installed copies or the graph of an active run.
+These historical trials informed the pilot and review guidance in [kumu-mode](../skills/kumu-mode/SKILL.md). They evaluated the retired autonomous-deck process, not the current skill.
 
 ## Where to spend a review
 
@@ -12,7 +8,7 @@ The example follows [recipe selection](../skills/kumu-recipes/SKILL.md#select-re
 - Approve reusable visual choices before propagation. A pilot earns its cost when a layout repeats or a graphic can change the answer. Keep it in the deck. A pilot cannot catch overlap on a different page.
 - Inspect the integrated deck before paying for a fresh reader. Run the evidence and layout checks, open every image, then read across chapter boundaries. Shared style edits can affect distant pages.
 - Have a reader reconstruct the answer before showing the evidence. Check sources separately. A beautiful chart can make an unsupported comparison more persuasive. Repeat only after a material change or misreading. Never count the author's repair or a lint rerun as an independent round.
-- Stop after two reader rounds. Deliver only a verified version. On failure save an unapproved draft and the exact blocker in the active step. A failed step does not run the final record step. These are agent instructions. The [engine](workflow.md) enforces dependencies and dispatch completion.
+- Stop after two unsuccessful reader rounds and report the unapproved draft and exact blocker.
 
 ## Small matched trial
 

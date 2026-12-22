@@ -1,6 +1,6 @@
 # User and project recipes
 
-A recipe captures what a particular reader should get from a material and how the team recognizes a good result. The project workflow owns the order, approvals and file handoffs. Two audiences can use the same workflow with different recipes. Different approval routes may need their own workflow branches.
+A recipe captures what a particular reader should get from a material and how the team recognizes a good result. Leave sequencing and approvals to the task owner.
 
 Keep personal recipes in `$KUMU_HOME/recipes/<name>/RECIPE.md` (default `~/.kumu/recipes`). Keep team rules in `<project>/recipes/<name>/RECIPE.md`. Nested names such as `explain/technical` work. Use real directories and files. Links are skipped inside a catalog.
 
@@ -43,9 +43,11 @@ The revision labels above are examples. Use an immutable revision or retain the 
 
 For machine-readable evaluation, [record feedback and run dreaming](feedback.md). Keep proposal review separate from material production.
 
-## Add to the generated workflow
+## Selection and handoff
 
-Adapt these passages to the team's paths. Keep selection and review in the project skill so it runs without the builder. Link to the recipes for their wording, examples and current revisions. Copying them into the workflow leaves two places to update.
+For every authorized handoff to another agent use the [worker.md](../../kumu-mode/worker.md#every-delegation-including-re-delegation) first-read prefix with a resolved locator. Send recipe bodies only to assigned non-blind roles.
+
+Link to recipes for their wording, examples and current revisions. Copying them into a playbook leaves two places to update.
 
 **At the brief.** Follow [kumu-recipes selection](../SKILL.md#select-recipes) before planning any new material. Give writers the paths and scope of applicable recipes. On resuming, check the selected revisions and preserve the recorded versions unless a change is agreed.
 

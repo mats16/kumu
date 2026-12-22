@@ -101,7 +101,6 @@ export function PickApp({ pick: initial }: PickData) {
           <Icon d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0zm-2 5 6 6" size={18} />
           <input type="search" aria-label={search} placeholder={search} value={draft} disabled={busy} onInput={(e) => searchFolder(e.currentTarget.value)} />
         </label>
-        <a href={location.pathname + "workflows" + location.search} target="_blank" rel="noopener">{tr("Workflows", "ワークフロー")}</a>
         <SettingsButton disabled={busy} />
       </header>
       <aside>

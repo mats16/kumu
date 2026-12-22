@@ -67,13 +67,22 @@ pi のスキルは 0.5.1 の次の npm リリースから利用できる（0.5.1
 | [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | `default`・`sharp` を継ぎ、チームの既定・会社の部品を型付きの `composer.ts` に書いて見本のデッキで確かめる |
 | [skills/kumu-docs](skills/kumu-docs/SKILL.md) | フロントマター付き Markdown を書き、lint・render・html・live で手元を確かめ、Google Docs に組んで check で照合する |
 | [skills/kumu-recipes](skills/kumu-recipes/SKILL.md) | 用途別のレシピを選択・管理し、修正内容を記録して dreaming で改善案を検討する |
-| [skills/kumu-flow-builder](skills/kumu-flow-builder/SKILL.md) | [ローカルワークフローの進捗管理](skills/kumu-flow-builder/references/runs.md)に対応。構成・試作・承認・分担を対話で決め、プロジェクト用のスキルを作る。[deck-workflow の kumu 版](skills/kumu-flow-builder/examples/deck-workflow.md)と[短い例](skills/kumu-flow-builder/examples/research-to-delivery.md)、[変更前後の比較方法](skills/kumu-flow-builder/references/comparing-workflows.md)を同梱 |
+| [skills/kumu-review](skills/kumu-review/SKILL.md) | 読み手が画像から理解した内容を、依頼・出典・レシピと照合し、編集せずに指摘を返す |
+| [skills/kumu-arena](skills/kumu-arena/SKILL.md) | 読み手の理解が変わる選択肢があるとき、構成・共通レイアウト・個別の図解を判断ごとに比較。[実行条件・候補数・生成者・審査者の設定](skills/setup-kumu/SKILL.md#arena-preferences) |
+| [skills/kumu-prototype](skills/kumu-prototype/SKILL.md) | 同じ根拠で異なる見せ方を試作し、描画した候補を再生成せず Arena で比較する |
+| [skills/kumu-help](skills/kumu-help/SKILL.md) | 作業は開始せず、目的に合うスキルや使い方を依頼例とともに案内する |
+| [skills/setup-kumu](skills/setup-kumu/SKILL.md) | 導入状況を診断し、初期設定やモデル・推論量の選択を支援する |
+| [skills/kumu-mode](skills/kumu-mode/SKILL.md) | 比較資料・提案・ワークショップ・中断した作業の再開など、目的に合わせて13種類の手順から選ぶ |
+
+部分的な依頼なら、[構成案](skills/kumu-storytelling/SKILL.md)、[数値の検算](skills/kumu-number-check/SKILL.md)、[事前説明なしでの画像の読み取り](skills/kumu-reader-review/SKILL.md)、[発表の時間配分](skills/kumu-rehearse/SKILL.md)などの専門スキルを直接呼び出せます。これらの確認だけで公開はしません。相互参照があるので、スキルはまとめて導入してください。
+
+Claude プラグインと Live チャットには `kumu-agent` が含まれます。スキルのコピーや MCP では専用エージェントを登録せず、[共通指示](skills/kumu-mode/worker.md)を配布します。許可された委任・再委任ごとに最初に読むよう指示しますが、実行時に強制するものではありません。
 
 [レシピの評価と dreaming](skills/kumu-recipes/references/feedback.md) で改訂ごとの結果を比較し、改善案を作れます。`kumu feedback stats` は個人用、`--root-dir <project>` を付けるとプロジェクト内だけを集計します。
 
 [個人用レシピ](skills/kumu-recipes/references/recipes.md)は `~/.kumu/recipes/<名前>/RECIPE.md` に置きます。`kumu recipes list` は frontmatter だけを読みます。チームのレシピも含めるときは `--root-dir <プロジェクト>` を付け、同じ指定で `kumu recipes read <ID>` を実行すると選んだ本文を読めます。
 
-「四半期報告の作成手順をスキルにしたい。試作するページと承認のタイミングを相談したい」のように依頼すると、ビルダーが自動選択の候補になる。Codex では `$kumu-flow-builder`、pi では `/skill:kumu-flow-builder`、Claude Code では `/kumu-flow-builder`（プラグイン版は `/kumu:kumu-flow-builder`）でも呼び出せる。新しく作るスキルには既定で `kumu-flow-` を付け、`.agents/skills/kumu-flow-quarterly-review/SKILL.md` などに保存する。生成したスキルの起動方法は、利用するエージェントの機能に合わせて選べる。同梱の見本自体は自動起動しない。
+Codex では `$kumu-mode`、pi では `/skill:kumu-mode`、Claude Code では `/kumu-mode`（プラグイン版は `/kumu:kumu-mode`）で呼び出せます。例：「このメモから顧客向けの説明資料を作って。2案を同じ事例で比較し、まず構成案で止めて」。エージェントが必要な手順とスキルを選びます。実行定義の登録や MCP の設定は不要です。
 
 ```sh
 kumu configure                                                        # 著者情報・著作権表示・Live の表示言語を対話形式で設定

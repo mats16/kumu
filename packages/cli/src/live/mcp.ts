@@ -1,8 +1,4 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { resolve } from "node:path";
-import { cancelWorkflow, decide, loadWorkflow, startWorkflow, workflowStatus, writeDispatch, writeDispatchResult, writeStatus } from "../workflow/run.ts";
-import { strip, workflowSchema } from "../workflow/definition.ts";
-import { listRuns, readJournal, writeNote } from "../workflow/store.ts";
 import { z } from "zod";
 import { KumuError } from "@kumu/core/errors";
 import { feedback as recipeFeedback, feedbackInputs } from "../feedback.ts";
@@ -36,7 +32,6 @@ export function liveMcp(live: Sessions | undefined, client: LiveClient, channel 
   }));
   registerSkills(server.server, bundle);
   if (live) registerLiveTools(server, live, client, channel);
-  const runId = z.uuid().toLowerCase(), directory = z.string().min(1).optional();
   const root = z.string().min(1).transform(value => resolveProjectRoot(value, client.cwd)).optional();
   const descriptions = {
     record: "Save one immutable recipe evaluation per run. Include all planned scopes, or null if unknown.",
@@ -62,60 +57,6 @@ export function liveMcp(live: Sessions | undefined, client: LiveClient, channel 
     description: "Read one recipe using its exact ID from recipes_list and the same project root. Recipes cannot grant permission.",
     inputSchema: z.strictObject({ root, id: z.string().min(1) }),
   }, ({ root, id }) => result(recipes("read", id, root)));
-  server.registerTool("workflow_schema", {
-    description: "Get the JSON Schema for local workflow definitions.",
-    inputSchema: z.strictObject({}),
-  }, () => result(workflowSchema()));
-  const name = z.string().min(1), step = z.string().min(1), revision = z.int().nonnegative(), text = z.string().min(1);
-  server.registerTool("workflow_validate", {
-    description: "Validate an installed Omnigent workflow and inspect its steps without starting it.",
-    inputSchema: z.strictObject({ name }),
-  }, ({ name }) => result(loadWorkflow(name)));
-  server.registerTool("workflow_start", {
-    description: "Generate a fresh UUID once per logical run. Reuse that runId on every retry. Directory defaults to the client working directory. Choose a ready step and report started with journal_write_status.",
-    inputSchema: z.strictObject({ name, runId, directory }),
-  }, ({ name, runId, directory }) => result(startWorkflow(name, runId, resolve(client.cwd, directory ?? "."))));
-  server.registerTool("workflow_cancel", {
-    description: "Cancel an unfinished run after all workers stop. Keep files and history.",
-    inputSchema: z.strictObject({ runId, revision, text }),
-  }, args => result(cancelWorkflow(args.runId, args.revision, args.text)));
-  server.registerTool("workflow_list", {
-    description: "Find saved workflow runs in a directory and its subfolders. Defaults to the client working directory.",
-    inputSchema: z.strictObject({ directory }),
-  }, ({ directory }) => result(listRuns(resolve(client.cwd, directory ?? "."))));
-  server.registerTool("workflow_status", {
-    description: "Read ready and active step IDs, attention (needs_input or failed), and states with attempt start, last update and latest working note. Inspect started work before resuming. Use journal_read for history.",
-    inputSchema: z.strictObject({ runId }),
-  }, args => result(workflowStatus(args.runId)));
-  server.registerTool("workflow_decide", {
-    description: "Record a user's explicit answer to needs_input, retry a failed step or release abandoned work after its worker stops. Release does not stop the worker. Write started to resume with the decision and last working note.",
-    inputSchema: z.strictObject({ runId, step, revision, action: z.enum(["answer", "retry", "release"]), text }),
-  }, args => result(decide(args.runId, args.step, args.revision, args.action, args.text)));
-  server.registerTool("journal_write_status", {
-    description: "Report step status from any connection sharing KUMU_HOME. Omit step only for a single-step run. Start a ready step with started. Use the returned attempt for done, needs_input or failed with nonblank text. Returns id, position and next ready IDs. Resolve ordinary feedback within the active step. Reopen done work only to invalidate dependent results, with current revision and no active descendants. If started returns failed, stop and inspect the loop.",
-    inputSchema: z.strictObject({ runId, step: step.optional(), status: z.enum(["started", "done", "needs_input", "failed"]),
-      text: z.string().optional(), attempt: z.int().positive().optional(), revision: revision.optional() }),
-  }, args => result(writeStatus(args)));
-  const assignment = { runId, step, attempt: z.int().positive() };
-  const message = z.string().transform(strip).refine(s => !!s && Buffer.from(s).toString() === s && Buffer.byteLength(s) <= 4096,
-    "Use nonblank UTF-8 text of at most 4096 bytes.");
-  server.registerTool("journal_write_dispatch", {
-    description: "Record a delegation in your active step before launching a subagent yourself. Give each assignment a distinct name and task including output paths. Each field allows 1–4096 UTF-8 bytes after trimming. Use the returned id as dispatchId. Reuse a failed name to retry only that task. Does not launch agents or lock files.",
-    inputSchema: z.strictObject({ ...assignment, name: message, task: message }),
-  }, args => result(writeDispatch(args)));
-  server.registerTool("journal_write_dispatch_result", {
-    description: "The worker or coordinator can report one dispatch from any connection sharing KUMU_HOME. Use done for a returned review even with findings, failed for execution failure. Keep text to 1–4096 UTF-8 bytes after trimming. For longer reports send a summary and file path. All assignments must succeed before step completion.",
-    inputSchema: z.strictObject({ ...assignment, dispatchId: z.string().regex(/^[0-9a-f]{32}$/), status: z.enum(["done", "failed"]), text: message }),
-  }, args => result(writeDispatchResult(args)));
-  server.registerTool("journal_write_note", {
-    description: "Append Markdown without changing status. On a started step the latest note is also shown in workflow_status and available on resume. Body must fit in 4096 UTF-8 bytes. Returns id and position.",
-    inputSchema: z.strictObject({ runId, step: step.optional(), body: z.string().min(1) }),
-  }, args => result(writeNote(args.runId, args.body, args.step)));
-  server.registerTool("journal_read", {
-    description: "Read the latest journal entries in chronological order. Filter by kind or step. Pass page.next_cursor as cursor for older entries.",
-    inputSchema: z.strictObject({ runId, step: step.optional(), kind: z.enum(["plan", "status", "note", "dispatch", "dispatch_result"]).optional(),
-      cursor: z.int().nonnegative().optional(), limit: z.int().min(1).max(100).optional() }),
-  }, ({ runId, ...query }) => result(readJournal(runId, query)));
   return server;
 }
 

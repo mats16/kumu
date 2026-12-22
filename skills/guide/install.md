@@ -28,6 +28,6 @@ kumu skills --agent codex --scope project
 
 The first command lists planned changes. The second installs the bundled skills under the current project. Replace `codex` with `claude` for Claude Code. Skip installation if that agent already loads the same skills through a plugin.
 
-Try asking “Create a two-slide deck about order processing. Lint it, inspect both images and give me the HTML path. Keep it local.”
+Use `setup-kumu` to check your setup, `kumu-help` to find a skill or `kumu-mode` to start a deck. These are agent skills, not shell commands. For example, in Codex with copied skills, try “$kumu-mode Create a two-slide deck about order processing. Lint it, inspect both images and give me the HTML path. Keep it local.”
 
 For agents that fetch documentation, use [llms.txt](https://mats16.github.io/kumu/llms.txt). See [installation options](../kumu-slides/references/install.md) for other agents, version pinning and the standalone installer.

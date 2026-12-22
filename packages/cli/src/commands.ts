@@ -150,11 +150,11 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       Reply language, highest priority first: Claude Code managed policy, agent.reply_language (en or ja),
       Claude Code local settings, then user settings. If none sets a language, Claude chooses.
     mcp [--claude-channel]
-      Serve local workflow, recipe and feedback tools over stdio without starting Live.
+      Serve local recipe and feedback tools over stdio without starting Live.
       Read bundled skills at skill://kumu/<name>/SKILL.md and their relative references with MCP resources/read.
       live_open starts or reuses Live under KUMU_HOME when a preview is requested.
       --claude-channel sends chat from live_open previews to this Claude Code connection.
-      Open, list and close previews, receive feedback, propose slide variants and manage local workflows.
+      Open, list and close previews, receive feedback, and propose slide variants.
     live-poll <URL> (--out <dir> | --ack <instruction-id> [--out <dir>])
       Wait up to 50 seconds for feedback. Save images and JSON (kind slides or canvas). Acknowledge completion
       with --ack. Use --out to receive the next instruction. Follow next in the result.

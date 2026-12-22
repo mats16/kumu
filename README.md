@@ -61,19 +61,28 @@ The pi skills require the next npm release after 0.5.1; 0.5.1 does not include t
 
 | Skill | Use it to |
 |---|---|
+| [skills/kumu-arena](skills/kumu-arena/SKILL.md) | Compare storylines, reusable designs or individual visuals when the choice affects understanding. [Configure triggers, candidates and judges](skills/setup-kumu/SKILL.md#arena-preferences). |
+| [skills/kumu-prototype](skills/kumu-prototype/SKILL.md) | Test distinct ways to read the same evidence. Pass actual renders to Arena for selection without generating them again. |
 | [skills/kumu-canvas](skills/kumu-canvas/SKILL.md) | write whiteboards and mind maps with familiar component syntax, preview interactive HTML, and render images for inspection |
 | [skills/kumu-core](skills/kumu-core/SKILL.md) | reuse images, search earlier work and record, verify or merge research in a ledger (`refs.json`) across Canvas, Slides and Docs |
 | [skills/kumu-slides](skills/kumu-slides/SKILL.md) | write slides as JSON, check them with lint and WebP images, and create or update a Google Slides deck when asked. Components, themes, lint rules and embedding in a web page are in its [references](skills/kumu-slides/references) |
 | [skills/kumu-slides-composers](skills/kumu-slides-composers/SKILL.md) | write team defaults and company components in a typed `composer.ts`, extend `default` or `sharp`, and check a specimen deck |
 | [skills/kumu-docs](skills/kumu-docs/SKILL.md) | write Markdown with YAML front matter, preview locally with lint, render, html and live, then write to Google Docs and verify with `check` |
 | [skills/kumu-recipes](skills/kumu-recipes/SKILL.md) | Select and maintain audience recipes, record corrections and review proposed edits with dreaming. |
-| [skills/kumu-flow-builder](skills/kumu-flow-builder/SKILL.md) | [Track a local workflow](skills/kumu-flow-builder/references/runs.md) or design a project skill for planning, trial pages, approvals and parallel writing. Adapt [deck-workflow](skills/kumu-flow-builder/examples/deck-workflow.md) or the [shorter example](skills/kumu-flow-builder/examples/research-to-delivery.md), or [compare workflows](skills/kumu-flow-builder/references/comparing-workflows.md). |
+| [skills/kumu-review](skills/kumu-review/SKILL.md) | Review the slides without editing. Compare what a reader understands with the brief, evidence and recipes. |
+| [skills/kumu-help](skills/kumu-help/SKILL.md) | Find the right skill and get a prompt to try without starting the work. |
+| [skills/setup-kumu](skills/setup-kumu/SKILL.md) | Check installation, configure authoring defaults and choose host model and effort preferences. |
+| [skills/kumu-mode](skills/kumu-mode/SKILL.md) | Choose among 13 playbooks by purpose, from a comparison or workshop to resuming an unfinished deck. |
+
+For a narrower task, call a specialist directly. [Storytelling](skills/kumu-storytelling/SKILL.md) develops the argument, [number-check](skills/kumu-number-check/SKILL.md) recalculates figures, [reader review](skills/kumu-reader-review/SKILL.md) interprets images without the answer key and [rehearsal](skills/kumu-rehearse/SKILL.md) budgets speaking time. These checks do not publish slides. Keep the skills together so relative links work.
+
+The Claude plugin and Live chat include `kumu-agent`. Copied skills and MCP resources provide the [shared worker instructions](skills/kumu-mode/worker.md) without registering an agent. Each authorized delegation, including nested work, starts with a request to read those instructions. This is guidance, not runtime enforcement.
 
 Use [recipe feedback and dreaming](skills/kumu-recipes/references/feedback.md) to compare outcomes and propose edits. `kumu feedback stats` reads personal records. Add `--root-dir <project>` for project records only.
 
 Keep [personal recipes](skills/kumu-recipes/references/recipes.md) in `~/.kumu/recipes/<name>/RECIPE.md`. `kumu recipes list` reads only headers. Include team recipes with `--root-dir <project>` and open selected bodies with `kumu recipes read <id>` using the same root.
 
-Ask to create or tune a reusable workflow, or call `$kumu-flow-builder` in Codex, `/skill:kumu-flow-builder` in pi or `/kumu-flow-builder` in Claude Code (`/kumu:kumu-flow-builder` with the plugin). For example, ask “Adapt deck-workflow for our quarterly review. Help me decide which trial pages need approval.” New project skills use the `kumu-flow-` prefix by default, as in `.agents/skills/kumu-flow-quarterly-review/SKILL.md`. Choose how the generated skill starts according to the target agent’s capabilities. The bundled examples stay inactive.
+Start with `$kumu-mode` in Codex, `/skill:kumu-mode` in pi or `/kumu-mode` in Claude Code (`/kumu:kumu-mode` with the plugin). Example: “Turn these notes into a customer briefing. Compare both options on the same case. Stop at the outline.” The agent selects a playbook and uses the existing skills directly. No saved run or MCP setup is required.
 
 ```sh
 kumu configure                                                        # set up author, copyright and Live language interactively

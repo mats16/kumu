@@ -4,7 +4,6 @@
 @import "./canvas/canvas.css";
 @import "./chat/chat.css";
 @import "./pick/picker.css";
-@import "./workflows.css";
 @import "./settings.css";
 
 html, body { margin: 0; height: 100%; }

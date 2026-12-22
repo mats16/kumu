@@ -313,8 +313,8 @@ test("選択前の直リンクは一覧にある原稿だけを開き、同時�
     for (const page of pages) expect(page.status).toBe(200);
     const session = await firstSession(url + path);
     expect(session.file).toEndWith("案 #1%?.json");
-    expect((await fetch(url + path + "/workflows")).ok).toBe(true);
-    expect((await fetch(url + "api/" + path + "/workflows")).ok).toBe(true);
+    expect((await fetch(url + path + "/workflows")).status).toBe(404);
+    expect((await fetch(url + "api/" + path + "/workflows")).status).toBe(404);
     expect((await fetch(url + path)).ok).toBe(true);
     expect((await firstSession(url + path)).previewId).toBe(session.previewId);
     expect((await waitLines(1)).map(line => line.url)).toEqual([url + path]);

@@ -25,7 +25,7 @@ test("開発時の版の確認は毎回完了し、CSS と JS の取得の間の
     const initial = await revision();
     expect(await Promise.all(Array.from({ length: 7 }, revision))).toEqual(Array(7).fill(initial));
     const boot = async (path = "/") => (await (await get(path)).text()).match(/id="kumu-boot">([^<]+)/)![1]!;
-    const paths = ["/", "/workflows", "/slides", "/slides/workflows"];
+    const paths = ["/", "/slides"];
     const before = await Promise.all(paths.map(boot));
     for (const data of before) expect(JSON.parse(data).devRevision).toBe(initial);
     expect(await (await get("/assets/live.css")).text()).toBe("body{}");

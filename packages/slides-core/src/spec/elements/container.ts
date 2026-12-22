@@ -39,6 +39,23 @@ export function rowsOf(e: RowLike): SpecElement[][] {
   return out;
 }
 
+/** arrow は配置せず後で引くため、id を接続先として登録しない。 */
+export function elementId(item: unknown): string | undefined {
+  return isDict(item) && item.type !== "arrow" && typeof item.id === "string" ? item.id : undefined;
+}
+
+/** 並べた部品どうしを結ぶ矢印があれば、矢印のある row と同じ間隔を既定にする（縦の流れ）。 */
+export function stackGap(sp: ElementLayout, items: unknown[], fallback: number): number {
+  const ids = new Set(items.map(elementId).filter((id) => id !== undefined));
+  const endpointId = (endpoint: unknown): string | undefined => typeof endpoint !== "string" ? undefined
+    : sp.declaredIds.has(endpoint) || sp.ids.has(endpoint) || !endpoint.includes(".") ? endpoint : endpoint.slice(0, endpoint.lastIndexOf("."));
+  return items.some((item) => {
+    if (!isDict(item) || item.type !== "arrow") return false;
+    const from = endpointId(item.from), to = endpointId(item.to);
+    return from !== undefined && to !== undefined && from !== to && ids.has(from) && ids.has(to);
+  }) ? GAP_ARROW : fallback;
+}
+
 // ---- 置く ----
 /** items を上から順に gap を空けて並べ、下端を返す。frame を渡すと、部品の x・y を (x, y) からの位置にする。 */
 export function placeItems(sp: ElementLayout, items: unknown[], x: number, y: number, w: number, gap: number, loc: string, { frame = null, fitLast }: {
@@ -148,7 +165,7 @@ export function placeRow(sp: ElementLayout, e: RowLike, x: number, y: number, w:
 
 export function measureStack(sp: ElementLayout, e: ElementOf<"stack">, w: number, loc: string): number {
   const hs = e.items.map((c, i) => [c, i] as const).filter(([c]) => c.type !== "arrow").map(([c, i]) => sp.measure(c, sp.slotW(c, w), `${loc}.items[${i}]`));
-  return sum(hs) + (e.gap ?? GAP) * Math.max(hs.length - 1, 0);
+  return sum(hs) + (e.gap ?? stackGap(sp, e.items, GAP)) * Math.max(hs.length - 1, 0);
 }
 
 export function measureRow(sp: ElementLayout, e: RowLike, w: number, loc: string): number {

@@ -15,7 +15,7 @@ import { ElementLayout, type SpecEnv } from "./element-layout.ts";
 import { draw, type DrawCall, type DrawTarget } from "./draw.ts";
 import { resolveElementBadges } from "./elements/badge.ts";
 import { connectArrows } from "./elements/arrow.ts";
-import { placeItems } from "./elements/container.ts";
+import { placeItems, stackGap } from "./elements/container.ts";
 import { imageSrc } from "./elements/image.ts";
 import { rectCross, type Rect } from "./geometry.ts";
 import { BADGE, has, isDict, SPEC_EL, type Obj } from "@kumu/elements/spec/schema";
@@ -164,6 +164,8 @@ export function layoutPage(d: SpecDeck, source: PageSource, chapter: Chapter | n
   const paged = kind === "page" || kind === "blank";
   if (paged) pageLayoutOf(d.layoutDefs, p.pageLayout, loc); // ない版面・本文のページに使えない版面なら、場所を付けて止める
   const sp = new ElementLayout(base, p.backgroundColor ?? null, env, [0, 0, PAGE_W, PAGE_H]);
+  sp.collectIds(p.body);
+  for (const items of Object.values(p.areas ?? {})) sp.collectIds(items);
   if (env.sheet) {
     sp.styles = pageStyles(env.sheet, p, kind);
     sp.styles.add(p.body);
@@ -198,7 +200,7 @@ export function layoutPage(d: SpecDeck, source: PageSource, chapter: Chapter | n
   // 組み込みの本文の下端と出典の行は同じ高さなので、既存の警告の文を残す
   const edge = limit === bandLimit ? "the takeaway band" : limit === srcLimit || Math.abs(limit - (srcY - 0.08)) <= 0.005 ? "the citation line" : "the bottom of the layout body";
   const areaBottoms = placeAreas(sp, p, lay, d.pageLayouts[sid] ?? "page", d.layoutDefs, kind, loc, prepareContent, origins, chapter, env);
-  const bottom = placeItems(sp, p.body ?? [], body.x, p.lead ? snap(body.y + LEAD_GAP) : body.y, body.w, sp.styles?.style.gap ?? GAP_BODY, `${loc}.body`, {
+  const bottom = placeItems(sp, p.body ?? [], body.x, p.lead ? snap(body.y + LEAD_GAP) : body.y, body.w, sp.styles?.style.gap ?? stackGap(sp, p.body ?? [], GAP_BODY), `${loc}.body`, {
     fitLast(element, y, height) {
       // 固定の本文枠の余りは、最後の部品だけが使える。
       const room = limit - y;
@@ -337,6 +339,16 @@ function placeAreas(sp: ElementLayout, p: Obj, lay: PageLayout, layName: string,
   const out: Record<string, [number, Area]> = {};
   const have = Object.keys(lay.areas);
   const name = (p.pageLayout as string | undefined) ?? (kind === "page" || kind === "blank" ? "page" : kind === "cover" ? "cover variant layout" : "divider variant layout");
+  const preparedAreas = new Map<string, { area: string; content: ReturnType<PrepareContent> }>();
+  for (const [areaName, areaSpec] of Object.entries(lay.areas)) {
+    if (!areaSpec.content || has(p.areas ?? {}, areaName)) continue;
+    // 継承した領域は元の Area を共有する。展開と参照位置も、選んだ版面でなく定義した版面に結ぶ。
+    const owner = defs.pageLayouts[lay.extends]?.areas[areaName] === areaSpec ? lay.extends : layName;
+    const area = `${defs.themeLabel ?? `${defs.themeFile ?? "deck theme"} (theme)`}.pageLayouts.${owner === "section" ? "divider" : owner}.areas.${areaName}`;
+    const content = prepareContent(areaSpec.content, area, chapter);
+    sp.collectIds(content.items);
+    preparedAreas.set(areaName, { area, content });
+  }
   const fill = (items: Obj[], a: Area) => {
     const filled = items.map((e) => {
       if (!(isDict(e) && e.type === "image" && !has(e, "w") && !has(e, "h"))) return e;
@@ -355,11 +367,8 @@ function placeAreas(sp: ElementLayout, p: Obj, lay: PageLayout, layName: string,
   const file = defs.themeFile, base = sp.base;
   for (const [n, a] of Object.entries(lay.areas)) {
     if (!a.content || has(p.areas ?? {}, n)) continue;
-    // 継承した領域は元の Area を共有する。展開と参照位置も、選んだ版面でなく定義した版面に結ぶ。
-    const owner = defs.pageLayouts[lay.extends]?.areas[n] === a ? lay.extends : layName;
-    const area = `${defs.themeLabel ?? `${file ?? "deck theme"} (theme)`}.pageLayouts.${owner === "section" ? "divider" : owner}.areas.${n}`;
+    const { area, content: prepared } = preparedAreas.get(n)!;
     const where = `${area}.content`;
-    const prepared = prepareContent(a.content, area, chapter);
     origins.push(prepared.origins);
     sp.base = defs.themeBaseDir !== undefined ? defs.themeBaseDir : file ? env.fs.dirname(file) : null; // 目印由来だけ起点がなく、手元の画像は読めない
     try {

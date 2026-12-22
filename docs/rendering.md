@@ -194,7 +194,9 @@ Calibration used Google and local lines on parity p19 and p20.
 
 ## Automatic arrow placement
 
-For a 1.25pt filled arrow, the Google PDF export shortened a 17.28pt shaft by 7.5pt but kept a 2.88pt shaft intact. For unattached ends on segments shorter than six stroke widths, the SVG renderer places the head's base at the endpoint. The 20° half-angle and half-stroke overlap give an outer length of 6.5 stroke widths. In a three-card row with a 0.2 in gap, the free tip can reach the next card, so keep the spacing warning even when both renderings agree. Attached tips stay on the shape boundary.
+For a 1.25pt filled arrow, the Google PDF export shortened a 17.28pt shaft by 7.5pt but kept a 2.88pt shaft intact. On segments shorter than six stroke widths, Google can place the head's base at the endpoint and point the head to the right, regardless of the segment direction or shape connections. The SVG renderer mirrors this fallback, including reflected and rotated coordinates. The 20° half-angle and half-stroke overlap give an outer length of 6.5 stroke widths. Short heads can extend beyond a connected shape's boundary, so keep the spacing warning even when both renderings agree. Increase the gap or reduce `lineWidth` to preserve the intended direction; neither value is silently changed.
+
+On 2026-12-22, fresh large Google PNGs confirmed this behavior for the explicit 0.10 in vertical gaps in a six-page card specimen. A separate 150-arrow specimen covered six directions, five lengths (5, 7.2, 7.5, 8 and 10pt), four connection combinations and double-headed lines. The preview correction leaves Google requests and stored page hashes unchanged.
 
 The spec determines number circles and labels (`lineMarks` in `spec/elements/arrow.ts`) and U-turn depth (`uTurn`). Local and Google positions match on parity p18. Identical layout failures evade pixel comparisons, so `prepare-deck.test.ts` pins p18 positions and warnings for unavoidable collisions (`fixtures/parity/ng/arrows.json`).
 

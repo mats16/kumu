@@ -321,3 +321,85 @@ test("ID 間の短い直線は矢じりのある場合だけ線幅に応じて�
   expect((await draw(1)).warnings.join()).not.toContain("clear shaft");
   expect((await draw(1.25, false)).warnings.join()).not.toContain("clear shaft");
 });
+
+test("縦に並べた部品どうしを矢印で結ぶと、stack と本文の既定の間隔を矢印のある row にそろえる", async () => {
+  const cards = ["a", "b"].map((id) => ({ type: "card", id, title: id }));
+  const span = async (body: object[]) => {
+    const line = (await build(body)).els.find((element) => "y1" in element && element.loc.endsWith("[2]"))!;
+    return line.y2 - line.y1;
+  };
+  const arrow = { type: "arrow", from: "a.bottom", to: "b.top" };
+  expect(await span([{ type: "row", items: [{ type: "stack", items: [...cards, arrow] }, { type: "text", text: "x" }] }])).toBeCloseTo(0.6);
+  expect(await span([...cards, { type: "arrow", from: "a", to: "b" }])).toBeCloseTo(0.6);
+  expect(await span([{ type: "row", items: [{ type: "stack", gap: 0.4, items: [...cards, arrow] }, { type: "text", text: "x" }] }])).toBeCloseTo(0.4);
+  const { at } = await build([{ type: "row", items: [{ type: "stack", items: [...cards, { type: "text", text: "y" }] }, { type: "text", text: "x" }] }]);
+  const [first, second] = [0, 1].map((index) => at(`p${n}.json.body[0].items[0].items[${index}]`)[0]!);
+  expect(second.y - first.y - first.h).toBeCloseTo(0.24);
+});
+
+test.each(["db2", "db.replica", "db.bottom"])("本文の間隔は子孫の完全な ID を直下の ID と取り違えない: %s", async (externalId) => {
+  const card = (id: string) => ({ type: "card", id, title: id, h: 1 });
+  const { els } = await build([
+    card("db"), card("api"), card("cache"),
+    { type: "row", items: [card(externalId)] },
+    { type: "arrow", from: externalId, to: "api" },
+  ]);
+  const cards = els.filter((element) => element.call === "card");
+  expect(cards).toHaveLength(4);
+  for (const [index, current] of cards.entries()) if (index)
+    expect(current.y - cards[index - 1]!.y - cards[index - 1]!.h).toBeCloseTo(0.3);
+  expect(cards.at(-1)!.y + cards.at(-1)!.h).toBeLessThan(6.6);
+});
+
+test.each(["db2", "db.replica", "db.bottom"])("stack の測定と配置は後続の完全な ID を優先する: %s", async (externalId) => {
+  const card = (id: string) => ({ type: "card", id, title: id, h: 1 });
+  const { els } = await build([
+    { type: "row", items: [{ type: "stack", items: [card("db"), card("api"), { type: "arrow", from: externalId, to: "api" }] }] },
+    card(externalId),
+  ]);
+  const [first, second, external] = els.filter((element) => element.call === "card");
+  expect(second!.y - first!.y - first!.h).toBeCloseTo(0.24);
+  expect(external!.y - second!.y - second!.h).toBeCloseTo(0.3);
+});
+
+test.each([undefined, "outside.bottom"])("矢印自身の ID は stack の接続先にも間隔の根拠にもならない: %#", async (arrowId) => {
+  const card = (id: string) => ({ type: "card", id, title: id, h: 0.75 });
+  const { els } = await build([
+    card("outside"),
+    { type: "stack", items: [card("api"), card("worker"), card("cache"), card("store"),
+      { type: "arrow", ...(arrowId ? { id: arrowId } : {}), from: "outside.bottom", to: "api.top" }] },
+  ]);
+  const cards = els.filter((element) => element.call === "card");
+  expect(cards).toHaveLength(5);
+  expect(cards[1]!.y - cards[0]!.y - cards[0]!.h).toBeCloseTo(0.3);
+  for (let index = 2; index < cards.length; index++)
+    expect(cards[index]!.y - cards[index - 1]!.y - cards[index - 1]!.h).toBeCloseTo(0.24);
+  expect(cards.at(-1)!.y + cards.at(-1)!.h).toBeLessThan(6.6);
+});
+
+test("矢印自身の ID は同名の辺指定を遮らない", async () => {
+  const { els } = await build([
+    { type: "card", id: "db", title: "DB" }, { type: "card", id: "api", title: "API" },
+    { type: "arrow", id: "db.bottom", from: "db.bottom", to: "api.top" },
+  ]);
+  const [first, second] = els.filter((element) => element.call === "card");
+  expect(second!.y - first!.y - first!.h).toBeCloseTo(0.6);
+});
+
+test.each(["top", "bottom", "left", "right"])("同じ部品への折り返しだけでは本文の間隔を広げない: %s", async (side) => {
+  const { els } = await build([
+    { type: "card", id: "db", title: "DB" }, { type: "card", id: "api", title: "API" },
+    { type: "arrow", from: `db.${side}`, to: `db.${side}`, depth: 0.3 },
+  ]);
+  const [first, second] = els.filter((element) => element.call === "card");
+  expect(second!.y - first!.y - first!.h).toBeCloseTo(0.3);
+});
+
+test("座標からの接続だけでは本文の間隔を広げない", async () => {
+  const { els } = await build([
+    { type: "card", id: "db", title: "DB" }, { type: "card", id: "api", title: "API" },
+    { type: "arrow", from: [1, 1], to: "api" },
+  ]);
+  const [first, second] = els.filter((element) => element.call === "card");
+  expect(second!.y - first!.y - first!.h).toBeCloseTo(0.3);
+});

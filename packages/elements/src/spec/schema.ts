@@ -30,12 +30,13 @@ const EL = {
   num: [{ num: "stringOrInteger" }, { size: NUM_KEYS, backgroundColor: "color", shape: NUM_SHAPE_KEYS }],
   list: [{ items: "listItems" }, { icon: "string", start: "positiveInteger", digits: "positiveInteger", size: NUM_KEYS, shape: NUM_SHAPE_KEYS, gap: "nonNegativeNumber", markColor: "color" }],
   box: [{}, { backgroundColor: "color", borderColor: "color", dash: "boolean", borderWidth: "positiveNumber", shape: SHAPE_KEYS }],
-  arrow: [{ from: "point", to: "point" }, { color: "color", arrowhead: "boolean", dash: "boolean", lineWidth: "positiveNumber", route: ["straight", "bent"] as const, label: "markup", labelSide: ["top", "bottom", "left", "right"] as const, offset: "number", num: "positiveInteger", depth: "positiveNumber" }],
+  arrow: [{ from: "point", to: "point" }, { color: "color", arrowhead: "boolean", dash: "boolean", lineWidth: "positiveNumber", route: ["straight", "bent"] as const, label: "markup", labelSide: ["top", "bottom", "left", "right"] as const, offset: "number", fromOffset: "number", toOffset: "number", num: "positiveInteger", depth: "positiveNumber" }],
   gantt: [{ periods: "periods", rows: "ganttRows" }, { today: "positiveNumber", shape: RECT_SHAPES }],
   bars: [{ items: "barItems" }, { unit: "string", caption: "string", max: "positiveNumber", ticks: "boolean", horizontal: "boolean", lineChart: "barLineChart", threshold: "barThreshold", series: "barSeries", stacked: "boolean" }],
   row: [{ items: "nonEmptyElements" }, { gap: "nonNegativeNumber", itemRatios: "positiveNumbers", arrows: "boolean", valign: ["top", "middle"] as const }],
   stack: [{ items: "nonEmptyElements" }, { gap: "nonNegativeNumber" }],
   grid: [{ items: "nonEmptyElements", columns: "positiveInteger" }, { gap: "nonNegativeNumber" }],
+  group: [{ items: "nonEmptyElements", h: "positiveNumber" }, { title: "markup", icon: "string", iconColor: "color", borderColor: "color", dash: "boolean", borderWidth: "positiveNumber", backgroundColor: "color" }],
   frame: [{ items: "nonEmptyElements", h: "positiveNumber" }, {}],
   flow: [{ nodes: "flowNodes", edges: "flowEdges" }, {}],
 } as const satisfies Record<string, Schema>;
@@ -62,9 +63,9 @@ export const BARS_THRESHOLD = [{ value: "nonNegativeNumber" }, { label: "string"
 export const DECK_THEME_KEYS = ["theme", "theme_name", "theme_file"] as const;
 export const SPEC_THEME: Schema = [{}, { description: "string", font: "string", mono: "string", copyright: "string", company: "string", cornerRadius: "nonNegativeNumber", colors: "themeColors", footer: "themeFooter", badgeSlot: "themeSlot", pageLayouts: "themePageLayouts", cover: "themeVariants", divider: "themeVariants" }];
 export const SPEC_UNIT: Record<string, string> = {
-  w: "Width in inches", h: "Height in inches", x: "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame",
+  w: "Width in inches", h: "Height in inches", x: "Horizontal position in inches from the top left of the enclosing frame or group",
   cornerRadius: "Corner radius in inches for round-rectangle and default filled boxes. Defaults to 0.1. Does not affect pill",
-  y: "Vertical position in inches from the top left of the enclosing frame. Only inside a frame", fontSize: "Text size in points", "icon.size": "Icon size in inches",
+  y: "Vertical position in inches from the top left of the enclosing frame or group", fontSize: "Text size in points", "icon.size": "Icon size in inches",
   "num.size": "xsmall for arrow numbers and legends, small for diagram markers, medium (default) for cards and steps, large for large sections",
   base: "Relative path to the source page, including cover, divider or blank. The spotlight follows edits to that page and dims everything outside the focus with a translucent black layer",
   focus: "IDs of elements or flow nodes on the base page. One rectangular opening encloses them all by default",
@@ -104,6 +105,8 @@ export const SPEC_UNIT: Record<string, string> = {
   labelSide: "Horizontal lines use top (default) or bottom. Vertical lines use right (default) or left",
   "arrow.num": "Number from 1 to 99 in an xsmall circle matching the line. Placement avoids other lines and prefers the middle of the label segment excluding the arrowhead. Match the number in a list below the diagram",
   depth: "Depth in inches of a U-shaped arrow between sides facing the same way, measured from the outermost side to the bend. Omit to avoid other elements, lines and labels automatically",
+  fromOffset: "Shift the start along its edge from the center in inches. Positive moves right or down. Use IDs at both ends and omit offset",
+  toOffset: "Shift the end along its edge from the center in inches. Positive moves right or down. Use IDs at both ends and omit offset",
   offset: "Shift from the box center in inches, positive down for horizontal lines and right for vertical lines. Offset lines do not attach to boxes, allowing two lines between the same boxes",
   "bars.unit": "Suffix for each value", "stat.unit": "Unit at half the number's font size",
   horizontal: "Use horizontal bars for long labels or rankings. Vertical bars are the default for changes over time",

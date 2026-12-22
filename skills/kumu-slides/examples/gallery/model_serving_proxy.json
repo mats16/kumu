@@ -1,0 +1,36 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "アプリはプロキシを経由して推論結果を受け取る",
+ "lead": "構成例　Kubernetes 上の API サーバーが入力データをそろえ、同じクラスタのプロキシが Databricks Model Serving を呼び出す",
+ "body": [
+  {"type": "stack", "gap": 0.09, "items": [
+    {"type": "frame", "h": 3.68, "items": [
+      {"type": "group", "title": "AWS　アプリ用 VPC", "icon": "logos:aws", "x": 0, "y": 0, "w": 8.6, "h": 3.68, "items": [
+        {"type": "card", "id": "app", "icon": "tabler:device-mobile", "title": "アプリ", "text": "Web・モバイル", "valign": "middle", "x": 0.16, "y": 1.28, "w": 1.98, "h": 0.9},
+        {"type": "group", "title": "Kubernetes", "icon": "logos:kubernetes", "x": 2.81, "y": 0.55, "w": 5.61, "h": 1.95, "items": [
+          {"type": "card", "id": "api", "icon": "tabler:server", "title": "API サーバー", "text": "入力データの取得", "valign": "middle", "x": 0.18, "y": 0.73, "w": 2.14, "h": 0.9},
+          {"type": "card", "id": "proxy", "icon": "tabler:arrows-exchange", "title": "プロキシ", "text": "推論の中継", "backgroundColor": "ACCENT_SOFT", "valign": "middle", "x": 3.17, "y": 0.73, "w": 2.26, "h": 0.9}]},
+        {"type": "card", "id": "db", "icon": "logos:aws-aurora", "title": "Aurora MySQL", "valign": "middle", "backgroundColor": "PANEL", "x": 2.99, "y": 3.02, "w": 2.14, "h": 0.56},
+        {"type": "arrow", "from": [0.24, 2.99], "to": [0.89, 2.99], "color": "INVERSE", "lineWidth": 1.6},
+        {"type": "text", "text": "**要求**", "x": 1.05, "y": 2.89, "w": 1},
+        {"type": "arrow", "from": [0.89, 3.35], "to": [0.24, 3.35], "color": "INVERSE", "dash": true, "lineWidth": 1.6},
+        {"type": "text", "text": "**応答**", "x": 1.05, "y": 3.25, "w": 1}]},
+      {"type": "group", "title": "Databricks", "icon": "simple-icons:databricks", "iconColor": "ACCENT", "x": 8.9, "y": 0, "w": 3.23, "h": 3.68, "borderColor": "MUTED", "dash": true, "items": [
+        {"type": "card", "id": "model", "icon": "tabler:brain", "title": "Model Serving", "text": "推論エンドポイント", "backgroundColor": "PANEL", "valign": "middle", "x": 0.24, "y": 1.28, "w": 2.75, "h": 0.9}]},
+      {"type": "arrow", "from": "app", "to": "api", "num": 1, "offset": -0.21, "color": "INVERSE", "lineWidth": 1.6},
+      {"type": "arrow", "from": "api", "to": "db", "num": 2, "offset": -0.35, "color": "INVERSE", "lineWidth": 1.6},
+      {"type": "arrow", "from": "db", "to": "api", "offset": 0.35, "dash": true, "color": "INVERSE", "lineWidth": 1.6},
+      {"type": "arrow", "from": "api", "to": "proxy", "num": 3, "offset": -0.21, "color": "INVERSE", "lineWidth": 1.6},
+      {"type": "arrow", "from": "proxy", "to": "model", "num": 4, "offset": -0.21, "color": "INVERSE", "lineWidth": 1.6},
+      {"type": "arrow", "from": "model", "to": "proxy", "num": 5, "offset": 0.21, "dash": true, "color": "INVERSE", "lineWidth": 1.6},
+      {"type": "arrow", "from": "proxy", "to": "api", "num": 6, "offset": 0.21, "dash": true, "color": "INVERSE", "lineWidth": 1.6},
+      {"type": "arrow", "from": "api", "to": "app", "num": 7, "offset": 0.21, "dash": true, "color": "INVERSE", "lineWidth": 1.6}]},
+    {"type": "row", "items": [
+      {"type": "list", "size": "xsmall", "markColor": "INVERSE", "gap": 0.04, "items": [
+        "アプリが API サーバーに推論を依頼する",
+        "API サーバーが Aurora から入力データを取得する",
+        "API サーバーがプロキシに入力データを渡す",
+        "プロキシが Model Serving のエンドポイントを呼び出す"]},
+      {"type": "list", "size": "xsmall", "markColor": "INVERSE", "gap": 0.04, "start": 5, "items": [
+        "Model Serving が推論結果を返す",
+        "プロキシが結果を API サーバーに返す",
+        "API サーバーがアプリに応答する"]}]}]}]}

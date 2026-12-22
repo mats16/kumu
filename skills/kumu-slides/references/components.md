@@ -13,7 +13,7 @@ The meaning and allowed values of each key are in `kumu schema --brief` (it matc
 - Lists and marks: `list`, `num`, `icon`
 - Tables and code: `table`, `code`
 - Charts and schedules: `bars`, `gantt`
-- Layout: `row`, `stack`, `grid`, [`frame`](#frame), [complex architecture](#complex-architecture-in-a-frame) and [coordinate examples](#from-relationships-to-coordinates)
+- Layout: `row`, `stack`, `grid`, [`frame`](#frame), [`group`](#group), [complex architecture](#complex-architecture-in-a-frame) and [coordinate examples](#from-relationships-to-coordinates)
 - Diagrams: `flow`, `box`, `arrow`, `image`
 
 ## Keys every component takes
@@ -21,9 +21,9 @@ The meaning and allowed values of each key are in `kumu schema --brief` (it matc
 - `class`: space-separated [CSS theme](themes.md) classes on a built-in slide component, e.g. `"class": "summary highlight"`. Prefer a class over repeating visual settings on each page.
 
 - `id`: a name that `arrow` `from`/`to` points at.
-- `w`: width in inches. Usually leave it out; components size themselves. Inside a `frame`, write `w` except on `icon`, `num` and `arrow`. `tag` also takes `"fit"` (as wide as its text).
-- `h`: height in inches. Never on `row`, `stack`, `grid`, `gantt`, `list`, `flow`, `icon`, `num`, `arrow`; required on `frame`.
-- `x`, `y`: position in inches from the top left of the enclosing `frame`. Only inside a `frame`.
+- `w`: width in inches. Usually leave it out; components size themselves. Inside a `frame` or `group`, write `w` except on `icon`, `num` and `arrow`. `tag` also takes `"fit"` (as wide as its text).
+- `h`: height in inches. Never on `row`, `stack`, `grid`, `gantt`, `list`, `flow`, `icon`, `num`, `arrow`; required on `frame` and `group`.
+- `x`, `y`: position in inches from the top left of the enclosing `frame` or `group`. Omit both elsewhere.
 
 Units: text sizes and line widths are in pt (`fontSize`, `titleFontSize`, `paragraphSpacing`, `borderWidth`, `lineWidth`); lengths are in inches (`w`, `h`, `x`, `y`, `gap`, `padding`, `itemPitch`, `offset`, `depth`, `icon` `size`); `lineSpacing` is a percentage (100 is single spacing). Color keys take a role name: `backgroundColor`, `color`, `borderColor`, `accentBar.color`, `markColor`. The names follow CSS: `backgroundColor` is the ground of a box, `color` is the text color, and `borderColor` is the outline. Where a box has a `backgroundColor`, the text color follows from it, so `text`, `tag` and table cells with a ground stop on `color`; for emphasis on a ground write `<mark>…</mark>`.
 
@@ -366,16 +366,27 @@ When an arrow joins two items of the same stack (or of the page body), the defau
 
 Components in `columns` columns, wrapping to new rows ([dark.json](../examples/gallery/dark.json)). Keys: `items` (required), `columns` (required), `gap`.
 
+### `group`
+
+Use a group to move a boundary, its heading and its contents together in the JSON. The [proxy example](../examples/gallery/model_serving_proxy.json) nests Kubernetes inside the VPC. Moving Kubernetes moves the API server and proxy together. Aurora stays in the VPC. The group compiles to editable shapes, without a native Slides group.
+
+```json
+{"type": "group", "title": "Kubernetes", "icon": "logos:kubernetes", "w": 4, "h": 1.6, "items": [
+  {"type": "card", "id": "api", "title": "API", "x": 0.2, "y": 0.6, "w": 3.6, "h": 0.8}]}
+```
+
+Keys: `items` and `h` (required), `title`, `icon`, `iconColor`, `borderColor` (default `RULE`), `borderWidth`, `dash`, `backgroundColor`. Use the same coordinates as a frame, measured from the outer top left. Leave the first 0.5 in clear for the optional heading. IDs are unique across the page. Aim at the group ID to connect to its outline or a child ID to connect across boundaries.
+
 ### `frame`
 
-A `frame` gives its children a local coordinate system. It draws nothing itself. In [diagram.json](../examples/gallery/diagram.json), a light `box` shows which systems are on the internal network. The arrows show where the data goes. Moving a system outside the box changes its apparent membership even if all its connections stay the same.
+A `frame` gives its children a local coordinate system. It draws nothing itself. In [diagram.json](../examples/gallery/diagram.json), a light `group` shows which systems are on the internal network. The arrows show where the data goes. The internal arrow lives inside the group. Arrows crossing its boundary live in the enclosing frame and refer to the same page-wide IDs.
 
 ![diagram](../examples/gallery/previews/diagram.webp)
 
 ```json
 {"type": "frame", "h": 2.4, "items": [
-  {"type": "box", "x": 0, "y": 0, "w": 3, "h": 2.4, "backgroundColor": "PANEL"},
-  {"type": "tag", "id": "db", "text": "業務のデータベース", "x": 0.4, "y": 0.9, "w": 2.2, "h": 0.6, "backgroundColor": "CARD"},
+  {"type": "group", "title": "社内ネットワーク", "x": 0, "y": 0, "w": 3, "h": 2.4, "backgroundColor": "PANEL", "items": [
+    {"type": "tag", "id": "db", "text": "業務のデータベース", "x": 0.4, "y": 0.9, "w": 2.2, "h": 0.6, "backgroundColor": "CARD"}]},
   {"type": "tag", "id": "lake", "text": "データレイク", "x": 4.6, "y": 0.9, "w": 2.2, "h": 0.6, "backgroundColor": "INVERSE"},
   {"type": "tag", "id": "bi", "text": "画面と報告", "x": 8.6, "y": 0.2, "w": 2.2, "h": 0.6},
   {"type": "tag", "id": "ml", "text": "予測のモデル", "x": 8.6, "y": 1.6, "w": 2.2, "h": 0.6},
@@ -390,16 +401,24 @@ Keys: `items` (required), `h` (required). Every child except `arrow` requires `x
 
 A `frame` is a particularly good fit when a reader needs to see **what belongs where and what crosses those boundaries** at the same time. A `flow` derives columns from connections. A `frame` lets the boundaries determine the positions even when different paths run in opposite directions.
 
-These Japanese examples adapt three pages of a Lakebase workshop. Each diagram is editable. The sources on the slides describe the products. The machine counts, table ownership and paths shown are examples.
+These editable Japanese examples use Model Serving and Lakebase to illustrate layout choices. Machine counts, table ownership and paths are illustrative.
+
+**How does a request cross network boundaries?** Start with the [proxy diagram](../examples/gallery/previews/model_serving_proxy.webp) and [JSON](../examples/gallery/model_serving_proxy.json) for a proposed deployment. Draw the VPC and service boundaries first. Align the app, API server, proxy and inference endpoint along one row. Use opposite offsets for the solid request and dashed response. Keep the database lookup below its caller so it does not interrupt the main path. Use provider icons next to text labels so the boundaries are readable even without the icons. Match each arrow’s `num` to the two lists below. If you insert a step, check the second list’s `start` and trace the return path again. The topology is unverified.
 
 ![Lakebase compute, storage and read and write paths](../examples/gallery/previews/lakebase_architecture.webp)
 
-**Where does a write become durable?** In the [architecture JSON](../examples/gallery/lakebase_architecture.json), the dashed `box` named `sk` groups the Safekeepers inside storage. The write from `pg4` ends on `sk`. Ending it on the first zone would suggest that one machine suffices. The page returning to `pg1` runs the other way. The two short lines at the right meet the same tall storage box at different heights, so they use points. The diagram and its key are separate frames in a `stack`. The key has its own origin and can move with the diagram.
+**Where does a write become durable?** In the [architecture JSON](../examples/gallery/lakebase_architecture.json), the dashed `group` named `sk` contains the Safekeepers inside storage. The write from `pg4` ends on `sk`. Ending it on the first zone would suggest that one machine suffices. The page returning to `pg1` runs the other way. The two short lines at the right meet the same tall storage box at different heights, so they use `fromOffset` and `toOffset` to keep the two paths horizontal. The diagram and its key are separate frames in a `stack`. The key has its own origin and can move with the diagram.
 
 | What the reader needs to work out | What stays fixed | What changes |
 |---|---|---|
 | [Which pages does a child branch store?](../examples/gallery/previews/lakebase_branches.webp) · [JSON](../examples/gallery/lakebase_branches.json) | A parent page and its child counterpart share an `x`. | Pages 3 and 6 have new versions in place of the dashed references. If page 5 changes, its child label and link change while the other columns stay put. |
 | [Who writes each table?](../examples/gallery/previews/lakebase_tickets.webp) · [JSON](../examples/gallery/lakebase_tickets.json) | The columns identify systems. Each row follows one kind of data. | Customer attributes move toward the app. Ticket history moves toward the lakehouse. Collapsing the two paths into a double-headed arrow could imply that both sides update the same record. |
+
+#### Related Lakebase layouts
+
+- [Developer needs](../examples/gallery/previews/lakebase_developer.webp) · [JSON](../examples/gallery/lakebase_developer.json) — Keep the audience visible on the left. Stack three rows on the right, each pairing one obstacle with one response. A longer response expands its own row.
+- [Four use cases](../examples/gallery/previews/lakebase_uses.webp) · [JSON](../examples/gallery/lakebase_uses.json) — Align titles, descriptions and examples across the four columns. Reuse their numbers in the scenario below. Keep selection caveats outside the numbered set.
+- [Delivery handoff](../examples/gallery/previews/lakebase_handoff.webp) · [JSON](../examples/gallery/lakebase_handoff.json) — Point both connectors at the memo’s outer edge. The four fields describe its contents. The highlighted chevron below locates the handoff in the longer process.
 
 #### From relationships to coordinates
 
@@ -423,7 +442,7 @@ The horizontal lines join IDs. Each sloping line stops at a panel edge and resum
 - **Alignment.** The website and ticket register have different heights. They share a center line at `y = 1.25`. Their top edges are at `1.25 − 0.65 / 2` and `1.25 − 1.14 / 2`. Aligning the tops would tilt the connection.
 - **Endpoints.** Two arrows into the same side of the register can look like one. The website connects to the left. The box office connects from `desk.right` to `tickets.bottom`, using the space below. Both ends here are filled text boxes. Explicit sides require a side on both IDs and determine the bend, so `route` is omitted. See [arrow](#arrow).
 
-The frame keeps its height even if a label wraps. A child's right edge (`x + width`) and bottom edge (`y + height`) must fit the space the frame received. A background `box` and the elements drawn over it are siblings. Moving the box alone leaves its contents behind. After a change, the [rendered image](visual-review.md#reading-the-page) shows whether a caption still belongs to the right line and a route still ends inside the intended region.
+The frame keeps its height even if a label wraps. A child's right edge (`x + width`) and bottom edge (`y + height`) must fit the space the frame received. Moving the venue `group` carries both nodes and their internal connection. For a custom heading size, put a `text` child inside the group as in the venue example. After a change, the [rendered image](visual-review.md#reading-the-page) shows whether a caption still belongs to the right line and a route still ends inside the intended region.
 
 ## Diagrams
 
@@ -453,11 +472,11 @@ Boxes and arrows placed without coordinates. Write the boxes (`nodes`) and the a
 - Node ids share the page's id space. An `arrow` outside the `flow` can point at a node, but `edges` connect only the nodes of their own `flow`.
 - On a merge or branch with an odd number of arrows, the middle arrow is straight and crosses the bends of the others. Put a `label` on an outer arrow, not the middle one.
 
-Keys: `nodes` (required; each node takes `id` and `text` (both required) and the `tag` keys `fontSize`, `color`, `bold`, `align`, `mono`, `padding`, `backgroundColor`, `shape`), `edges` (required; each edge takes `from`, `to` (both required, a node `id` or `"id.side"`) and the `arrow` keys `color`, `arrowhead`, `dash`, `lineWidth`, `label`, `labelSide`, `num`). The layout decides the route, so `route`, `offset` and `depth` are not accepted.
+Keys: `nodes` (required; each node takes `id` and `text` (both required) and the `tag` keys `fontSize`, `color`, `bold`, `align`, `mono`, `padding`, `backgroundColor`, `shape`), `edges` (required; each edge takes `from`, `to` (both required, a node `id` or `"id.side"`) and the `arrow` keys `color`, `arrowhead`, `dash`, `lineWidth`, `label`, `labelSide`, `num`). The layout decides the route, so `route`, `offset`, `fromOffset`, `toOffset` and `depth` are not accepted.
 
 ### `box`
 
-A plain shape: a group outline, a zone behind other parts. On [diagram.json](../examples/gallery/diagram.json).
+Use a `box` for a standalone shape, such as a decorative rule. For a boundary that owns its contents, use [`group`](#group).
 
 Keys: `backgroundColor`, `borderColor`, `dash`, `borderWidth` (pt), `shape` (same values as `text`).
 
@@ -476,6 +495,12 @@ A line between two components with an `id`, or between points `[x, y]` in a `fra
 ```
 
 Keys: `from`, `to` (required; `"id"`, `"id.side"` with side `top`/`bottom`/`left`/`right`, or `[x, y]`), `color`, `arrowhead` (default `true`), `dash`, `lineWidth` (pt), `route` (`straight`/`bent`), `label` (markup), `labelSide`, `offset` (shift from the box center in inches, for two lines between the same boxes), `num` (number circle on the line; explain it in a `list` below with `size: "xsmall"` and the same `markColor`), `depth` (in, for U-shaped arrows whose ends are on the same-facing sides).
+
+A numbered arrow searches its path for space clear of `group` and rectangular `box` borders, including the stroke. If a short crossing leaves no safe position, lint reports a `build/warning`. Increase the gap between nodes or move the boundary.
+
+Use `fromOffset` and `toOffset` for independent shifts along the start and end edges, in inches from each midpoint. Positive moves right on top/bottom and down on left/right. Use two IDs and omit `offset`. Keep each shift smaller than half its edge length. Omitted ends retain their usual placement, including automatic spacing on U-turns. A shifted connector uses fixed line segments in Slides. Rebuild after moving the boxes in JSON.
+
+For example, the [storage diagram](../examples/gallery/lakebase_architecture.json) connects a short Pageserver to a tall storage box with `"from": "ps", "to": "obj", "fromOffset": -0.19, "toOffset": -1.245`. Both endpoints land at the same height.
 
 An explicit tiny gap is respected, but Google can draw an extremely short filled arrowhead pointing right even on an upward, downward or reversed connection. Local previews reproduce this fallback rather than promising a direction Google will not draw. Heed the short-arrow warning: increase the gap or reduce `lineWidth`. The default 0.6 in gap in a stack or body with connected items avoids this at the default line width.
 

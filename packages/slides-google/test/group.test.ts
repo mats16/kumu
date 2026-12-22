@@ -196,6 +196,20 @@ describe("spec", () => {
     return p?.startConnection ? [[p.startConnection.connectedObjectId, p.endConnection.connectedObjectId] as [string, string]] : [];
   });
 
+  test("囲みと子を別々に接続し、端をずらした折れ線は接続点に吸着させない", async () => {
+    const { reqs } = await load([{ type: "frame", h: 3, items: [
+      { type: "group", id: "cluster", x: 0, y: 0, w: 3, h: 2, items: [
+        { type: "box", id: "api", x: 0.5, y: 0.5, w: 2, h: 1, borderColor: "RULE" }] },
+      { type: "box", id: "db", x: 6, y: 0, w: 2, h: 2, borderColor: "RULE" },
+      { type: "arrow", from: "db", to: "cluster" },
+      { type: "arrow", from: "api", to: "db" },
+      { type: "arrow", from: "api.right", to: "db.left", fromOffset: -0.25, toOffset: 0.5 }] }]);
+    const links = connections(reqs);
+    expect(links).toHaveLength(2);
+    expect(links[0]![0]).not.toBe(links[1]![0]);
+    expect(reqs.filter(r => r.updateLineProperties && r.updateLineProperties.lineProperties.endArrow !== "NONE")).toHaveLength(3);
+  });
+
   for (const [mark, v] of [["icon", "tabler:database"], ["num", 1], ["image", "asset:gcp/bigquery.png"]] as const)
     test(`印のあるカード（${mark}）: 背景・印・見出し・本文が 1 つのグループに入り、矢印はカードのつなぎ先につなぐ`, async () => {
       const { reqs, g } = await load([{ type: "row", items: [

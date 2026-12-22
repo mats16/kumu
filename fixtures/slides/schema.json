@@ -239,12 +239,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -386,12 +386,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -672,12 +672,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -872,12 +872,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -975,12 +975,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -1449,12 +1449,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -1595,12 +1595,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -1672,12 +1672,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -1762,12 +1762,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -1955,12 +1955,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -2088,12 +2088,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -2216,6 +2216,14 @@
      "type": "number",
      "description": "Shift from the box center in inches, positive down for horizontal lines and right for vertical lines. Offset lines do not attach to boxes, allowing two lines between the same boxes"
     },
+    "fromOffset": {
+     "type": "number",
+     "description": "Shift the start along its edge from the center in inches. Positive moves right or down. Use IDs at both ends and omit offset"
+    },
+    "toOffset": {
+     "type": "number",
+     "description": "Shift the end along its edge from the center in inches. Positive moves right or down. Use IDs at both ends and omit offset"
+    },
     "num": {
      "type": "integer",
      "minimum": 1,
@@ -2233,12 +2241,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -2385,12 +2393,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -2599,12 +2607,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -2782,12 +2790,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -2847,12 +2855,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -2917,12 +2925,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -2933,6 +2941,168 @@
     "type",
     "items",
     "columns"
+   ],
+   "additionalProperties": false
+  },
+  "el_group": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "group"
+    },
+    "$schema": {
+     "type": "string",
+     "description": "JSON Schema location for editor completion. Ignored during builds"
+    },
+    "apiVersion": {
+     "const": "slides/v1"
+    },
+    "kind": {
+     "const": "element"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/element"
+     },
+     "minItems": 1
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "Height in inches"
+    },
+    "title": {
+     "type": "string",
+     "description": "Markup supports **bold**, <mark>emphasis</mark> (bold accent text without a fill), {32:text} (32 pt), [name](URL), [name](#p12) for p12.json and <br> within a paragraph. Nest formats as in **{32:48}**. Use \\n between paragraphs. Start every paragraph with '- ' for bullets. Backticks are removed and keep the body font."
+    },
+    "icon": {
+     "type": "string"
+    },
+    "iconColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "Color role defined by the theme. Six-digit hex values are not accepted"
+    },
+    "borderColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "Color role defined by the theme. Six-digit hex values are not accepted"
+    },
+    "dash": {
+     "type": "boolean"
+    },
+    "borderWidth": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "description": "Border width in points"
+    },
+    "backgroundColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ],
+     "description": "Color role defined by the theme. Six-digit hex values are not accepted"
+    },
+    "id": {
+     "type": "string",
+     "description": "Name referenced by arrow.from and arrow.to"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ],
+     "description": "Width in inches. For tag, use \"fit\" to match the text width"
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0,
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0,
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
+    },
+    "class": {
+     "type": "string",
+     "description": "Space-separated CSS classes"
+    }
+   },
+   "required": [
+    "type",
+    "items",
+    "h"
    ],
    "additionalProperties": false
   },
@@ -2983,12 +3153,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -3222,12 +3392,12 @@
     "x": {
      "type": "number",
      "minimum": 0,
-     "description": "Horizontal position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Horizontal position in inches from the top left of the enclosing frame or group"
     },
     "y": {
      "type": "number",
      "minimum": 0,
-     "description": "Vertical position in inches from the top left of the enclosing frame. Only inside a frame"
+     "description": "Vertical position in inches from the top left of the enclosing frame or group"
     },
     "class": {
      "type": "string",
@@ -3293,6 +3463,9 @@
     },
     {
      "$ref": "#/$defs/el_grid"
+    },
+    {
+     "$ref": "#/$defs/el_group"
     },
     {
      "$ref": "#/$defs/el_frame"

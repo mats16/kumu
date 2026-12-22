@@ -1,0 +1,74 @@
+import { expect, test } from "bun:test";
+import { createSpecEnv, ElementLayout } from "../src/spec/element-layout.ts";
+import { connectArrows } from "../src/spec/elements/arrow.ts";
+import { placeItems } from "../src/spec/elements/container.ts";
+
+function layout(...items: object[]) {
+  const sp = new ElementLayout("", null, createSpecEnv());
+  placeItems(sp, items, 0, 0, 12, 0, "body", { frame: 5 });
+  connectArrows(sp);
+  return sp;
+}
+const a = { type: "box", id: "a", x: 0, y: 0, w: 2, h: 1, borderColor: "RULE" };
+const b = { ...a, id: "b", x: 6, h: 3 };
+const arrow = { type: "arrow", from: "a", to: "b", fromOffset: 0.25, toOffset: -0.75 };
+
+test("入れ子の囲みを移動すると子と矢印の始点が移り、外の終点は動かない", () => {
+  for (const x of [0, 1]) {
+    const sp = layout({ type: "group", x, y: 0, w: 4, h: 3, title: "VPC", items: [
+      { type: "group", id: "cluster", title: "Kubernetes", icon: "logos:kubernetes", x: 0.5, y: 0.5, w: 3, h: 2, items: [
+        { ...a, x: 0.5, y: 0.75 }] }] }, b, { ...arrow, toOffset: 0.5 });
+    expect(sp.ids.get("a")).toEqual([x + 1, 1.25, 2, 1]);
+    expect(sp.anchors.has("cluster")).toBe(true);
+    expect(sp.lines[0]![1]).toEqual([[x + 3, 2], [6, 2]]);
+    expect(sp.out.at(-1)).not.toHaveProperty("link");
+  }
+});
+
+test("辺ごとのずれを折れ線・直角・U 字の経路と矢じりに反映する", () => {
+  const bent = layout(a, b, { ...arrow, from: "a.right", to: "b.left", toOffset: 0.5 });
+  expect(bent.lines[0]![1]).toEqual([[2, 0.75], [4, 0.75], [4, 2], [6, 2]]);
+  expect(bent.out.filter(c => c.call === "arrow").map(c => c.head)).toEqual([false, false, true]);
+  const elbow = layout(a, { ...b, y: 2 }, { ...arrow, from: "a.right", to: "b.top" });
+  expect(elbow.lines[0]![1]).toEqual([[2, 0.75], [6.25, 0.75], [6.25, 2]]);
+  const u = layout(a, b, { ...arrow, from: "a.bottom", to: "b.bottom" }).lines[0]![1];
+  expect(u[0]).toEqual([1.25, 1]);
+  expect(u.at(-1)).toEqual([6.25, 3]);
+});
+
+test("囲みの外、重複 ID、端点の混在と辺を超すずれを拒否する", () => {
+  const group = { type: "group", x: 0, y: 0, w: 3, h: 2, items: [a] };
+  expect(() => layout({ ...group, items: [b] })).toThrow("exceeds the frame");
+  expect(() => layout(group, a)).toThrow("duplicate id");
+  expect(() => layout(a, b, { ...arrow, offset: 0 })).toThrow("Omit offset");
+  expect(() => layout(a, { ...arrow, to: [5, 1] })).toThrow("IDs at both ends");
+  expect(() => layout(a, b, { ...arrow, fromOffset: -0.5 })).toThrow("fromOffset");
+  expect(() => layout(a, b, { ...arrow, to: "b.top", from: "a.top", toOffset: 1 })).toThrow("toOffset");
+});
+
+test("囲みの中を結ぶ図には横一列への変更を勧めず、単純な横並びには勧める", () => {
+  const middle = { ...a, id: "middle", x: 3 };
+  const edge = { type: "arrow", from: "a", to: "middle" };
+  const suggest = (item: object) => layout(a, item, b, edge).warns.some(w => w.message.includes("horizontal flow"));
+  expect(suggest(middle)).toBe(true);
+  expect(suggest({ type: "group", x: 2.75, y: 0, w: 2.5, h: 1.5, items: [{ ...middle, x: 0.25, y: 0.25 }] })).toBe(false);
+});
+
+test("塗りのある囲みには文字一つを置けるが、単独の箱と文字の重ね置きは止める", () => {
+  const label = { type: "text", text: "DB", x: 0.25, y: 0.25, w: 1 };
+  const panel = { ...a, backgroundColor: "PANEL" };
+  layout({ ...panel, type: "group", items: [label] }).loneText();
+  expect(() => layout(panel, label).loneText()).toThrow("text overlays");
+});
+
+test("角丸の円弧からも番号を離す", () => {
+  const env = createSpecEnv();
+  const sp = new ElementLayout("", null, createSpecEnv({ theme: { ...env.theme, radius: 0.5 } }));
+  placeItems(sp, [
+    { type: "group", x: 1.5, y: 1, w: 3, h: 2, items: [{ ...a, x: 0.5, y: 0.5 }] },
+    { type: "arrow", from: [1, 1.16], to: [2.32, 1.16], num: 1, arrowhead: false },
+  ], 0, 0, 12, 0, "body", { frame: 5 });
+  connectArrows(sp);
+  const [x, y, w, h] = sp.placed.find(([kind]) => kind === "num")![2];
+  expect(Math.abs(Math.hypot(x + w / 2 - 2, y + h / 2 - 1.5) - 0.5)).toBeGreaterThan(w / 2);
+});

@@ -109,7 +109,7 @@ function summarizeNode(val: unknown, pointer: string): string {
   const d = val as Record<string, unknown>;
   if (pointer === "") return d.kind === "element" ? `${String(d.type ?? "element")} (kind: element)` : String(d.type ?? "page");
   const type = typeof d.type === "string" ? d.type : "";
-  if (type === "row" || type === "grid" || type === "stack" || type === "frame") {
+  if (type === "row" || type === "grid" || type === "stack" || type === "frame" || type === "group") {
     const n = Array.isArray(d.items) ? d.items.length : 0;
     return `${type} (${n})`;
   }

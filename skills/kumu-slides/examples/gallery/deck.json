@@ -6,4 +6,5 @@
            "levels_ja.json", "gains_ja.json", "levels_en.json", "gains_en.json", "channels_ja.json", "deadline_ja.json", "channels_en.json", "deadline_en.json",
            "sites_ja.json", "lookups_ja.json", "sites_en.json", "lookups_en.json", "teams_ja.json", "scopes_ja.json", "teams_en.json", "scopes_en.json", "inspection_ja.json", "inspection_en.json",
            "pairs_ja.json", "pairs_en.json", "venue_ja.json", "venue_en.json",
-           "lakebase_architecture.json", "lakebase_branches.json", "lakebase_tickets.json"]}
+           "lakebase_architecture.json", "lakebase_branches.json", "lakebase_tickets.json",
+           "model_serving_proxy.json", "lakebase_developer.json", "lakebase_uses.json", "lakebase_handoff.json"]}

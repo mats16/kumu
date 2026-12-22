@@ -1,0 +1,17 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "開発者は接続文字列を受け取ってすぐにコードを書きたい",
+ "lead": "検証環境の準備、接続の設定、ツールの選択で開発者がつまずく場面と、その対処法",
+ "body": [
+  {"type": "row", "itemRatios": [22,78], "items": [
+    {"type": "card", "title": "開発者", "text": "バックエンド開発者\nフルスタック開発者\n開発責任者", "icon": "tabler:code", "align": "center", "backgroundColor": "INVERSE", "titleFontSize": 17},
+    {"type": "stack", "gap": 0.12, "items": [
+      {"type": "text", "text": "**開発者の声**　「データの置き場所より、まず動く API が欲しい」", "backgroundColor": "PANEL", "padding": 0.13, "valign": "middle"},
+      {"type": "row", "arrows": true, "items": [
+        {"type": "card", "title": "環境の払い出し待ち", "text": "機能を試すたびに DB の準備を依頼し、返事を待つ"},
+        {"type": "card", "title": "Lakebase でできること", "text": "ブランチを作って検証用の環境を用意する", "icon": "tabler:git-branch", "valign": "middle", "backgroundColor": "PANEL"}]},
+      {"type": "row", "arrows": true, "items": [
+        {"type": "card", "title": "接続まわりのデバッグ", "text": "接続先やプールの設定に時間を取られる"},
+        {"type": "card", "title": "Lakebase でできること", "text": "接続文字列を使い、認証とトークン更新を確認する", "icon": "tabler:plug", "valign": "middle", "backgroundColor": "PANEL"}]},
+      {"type": "row", "arrows": true, "items": [
+        {"type": "card", "title": "慣れない専用ツール", "text": "新しい DB のために開発手順を変えたくない"},
+        {"type": "card", "title": "Lakebase でできること", "text": "使い慣れた Postgres のツールで作業する", "icon": "tabler:tool", "valign": "middle", "backgroundColor": "PANEL"}]}]}]}]}

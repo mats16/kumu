@@ -23,7 +23,7 @@ import { measureBars, placeBars } from "./elements/bars.ts";
 import { type BadgeContainer, type PendingBadge } from "./elements/badge.ts";
 import { checkCard, measureCard, placeCard } from "./elements/card.ts";
 import { measureCode, placeCode } from "./elements/code.ts";
-import { elementId, measureRow, measureStack, placeItems, placeRow, stackGap } from "./elements/container.ts";
+import { elementId, measureRow, measureStack, placeGroup, placeItems, placeRow, stackGap } from "./elements/container.ts";
 import { checkFlow, measureFlow, placeFlow } from "./elements/flow.ts";
 import { measureGantt, placeGantt } from "./elements/gantt.ts";
 import { measureImage, placeIcon, placeImage, placeNum } from "./elements/image.ts";
@@ -196,7 +196,7 @@ export class ElementLayout {
     return loc;
   }
 
-  /** 部品 e と、その中の部品を確かめ、type を返す。x・y は frame の中だけに書ける。 */
+  /** 部品 e と、その中の部品を確かめ、type を返す。x・y は frame・group の中だけに書ける。 */
   check(e: unknown, loc: string, inFrame: boolean): string {
     loc = this.whereOf(e, loc);
     const prev = this.activeOrigin;
@@ -240,9 +240,9 @@ export class ElementLayout {
     const noSize = (NO_SIZE as readonly string[]).includes(kind);
     if (inFrame && kind !== "arrow" && (!has(e, "x") || !has(e, "y") || (!has(e, "w") && !noSize)))
       throw new KumuError(`${loc} (${kind}): elements inside a frame require x, y${!noSize ? ", w" : ""} in inches from the top-left corner of the frame`);
-    if (["row", "stack", "grid", "frame"].includes(kind))
+    if (["row", "stack", "grid", "frame", "group"].includes(kind))
       (e.items as Obj[]).forEach((c, i) => {
-        if (this.check(c, `${loc}.items[${i}]`, kind === "frame") === "arrow" && (kind === "row" || kind === "grid"))
+        if (this.check(c, `${loc}.items[${i}]`, kind === "frame" || kind === "group") === "arrow" && (kind === "row" || kind === "grid"))
           throw new KumuError(`${loc}.items[${i}]: use "arrows": true on a row to draw arrows between items instead of adding arrows inside a row or grid`, getOrigin(c));
         if ((kind === "row" || kind === "grid") && c.type === "row" && c.valign === "middle") throw new KumuError(`${loc}.items[${i}] (row): ${VALIGN_LAST}`, getOrigin(c) && childOrigin(getOrigin(c)!, "valign"));
       });
@@ -315,17 +315,19 @@ export class ElementLayout {
     loc = this.whereOf(e, loc);
     const prev = this.activeOrigin, orig = getOrigin(e);
     if (orig) this.activeOrigin = orig;
-    const start = this.out.length, parent = this.container, bounds = this.frameBounds;
-    if (["row", "stack", "grid", "frame"].includes(e.type)) this.container = { loc, type: e.type };
-    if (e.type === "frame") this.frameBounds = [x, y, w, h];
+    const start = this.out.length, parent = this.container, bounds = this.frameBounds, bg = this.bg;
+    if (["row", "stack", "grid", "frame", "group"].includes(e.type)) this.container = { loc, type: e.type };
+    if (e.type === "frame" || e.type === "group") this.frameBounds = [x, y, w, h];
+    if (e.type === "group" && e.backgroundColor) this.bg = e.backgroundColor;
     try {
       withOrigin(orig, () => this.placeInner(e, x, y, w, h, loc));
       if ((e.type === "card" || e.type === "image") && e.badge !== undefined)
         this.badges.push({ e, loc, rect: [x, y, w, h], calls: this.out.slice(start), parent, bounds, origin: orig });
-    } finally { this.activeOrigin = prev; this.container = parent; this.frameBounds = bounds; }
+    } finally { this.activeOrigin = prev; this.container = parent; this.frameBounds = bounds; this.bg = bg; }
   }
 
   private placeInner(e: SpecElement, x: number, y: number, w: number, h: number, loc: string): void {
+    if (e.type === "group") return placeGroup(this, e, x, y, w, h, loc);
     const kind = e.type, v: AnyElement = e;
     if (kind === "icon" || kind === "num") [w, h] = [this.fixedW(e)!, this.measure(e, 0, loc)];
     const i = elementId(e);
@@ -337,7 +339,8 @@ export class ElementLayout {
         && (!(OUTLINE as readonly string[]).includes(kind) || ["rectangle", "round-rectangle", "pill"].includes(v.shape ?? "rectangle"))) this.anchors.set(i, loc);
     }
     const fill = v.backgroundColor ?? null;
-    if (!(CONTAINERS as readonly string[]).includes(kind)) this.placed.push([kind, loc, [x, y, w, h], kind === "box" && truth(fill), kind === "text" && !(truth(fill) || truth(e.borderColor)), e]);
+    const groupFrame = this.container?.type === "group" && this.container.loc === loc;
+    if (!(CONTAINERS as readonly string[]).includes(kind)) this.placed.push([kind, loc, [x, y, w, h], kind === "box" && truth(fill) && !groupFrame, kind === "text" && !(truth(fill) || truth(e.borderColor)), e]);
     if (has(e, "h") && (["card", "stat", "tag"].includes(kind) || (kind === "text" && (truth(fill) || truth(v.borderColor))))) {
       const need = this.measure(e, w, loc, true);
       if (need > v.h! + 0.05) {

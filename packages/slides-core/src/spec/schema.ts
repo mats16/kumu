@@ -70,13 +70,13 @@ export function specBrief(extra: Record<string, Schema> = {}): string {
     MARKUP_HELP, "", "## Deck", "deck: " + keys(SPEC_DECK, "deck"), "", "## Pages by type (default page)"];
   lines.push(...Object.entries(SPEC_PAGE).map(([k, v]) => `${k}: ${keys(v, k)}`));
   lines.push("", "## Elements by type", "Use class for CSS selectors and id for arrow endpoints. w and h are in inches. Omit both for icon, num and arrow. "
-    + "Omit h for row, stack, grid, gantt, list and flow. Only use x and y inside a frame.");
+    + "Omit h for row, stack, grid, gantt, list and flow. Only use x and y inside a frame or group.");
   lines.push(...Object.entries(SPEC_EL).map(([k, v]) => `${k}: ${keys(v, k)}`));
   lines.push("  table.rows cell (markup or object): " + keys(TABLE_CELL, "cell"), "  list.items entry (markup or object): " + keys(LIST_ITEM, "item"), "  gantt.rows: " + keys(GANTT_ROW),
     "  gantt.bars: " + keys(GANTT_BAR), "  gantt.marks: " + keys(GANTT_MARK), "  bars.items: " + keys(BARS_ITEM, "bitem"), "  bars.lineChart: " + keys(BARS_LINE), "  bars.threshold: " + keys(BARS_THRESHOLD),
     "  card.items: " + keys(CARD_ITEM), "  flow.nodes: " + keys(FLOW_NODE, "node"), "  flow.edges: " + keys(FLOW_EDGE, "edge"));
   if (Object.keys(extra).length) {
-    lines.push("", "## Composer elements by type (also accept id, w, h and, inside a frame, x and y)");
+    lines.push("", "## Composer elements by type (also accept id, w, h and, inside a frame or group, x and y)");
     lines.push(...Object.entries(extra).map(([k, v]) => (has(SPEC_EL, k) ? `${k} extra fields: ${keys(v, k)}` : `${k}: ${keys(v, k)}`)));
   }
   return lines.join("\n");

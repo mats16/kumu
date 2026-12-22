@@ -1,27 +1,27 @@
 {"apiVersion": "slides/v1", "kind": "page",
- "title": "frame で表す所属とデータの流れ", "lead": "左の囲みは社内ネットワークの範囲を、矢印はデータが流れる向きを示す",
+ "title": "group で所属を、矢印でデータの流れを表す", "lead": "左の囲みは社内ネットワークの範囲を、矢印はデータが流れる向きを示す",
  "body": [
   {"type": "frame", "h": 2.4, "items": [
-    {"type": "box", "id": "zone", "x": 0, "y": 0.4, "w": 5.6, "h": 1.6, "backgroundColor": "PANEL"},
-    {"type": "text", "text": "**社内ネットワーク**", "x": 0.78, "y": 0.61, "w": 3, "fontSize": 14},
-    {"type": "tag", "id": "db", "text": "業務のデータベース", "x": 0.3, "y": 1.1, "w": 2.2, "h": 0.6, "backgroundColor": "CARD"},
-    {"type": "tag", "id": "etl", "text": "取り込み", "x": 3.1, "y": 1.1, "w": 2.2, "h": 0.6, "backgroundColor": "CARD"},
+    {"type": "group", "id": "zone", "x": 0, "y": 0.4, "w": 5.6, "h": 1.6, "backgroundColor": "PANEL", "items": [
+      {"type": "text", "text": "**社内ネットワーク**", "x": 0.78, "y": 0.21, "w": 3, "fontSize": 14},
+      {"type": "tag", "id": "db", "text": "業務のデータベース", "x": 0.3, "y": 0.7, "w": 2.2, "h": 0.6, "backgroundColor": "CARD"},
+      {"type": "tag", "id": "etl", "text": "取り込み", "x": 3.1, "y": 0.7, "w": 2.2, "h": 0.6, "backgroundColor": "CARD"},
+      {"type": "num", "num": 1, "x": 0.3, "y": 0.17, "size": "small", "backgroundColor": "INVERSE"},
+      {"type": "arrow", "from": "db", "to": "etl"}]},
     {"type": "tag", "id": "lake", "text": "データレイク", "x": 6.6, "y": 1.1, "w": 2.4, "h": 0.6, "backgroundColor": "INVERSE"},
-    {"type": "tag", "id": "bi", "text": "画面と報告", "x": 9.75, "y": 0.2, "w": 2.1, "h": 0.6},
-    {"type": "tag", "id": "ml", "text": "予測モデル（計画中）", "x": 9.75, "y": 1.6, "w": 2.1, "h": 0.6},
     {"type": "icon", "icon": "tabler:cloud", "x": 7.55, "y": 0.35, "size": 0.5, "color": "INVERSE"},
-    {"type": "image", "src": "assets/logo.png", "x": 11.5, "y": 0.95, "w": 0.4, "h": 0.4, "alt": "ロゴ"},
-    {"type": "num", "num": 1, "x": 0.3, "y": 0.57, "size": "small", "backgroundColor": "INVERSE"},
     {"type": "num", "num": 2, "x": 6.6, "y": 0.39, "size": "small", "backgroundColor": "INVERSE"},
-    {"type": "num", "num": 3, "x": 9.75, "y": 1, "size": "small", "backgroundColor": "INVERSE"},
-    {"type": "box", "x": 9.5, "y": 0, "w": 2.6, "h": 2.4, "borderColor": "MUTED", "dash": true, "borderWidth": 1, "shape": "round-rectangle"},
-    {"type": "arrow", "from": "db", "to": "etl"},
+    {"type": "group", "x": 9.5, "y": 0, "w": 2.6, "h": 2.4, "borderColor": "MUTED", "dash": true, "borderWidth": 1, "items": [
+      {"type": "tag", "id": "bi", "text": "画面と報告", "x": 0.25, "y": 0.2, "w": 2.1, "h": 0.6},
+      {"type": "tag", "id": "ml", "text": "予測モデル（計画中）", "x": 0.25, "y": 1.6, "w": 2.1, "h": 0.6},
+      {"type": "image", "src": "assets/logo.png", "x": 2.0, "y": 0.95, "w": 0.4, "h": 0.4, "alt": "ロゴ"},
+      {"type": "num", "num": 3, "x": 0.25, "y": 1, "size": "small", "backgroundColor": "INVERSE"}]},
     {"type": "arrow", "from": "etl", "to": "lake", "color": "ACCENT", "lineWidth": 2, "label": "毎晩"},
     {"type": "arrow", "from": "lake", "to": "bi", "route": "bent"},
     {"type": "arrow", "from": "lake", "to": "ml", "dash": true, "route": "bent"},
     {"type": "arrow", "from": [7.8, 0.88], "to": [7.8, 1.08], "arrowhead": false}]},
   {"type": "grid", "columns": 3, "gap": 0.24, "items": [
-    {"type": "text", "text": "**1　範囲を示す**<br>社内の部品の背後に box を置く。<br>座標の原点は frame の左上。", "fontSize": 14, "backgroundColor": "PANEL"},
-    {"type": "text", "text": "**2　中心をそろえる**<br>両端で y + h / 2 をそろえると、<br>矢印が水平になる。", "fontSize": 14, "backgroundColor": "PANEL"},
+    {"type": "text", "text": "**1　範囲を示す**<br>社内の部品を group に入れる。<br>原点は囲みの左上。", "fontSize": 14, "backgroundColor": "PANEL"},
+    {"type": "text", "text": "**2　中心をそろえる**<br>両端の中心の高さをそろえると、<br>矢印が水平になる。", "fontSize": 14, "backgroundColor": "PANEL"},
     {"type": "text", "text": "**3　分岐を描く**<br>利用先ごとに id でつなぐ。<br>計画中の経路は破線と文言で示す。", "fontSize": 14, "backgroundColor": "PANEL"}]}],
- "authorNotes": ["囲みと中の部品は frame を基準に配置する。データレイクから利用先への矢印は route で折り曲げる。"]}
+ "authorNotes": ["囲みは frame を基準に、中の部品は group を基準に配置する。データレイクから利用先への矢印は route で折り曲げる。"]}

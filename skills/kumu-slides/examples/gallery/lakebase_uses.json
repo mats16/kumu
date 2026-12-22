@@ -1,0 +1,36 @@
+{"apiVersion": "slides/v1", "kind": "page",
+ "title": "Lakebase の4つの使い方は、1つのアプリでも組み合わせられる",
+ "lead": "アプリが更新するデータ、参照するデータ、処理の途中で残す状態、分析に回す履歴を分けて考える",
+ "body": [
+  {"type": "stack", "gap": 0.12, "items": [
+    {"type": "frame", "h": 2.51, "items": [
+      {"type": "group", "x": 0, "y": 0, "w": 2.88, "h": 2.51, "backgroundColor": "CARD", "items": [
+        {"type": "text", "text": "**01**", "x": 0.16, "y": 0.16, "w": 0.47, "h": 0.39, "backgroundColor": "INVERSE", "padding": 0, "valign": "middle", "align": "center"},
+        {"type": "icon", "icon": "tabler:code", "x": 2.2, "y": 0.15, "size": 0.48, "color": "INVERSE"},
+        {"type": "text", "text": "**業務アプリの状態を記録する**", "x": 0.16, "y": 0.75, "w": 2.56, "fontSize": 12},
+        {"type": "text", "text": "注文や申請の進み具合を保存する", "x": 0.16, "y": 1.41, "w": 2.56},
+        {"type": "text", "text": "例　チケットの担当者を更新", "x": 0.16, "y": 2.04, "w": 2.56, "color": "MUTED", "fontSize": 10}]},
+      {"type": "group", "x": 3.08, "y": 0, "w": 2.88, "h": 2.51, "backgroundColor": "CARD", "items": [
+        {"type": "text", "text": "**02**", "x": 0.16, "y": 0.16, "w": 0.47, "h": 0.39, "backgroundColor": "INVERSE", "padding": 0, "valign": "middle", "align": "center"},
+        {"type": "icon", "icon": "tabler:database", "x": 2.2, "y": 0.15, "size": 0.48, "color": "INVERSE"},
+        {"type": "text", "text": "**Lakehouse のデータをアプリで使う**", "x": 0.16, "y": 0.75, "w": 2.56, "fontSize": 12},
+        {"type": "text", "text": "整えたデータを同期して業務画面で参照する", "x": 0.16, "y": 1.41, "w": 2.56},
+        {"type": "text", "text": "例　顧客スコアを表示", "x": 0.16, "y": 2.04, "w": 2.56, "color": "MUTED", "fontSize": 10}]},
+      {"type": "group", "x": 6.16, "y": 0, "w": 2.88, "h": 2.51, "backgroundColor": "CARD", "items": [
+        {"type": "text", "text": "**03**", "x": 0.16, "y": 0.16, "w": 0.47, "h": 0.39, "backgroundColor": "INVERSE", "padding": 0, "valign": "middle", "align": "center"},
+        {"type": "icon", "icon": "tabler:robot", "x": 2.2, "y": 0.15, "size": 0.48, "color": "INVERSE"},
+        {"type": "text", "text": "**AI エージェントの状態を管理する**", "x": 0.16, "y": 0.75, "w": 2.56, "fontSize": 12},
+        {"type": "text", "text": "会話の履歴や承認結果を保存する", "x": 0.16, "y": 1.41, "w": 2.56},
+        {"type": "text", "text": "例　承認待ちの処理を再開", "x": 0.16, "y": 2.04, "w": 2.56, "color": "MUTED", "fontSize": 10}]},
+      {"type": "group", "x": 9.24, "y": 0, "w": 2.88, "h": 2.51, "backgroundColor": "CARD", "items": [
+        {"type": "text", "text": "**04**", "x": 0.16, "y": 0.16, "w": 0.47, "h": 0.39, "backgroundColor": "INVERSE", "padding": 0, "valign": "middle", "align": "center"},
+        {"type": "icon", "icon": "tabler:chart-bar", "x": 2.2, "y": 0.15, "size": 0.48, "color": "INVERSE"},
+        {"type": "text", "text": "**業務データを Lakehouse で分析する**", "x": 0.16, "y": 0.75, "w": 2.56, "fontSize": 12},
+        {"type": "text", "text": "アプリで生まれた変更履歴を分析に回す", "x": 0.16, "y": 1.41, "w": 2.56},
+        {"type": "text", "text": "例　対応件数と完了時間を集計", "x": 0.16, "y": 2.04, "w": 2.56, "color": "MUTED", "fontSize": 10}]}]},
+    {"type": "text", "text": "<mark>選定前に確認すること</mark>"},
+    {"type": "row", "items": [
+      {"type": "card", "title": "集計が中心", "text": "SQL ウェアハウスも検討する"},
+      {"type": "card", "title": "既存 DB からの大規模移行", "text": "拡張機能や SQL の互換性を調べる"},
+      {"type": "card", "title": "大量のキー更新", "text": "実際の負荷で書き込み性能を比較する"}]},
+    {"type": "text", "text": "**問い合わせ対応の例**　顧客属性を参照し（02）、チケットを更新して（01）、対応履歴を分析する（04）。", "backgroundColor": "PANEL", "padding": 0.13, "valign": "middle"}]}]}

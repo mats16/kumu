@@ -3,14 +3,14 @@
  "lead": "各店のレジは自店の価格表と本部の在庫台帳を照会する",
  "body": [
    {"type": "frame", "h": 4.15, "items": [
-      {"type": "box", "x": 0, "y": 0, "w": 5.9, "h": 2.12, "backgroundColor": "PANEL"},
-      {"type": "text", "text": "東店", "x": 0.3, "y": 0.25, "w": 5.3, "fontSize": 20, "bold": true},
-      {"type": "tag", "text": "レジ", "x": 0.3, "y": 1.04, "w": 2.5, "h": 0.86, "fontSize": 20, "backgroundColor": "CARD"},
-      {"type": "tag", "text": "価格表", "x": 3.1, "y": 1.04, "w": 2.5, "h": 0.86, "fontSize": 20, "backgroundColor": "CARD"},
-      {"type": "box", "x": 6.23, "y": 0, "w": 5.9, "h": 2.12, "backgroundColor": "PANEL"},
-      {"type": "text", "text": "西店", "x": 6.53, "y": 0.25, "w": 5.3, "fontSize": 20, "bold": true},
-      {"type": "tag", "text": "レジ", "x": 6.53, "y": 1.04, "w": 2.5, "h": 0.86, "fontSize": 20, "backgroundColor": "CARD"},
-      {"type": "tag", "text": "価格表", "x": 9.33, "y": 1.04, "w": 2.5, "h": 0.86, "fontSize": 20, "backgroundColor": "CARD"},
-      {"type": "box", "x": 0, "y": 2.65, "w": 12.13, "h": 1.5, "backgroundColor": "PANEL"},
-      {"type": "text", "text": "本部", "x": 0.3, "y": 3.16, "w": 3, "fontSize": 20, "bold": true},
-      {"type": "tag", "text": "両店共通の在庫台帳", "x": 3.1, "y": 2.93, "w": 8.73, "h": 0.94, "fontSize": 20, "backgroundColor": "CARD"}]}]}
+      {"type": "group", "x": 0, "y": 0, "w": 5.9, "h": 2.12, "backgroundColor": "PANEL", "items": [
+        {"type": "text", "text": "東店", "x": 0.3, "y": 0.25, "w": 5.3, "fontSize": 20, "bold": true},
+        {"type": "tag", "text": "レジ", "x": 0.3, "y": 1.04, "w": 2.5, "h": 0.86, "fontSize": 20, "backgroundColor": "CARD"},
+        {"type": "tag", "text": "価格表", "x": 3.1, "y": 1.04, "w": 2.5, "h": 0.86, "fontSize": 20, "backgroundColor": "CARD"}]},
+      {"type": "group", "x": 6.23, "y": 0, "w": 5.9, "h": 2.12, "backgroundColor": "PANEL", "items": [
+        {"type": "text", "text": "西店", "x": 0.3, "y": 0.25, "w": 5.3, "fontSize": 20, "bold": true},
+        {"type": "tag", "text": "レジ", "x": 0.3, "y": 1.04, "w": 2.5, "h": 0.86, "fontSize": 20, "backgroundColor": "CARD"},
+        {"type": "tag", "text": "価格表", "x": 3.1, "y": 1.04, "w": 2.5, "h": 0.86, "fontSize": 20, "backgroundColor": "CARD"}]},
+      {"type": "group", "x": 0, "y": 2.65, "w": 12.13, "h": 1.5, "backgroundColor": "PANEL", "items": [
+        {"type": "text", "text": "本部", "x": 0.3, "y": 0.51, "w": 3, "fontSize": 20, "bold": true},
+        {"type": "tag", "text": "両店共通の在庫台帳", "x": 3.1, "y": 0.28, "w": 8.73, "h": 0.94, "fontSize": 20, "backgroundColor": "CARD"}]}]}]}

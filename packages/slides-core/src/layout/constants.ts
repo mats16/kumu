@@ -45,7 +45,7 @@ export const SITE: Record<string, number> = { top: 0, left: 1, bottom: 2, right:
 export const CONNECT = ["text", "tag", "card", "stat", "code", "box"] as const;
 export const OUTLINE = ["text", "box"] as const;
 export const VALIGN_LAST = 'Only the last row in the page body supports "valign": "middle" to center it in the remaining space';
-export const CONTAINERS = ["row", "stack", "grid", "frame", "flow"] as const;
+export const CONTAINERS = ["row", "stack", "grid", "frame", "group", "flow"] as const;
 export const STRETCH = ["card", "stat", "box", "tag", "code", "frame", "stack"] as const;
 export const HEAD_PT = 11;
 export const CARD_DOWN = 0.09, CARD_END = 0.13;

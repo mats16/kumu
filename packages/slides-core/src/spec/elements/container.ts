@@ -1,6 +1,7 @@
 // row・stack・grid・frame と、部品を上から積む自動の配置（placeItems）。
+import { onGround } from "@kumu/elements/palette";
 import { KumuError } from "@kumu/core/errors";
-import { getOrigin } from "@kumu/core/origin";
+import { getOrigin, setOrigin } from "@kumu/core/origin";
 import { roundHalfEven, sum } from "@kumu/core/py";
 import { ARROW_PAD, GAP, GAP_ARROW, minArrowSpan, MARK_IMG, STRETCH, VALIGN_LAST } from "../../layout/constants.ts";
 import { firstPt } from "../../measure.ts";
@@ -57,6 +58,27 @@ export function stackGap(sp: ElementLayout, items: unknown[], fallback: number):
 }
 
 // ---- 置く ----
+/** 枠にはグループの ID を引き継ぎ、見出しと子は同じ左上を原点にする。 */
+export function placeGroup(sp: ElementLayout, e: ElementOf<"group">, x: number, y: number, w: number, h: number, loc: string): void {
+  const box: ElementOf<"box"> = { ...e, type: "box", shape: "round-rectangle", borderColor: e.borderColor ?? "RULE" };
+  const origin = getOrigin(e);
+  if (origin) setOrigin(box, origin);
+  sp.place(box, x, y, w, h, loc);
+  if (e.iconColor && !e.icon) throw new KumuError(`${loc} (group).iconColor: supply an icon or omit iconColor`);
+  if (e.icon) {
+    if (w < 0.64 || h < 0.5) throw new KumuError(`${loc} (group): enlarge the group to fit the icon or omit icon`);
+    sp.place({ type: "icon", icon: e.icon, size: 0.34, color: e.iconColor ?? onGround(sp.bg)[0] }, x + 0.15, y + 0.08, 0.34, 0.34, `${loc}.icon`);
+  }
+  if (e.title) {
+    const left = e.icon ? 0.61 : 0.15, width = w - left - 0.15;
+    const title: ElementOf<"text"> = { type: "text", text: e.title, bold: true, valign: "middle" };
+    if (width <= 0 || h < 0.5 || sp.measure(title, width, loc) > 0.5)
+      throw new KumuError(`${loc} (group).title: shorten the heading or enlarge the group to fit the 0.5 in header`);
+    sp.place(title, x + left, y, width, 0.5, `${loc}.title`);
+  }
+  placeItems(sp, e.items, x, y, w, 0, `${loc}.items`, { frame: h });
+}
+
 /** items を上から順に gap を空けて並べ、下端を返す。frame を渡すと、部品の x・y を (x, y) からの位置にする。 */
 export function placeItems(sp: ElementLayout, items: unknown[], x: number, y: number, w: number, gap: number, loc: string, { frame = null, fitLast }: {
   frame?: number | null;
@@ -88,7 +110,7 @@ export function placeItems(sp: ElementLayout, items: unknown[], x: number, y: nu
     }
   }));
   if (frame && arrows && spans.length >= 3 && Math.max(...spans.map((s) => s[0])) < Math.min(...spans.map((s) => s[1]))
-    && !(items as SpecElement[]).some((c) => c.type === "arrow" && uEnds(sp, c)))
+    && !(items as SpecElement[]).some((c) => c.type === "group" || (c.type === "arrow" && uEnds(sp, c))))
     sp.warn(`${loc}: use a row with "arrows": true and cards with markers or tags for a horizontal flow. `
       + "This fills the body width and aligns heights and arrows.");
   if (frame) {

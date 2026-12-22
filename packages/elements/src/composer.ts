@@ -97,7 +97,7 @@ const specTypes = (o: Readonly<Record<string, SchemaType>> | undefined): FieldMa
   Object.fromEntries(Object.entries(o ?? {}).map(([k, ty]) => [k, typeof ty === "string" ? SCHEMA_TYPES[ty] : ty]));
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
-const CONTAINER = new Set(["row", "stack", "grid", "frame"]);
+const CONTAINER = new Set(["row", "stack", "grid", "frame", "group"]);
 const GEO = ["x", "y", "w", "h"] as const;
 
 const DEFAULT: Composer = Object.freeze({ name: "default", components: Object.freeze({}) });

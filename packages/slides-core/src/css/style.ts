@@ -55,7 +55,7 @@ export function pageStyles(sheet: Sheet, page: Obj, kind: string) {
       const node = cascade(sheet.rules, item.type, item, parent);
       const values: Obj = {}, element: ElementStyle = { values };
       const schema = SPEC_EL[item.type]![1];
-      const container = ["row", "stack", "grid", "frame"].includes(item.type);
+      const container = ["row", "stack", "grid", "frame", "group"].includes(item.type);
       for (const declaration of node.properties.values()) {
         const { name, value, fail } = declaration;
         const field = fields[name]!;

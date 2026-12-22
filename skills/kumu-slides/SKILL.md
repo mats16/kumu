@@ -113,7 +113,7 @@ Put one page in each file and list them in order in `pages` of `deck.json`. Ever
    {"type": "card", "num": 2, "title": "整える", "text": "- 型をそろえる\n- 重複を外す"}]}]}
 ```
 
-- [Authoring](references/authoring.md) covers component choices, markup, images and icons. The [Lakebase workshop examples](references/components.md#complex-architecture-in-a-frame) use `frame` for nested boundaries and multiple paths. [From relationships to coordinates](references/components.md#from-relationships-to-coordinates) shows how to derive positions from the facts.
+- [Authoring](references/authoring.md) covers component choices, markup, images and icons. The [Model Serving and Lakebase examples](references/components.md#complex-architecture-in-a-frame) use nested `group` boundaries and independent arrow offsets. [From relationships to coordinates](references/components.md#from-relationships-to-coordinates) shows how to derive positions from the facts.
 - Every page type and component with its keys, an example, and an image of a rendered page: [references/components.md](references/components.md). Before using a component for the first time in a deck, open its image to see how it looks.
 - For what each key means and its allowed values, print `kumu schema --brief` when you need it (it matches the installed version; do not write keys from memory).
 - If the workspace builds with a composer (a built-in composer such as `--composer sharp`, or a `composer.ts` passed as `--composer ./composer.ts`), pass the same `--composer` to every compiling command (`lint`, `requests`, `render`, `html`, `variants`, `live`, `new`, `plan`, `apply`, `compare`, and `schema`) or set `KUMU_COMPOSER` in the workflow shell or `composer` in config.json. `pages`, `comments`, `thumbnails` and `inspect` do not take build options and stop if you pass one; environment variables never stop them. Read any components a composer adds with `kumu schema --brief --composer <path>`. `--composer` takes a built-in name or a `.ts`/`.mjs`/`.js` module, never a JSON file.
@@ -189,7 +189,7 @@ To put the deck inside the user's own web page or app instead, see [references/f
 
 ## Rules
 
-- Component positions (`x`, `y`) are local to a [`frame`](references/components.md#frame). They can express who shares information or which connections cross a boundary. Automatic layouts adjust to content changes. Colors use theme roles such as `ACCENT` and `PANEL`.
+- Component positions (`x`, `y`) are local to the enclosing [`frame`](references/components.md#frame) or [`group`](references/components.md#group). They can express who shares information or which connections cross a boundary. Automatic layouts adjust to content changes. Colors use theme roles such as `ACCENT` and `PANEL`.
 - Write only words, numbers and names found in the material the user gave you. Put a source line (`citation`) on pages with numbers. On an English page, starting it with `Source:` overrides the theme's default label.
 - Always fix the JSON, never the output.
 - When the JSON is right and the result is still wrong (Google and local differ, a lint false positive, an automatic color that does not fit its ground), the fix belongs in kumu. Work around it in the JSON only as far as the user needs, and leave an issue: [references/reporting-issues.md](references/reporting-issues.md).

@@ -1988,6 +1988,12 @@
     "offset": {
      "type": "number"
     },
+    "fromOffset": {
+     "type": "number"
+    },
+    "toOffset": {
+     "type": "number"
+    },
     "num": {
      "type": "integer",
      "minimum": 1
@@ -2558,6 +2564,144 @@
    ],
    "additionalProperties": false
   },
+  "el_group": {
+   "type": "object",
+   "properties": {
+    "type": {
+     "const": "group"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/element"
+     },
+     "minItems": 1
+    },
+    "h": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "title": {
+     "type": "string"
+    },
+    "icon": {
+     "type": "string"
+    },
+    "iconColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ]
+    },
+    "borderColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ]
+    },
+    "dash": {
+     "type": "boolean"
+    },
+    "borderWidth": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "backgroundColor": {
+     "enum": [
+      "TEXT",
+      "BACKGROUND",
+      "INVERSE",
+      "PANEL",
+      "ACCENT",
+      "ACCENT_TEXT",
+      "INVERSE_BLOCK",
+      "MUTED",
+      "STAGE_GA",
+      "STAGE_PREVIEW",
+      "STAGE_OSS",
+      "STAGE_PUBLIC_PREVIEW",
+      "ON_STAGE",
+      "INVERSE_ACCENT",
+      "ACCENT_SOFT",
+      "ON_ACCENT",
+      "HEADING",
+      "CARD",
+      "RULE",
+      "ON_INVERSE_MUTED",
+      "ON_INVERSE",
+      "DECORATION"
+     ]
+    },
+    "id": {
+     "type": "string"
+    },
+    "w": {
+     "anyOf": [
+      {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      {
+       "const": "fit"
+      }
+     ]
+    },
+    "x": {
+     "type": "number",
+     "minimum": 0
+    },
+    "y": {
+     "type": "number",
+     "minimum": 0
+    }
+   },
+   "required": [
+    "type",
+    "items",
+    "h"
+   ],
+   "additionalProperties": false
+  },
   "el_frame": {
    "type": "object",
    "properties": {
@@ -2864,6 +3008,9 @@
     },
     {
      "$ref": "#/$defs/el_grid"
+    },
+    {
+     "$ref": "#/$defs/el_group"
     },
     {
      "$ref": "#/$defs/el_frame"

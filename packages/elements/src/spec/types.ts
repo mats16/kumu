@@ -7,7 +7,7 @@ type Internal<K extends keyof SpecEl> =
   : K extends "bars" ? Omit<BuiltinElement<"bars">, "items"> & { items: [string, number | number[]][]; highlight?: number[]; tentative?: (number | [number, number])[] }
   : K extends "code" ? BuiltinElement<"code"> & { code: string }
   : K extends "arrow" ? BuiltinElement<"arrow"> & { _ends?: [string, string | null][]; _path?: (readonly [number, number])[] }
-  : K extends "row" | "stack" | "grid" | "frame" ? Omit<BuiltinElement<K>, "items"> & Children
+  : K extends "row" | "stack" | "grid" | "frame" | "group" ? Omit<BuiltinElement<K>, "items"> & Children
   : BuiltinElement<K>;
 interface Children { items: SpecElement[] }
 export type SpecElement = { [K in keyof SpecEl]: Internal<K> }[keyof SpecEl];

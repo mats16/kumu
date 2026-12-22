@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadDeck, presentationOf } from "../src/prepare-deck.ts";
 
+import { sceneDiagnostics } from "../src/lint-deck.ts";
 import { compileDeck } from "@kumu/slides-core/compile-deck";
 import { specimen, theme } from "./theme-specimen.ts";
 
@@ -97,6 +98,24 @@ describe("矢印の自動の配置", () => {
     expect(got.labels).toEqual({ 書く: [2.44, 3.03], 読む: [3.49, 2.74], 照会する: [9.22, 4.43], 差し戻し: [8.46, 3.13] });
     // U 字（受付 → 処理）の底は、中継（下端 2.83 in）の下の 3.08 in
     expect(got.lines.map((l) => l.slice(0, 3))).toContainEqual([7.4, 3.08, 3]);
+  });
+
+  test("囲みを出る短い矢印の番号は下辺から離し、太い枠で逃げ場がないと lint に残す", async () => {
+    const build = (borderWidth: number) => loadDeck({ apiVersion: "slides/v1", kind: "page", title: "境界", body: [
+      { type: "frame", h: 3, items: [
+        { type: "group", x: 0, y: 0, w: 3, h: 1.35, borderWidth, items: [
+          { type: "box", id: "api", x: 0.5, y: 0.2, w: 2, h: 0.8, borderColor: "RULE" }] },
+        { type: "box", id: "db", x: 0.5, y: 1.7, w: 2, h: 0.8, borderColor: "RULE" },
+        { type: "arrow", from: "api", to: "db", lineWidth: 1.6, num: 2 }] }] }, { ...B, logWarnings: false });
+    const ok = await build(0.75);
+    const els = ok.deck.meta.resolved[0]!.els;
+    const outline = els.find(c => c.call === "box")!;
+    const mark = els.find(c => c.call === "num")!;
+    expect(ok.deck.warnings).toEqual([]);
+    expect(Math.abs(mark.cy - (outline.y + outline.h)) - 0.11).toBeGreaterThan(0.03);
+    const { diagnostics } = await sceneDiagnostics(await build(20), [], B.copyright);
+    expect(diagnostics).toContainEqual(expect.objectContaining({ rule: "build/warning", severity: "warn",
+      message: expect.stringContaining("number circle clear of the box border") }));
   });
 
   test("よけきれない配置は、置いたうえで組むときの警告にする（NG の見本）", async () => {

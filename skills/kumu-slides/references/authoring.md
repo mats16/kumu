@@ -69,8 +69,8 @@ The table gives ways to express a relationship once you know what the arrangemen
 | Schedule, phases | `gantt` |
 | Code, commands | `code` (with `title` it becomes a terminal window) |
 | Flow that branches, merges or loops back (a → b → c with a return arrow, one box feeding two) | `flow`: write `nodes` and `edges`; no coordinates. A straight chain without branches is a `row` with `arrows: true` |
-| Architecture with nested boundaries and several paths | A [`frame` with boxes and arrows](components.md#complex-architecture-in-a-frame) lets location and direction carry different meanings. The same component can participate in several paths without moving or appearing twice. |
-| Membership and scope | A heading over a group, a `box` around elements in a `frame`, or a `row` with `itemRatios` to span related columns ([overlapping groups](reading-examples.md#repair-intake)) |
+| Architecture with nested boundaries and several paths | A [`frame` with nested `group` elements and arrows](components.md#complex-architecture-in-a-frame) lets location and direction carry different meanings. The same component can participate in several paths without moving or appearing twice. |
+| Membership and scope | A [`group`](components.md#group) for each boundary and its contents, or a `row` with `itemRatios` to span related columns ([overlapping groups](reading-examples.md#repair-intake)) |
 | Connections | An `arrow` joins elements by `id` with `from` and `to`. A `label` names the relationship. `"arrowhead": false` leaves it undirected ([two views of a system](reading-examples.md#store-systems)) |
 | Relative position | `row`, `stack` and `grid` adapt to content. A [`frame`](components.md#frame) preserves the positions that carry meaning, such as a label between two teams. The author controls the space for text and connections. |
 | An attached label on a card or image | The element’s `badge`: one filled label; automatic placement and contrast, fixed size |

@@ -472,3 +472,29 @@ test("comments は全スレッドを読み、Google の順と原稿の順、引�
   await kumu(["comments", "https://docs.google.com/presentation/d/pid/edit"], client);
   expect(result.comments[0].location.candidates[0].source).toBeUndefined();
 });
+
+test("comments は空白だけの図形にタイトルか説明を使い、文字範囲には元の空白を残す", async () => {
+  const shape = { text: { textElements: [{ textRun: { content: " \n" } }] } };
+  const ranges = [{ startIndex: 0, endIndex: 1 }];
+  const client = new GoogleClient({ token: "test", fetch: async () => Response.json({
+    slides: [{ objectId: "slide", pageElements: [
+      { objectId: "first", shape, title: "凡例", description: "補足" },
+      { objectId: "second", shape, title: " ", description: "注釈" },
+    ], commentAnchors: [
+      { anchorId: "objects", objectAnchors: [{ objectId: "first" }, { objectId: "second" }] },
+      { anchorId: "range", objectAnchors: [{ objectId: "first", shapeTextAnchors: { ranges } }] },
+    ] }],
+    comments: [
+      { anchorId: "objects", headPost: {} }, { anchorId: "range", headPost: {} },
+      { plainTextQuote: "注釈", headPost: {} },
+    ],
+  }) });
+  let result: any;
+  console.log = s => { result = JSON.parse(s); };
+  await kumu(["comments", "pid"], client);
+  const [objects, range, quote] = result.comments.map((c: any) => c.location.candidates[0]);
+  expect(objects.firstText).toBe("凡例");
+  expect(objects.elements).toEqual([{ elementId: "first", text: "凡例" }, { elementId: "second", text: "注釈" }]);
+  expect(range.elements).toEqual([{ elementId: "first", text: " \n", ranges }]);
+  expect(quote.elements).toEqual([{ elementId: "second", text: "注釈" }]);
+});

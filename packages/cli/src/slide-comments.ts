@@ -17,14 +17,18 @@ function textOf(t?: Dict): string {
   return (t?.textElements ?? []).map((e: Dict) => (e.textRun ?? e.autoText)?.content ?? "").join("");
 }
 
-function targets(e: Dict) {
+type Target = { elementId: string; text?: string; rawText?: string; row?: number; column?: number };
+
+function targets(e: Dict): Target[] {
   const elementId = e.objectId;
   if (e.table) return ((e.table.tableRows ?? []) as Dict[]).flatMap((r, row) =>
     ((r.tableCells ?? []) as Dict[]).map((c, column) => ({ elementId, row: (c.location?.rowIndex ?? row) + 1, column: (c.location?.columnIndex ?? column) + 1, text: textOf(c.text) })));
-  return [{ elementId, text: textOf(e.shape?.text) || e.title || e.description || undefined }];
+  const rawText = textOf(e.shape?.text);
+  const text = [rawText, e.title, e.description].find(value => value?.trim());
+  return [{ elementId, text, rawText }];
 }
 
-function anchoredElements(anchor: Dict, slideId: string, items: Dict[]) {
+function anchoredElements(anchor: Dict, slideId: string, items: Target[]) {
   return (anchor.objectAnchors ?? []).flatMap((obj: Dict) => {
     const elementId = obj.objectId;
     if (elementId === slideId) return [];
@@ -35,7 +39,8 @@ function anchoredElements(anchor: Dict, slideId: string, items: Dict[]) {
       return { elementId, row, column, ranges, text: cell?.text };
     });
     const item = items.find(e => e.elementId === elementId && !e.row);
-    return [{ elementId, text: item?.text, ranges: obj.shapeTextAnchors?.ranges }];
+    const ranges = obj.shapeTextAnchors?.ranges;
+    return [{ elementId, text: ranges?.length ? item?.rawText : item?.text, ranges }];
   });
 }
 
@@ -65,7 +70,7 @@ export async function slideComments(input: string, client: GoogleClient) {
     const slideId = s.objectId;
     const source = sources.get(PAGE_KEY.exec(slideId)?.[1] ?? "") ?? undefined;
     const items = elements(s.pageElements).flatMap(targets);
-    return { page: i + 1, slideId, source, firstText: items.find(e => e.text?.trim())?.text.trim(), items, anchors: (s.commentAnchors ?? []) as Dict[] };
+    return { page: i + 1, slideId, source, firstText: items.find(e => e.text?.trim())?.text?.trim(), items, anchors: (s.commentAnchors ?? []) as Dict[] };
   });
   const comments = ((deck.comments ?? []) as Dict[]).filter(c => !c.headPost.deleted).map(c => {
     const quote = c.plainTextQuote;
@@ -73,7 +78,7 @@ export async function slideComments(input: string, client: GoogleClient) {
       anchors.filter(a => a.anchorId && a.anchorId === c.anchorId)
         .map(a => ({ ...page, elements: anchoredElements(a, page.slideId, items) })));
     const candidates = anchored.length ? anchored : pages.flatMap(({ items, anchors, ...page }) => {
-      const matches = quote?.trim() ? items.filter(e => e.text?.includes(quote.trim())) : [];
+      const matches = quote?.trim() ? items.filter(e => e.text?.includes(quote.trim())).map(({ rawText, ...target }) => target) : [];
       return matches.length ? [{ ...page, elements: matches }] : [];
     });
     return { ...message(c.headPost), id: c.commentId, resolved: c.status === "RESOLVED", quote, anchorId: c.anchorId,

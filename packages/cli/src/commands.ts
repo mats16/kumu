@@ -37,6 +37,7 @@ Inspect Google files and preview changes
   plan         Preview changes to a linked presentation without writing.
   thumbnails   Download slide images.
   compare      Compare local slides with Google output or saved images.
+  comments     Read Google Slides comment threads and locate their targets.
   inspect      Download presentation JSON, images and thumbnails.
   check        Check a Google Doc and save the document and page images.
   export       Download a Google Doc as DOCX or PDF.
@@ -174,6 +175,9 @@ const DETAILS = `    configure    Edit user settings interactively in $KUMU_HOME
       or read p-NN.png or .webp and presentation.json offline with --google. Use --text at large size for line
       breaks, positions, glyph proportions and non-text pixels. pixels.gslides compares Google with resvg.
       --browser adds Chrome vs resvg (pixels.browser) and Chrome vs engine width drift in points.
+    comments <deck.json|presentation>
+      Read all open and resolved threads as JSON. Pass a linked deck for source files, or a Slides URL or ID.
+      Locations use Google page numbers. Verify quote candidates and unknown locations before editing.
     inspect <presentation> --out <dir>
       Download presentation.json, images and thumbnails for theme development. Keep the folder private.`;
 
@@ -221,6 +225,7 @@ export const COMMANDS: Readonly<Record<string, readonly string[]>> = {
   apply: ["--pages", "--force", ...COMPILE],
   thumbnails: ["--size", "--pages", "--lossless", "--out", "--base64"],
   compare: ["--presentation", "--google", "--size", "--pages", "--tolerance", "--browser", "--text", "--out", ...COMPILE],
+  comments: [],
   inspect: ["--out"],
   update: [],
 };
@@ -238,7 +243,7 @@ export function usageOf(cmd: string): string {
 export function helpOf(cmd: string): string {
   const compile = BUILD_SETTINGS
     .split(/\n(?=    --)/).filter((block, i) => i === 0 || COMMANDS[cmd]!.includes(block.match(/^    (--[a-z-]+)/)![1]!)).join("\n");
-  const auth = ["new", "plan", "apply", "thumbnails", "compare", "inspect", "lint"].includes(cmd)
+  const auth = ["new", "plan", "apply", "thumbnails", "compare", "inspect", "comments", "lint"].includes(cmd)
     ? "\nGoogle access requires GOOGLE_OAUTH_ACCESS_TOKEN or Application Default Credentials (GOOGLE_APPLICATION_CREDENTIALS or gcloud)." : "";
   return `usage: kumu ${usageOf(cmd).trimStart()}${COMMANDS[cmd]!.some((k) => COMPILE.includes(k)) ? `\n${compile.trimEnd()}` : ""}${auth}`;
 }

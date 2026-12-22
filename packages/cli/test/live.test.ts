@@ -28,7 +28,7 @@ async function cli(...args: string[]): Promise<any> {
   const logs: unknown[] = [], log = console.log;
   console.log = (s: unknown) => { logs.push(s); };
   try {
-    await main([...args, ...(args[0] === "thumbnails" ? [] : BRAND)], liveClient); // thumbnails は組まないので、組むときの値を受けない
+    await main([...args, ...(args[0] === "thumbnails" || args[0] === "comments" ? [] : BRAND)], liveClient); // 読み取りだけのコマンドは組まないので、組むときの値を受けない
   } finally {
     console.log = log;
   }
@@ -150,6 +150,7 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
     const c = (await liveClient.request("POST", `${DRIVE}/files/${pid}/comments?fields=id`, { content: "実環境の確認のコメント" })).id;
     try {
       const a = await snap(pid);
+      expect((await cli("comments", deck)).comments).toContainEqual(expect.objectContaining({ id: c, content: "実環境の確認のコメント", resolved: false }));
       edit("cards.json", (p) => { p.lead = "コメントがあるので、組まれない"; });
       await expect(apply()).rejects.toThrow("unresolved comments: 1");
       expect(await snap(pid)).toEqual(a);

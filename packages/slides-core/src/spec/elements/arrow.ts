@@ -223,12 +223,23 @@ export function uSlots(sp: ElementLayout): Map<ElementOf<"arrow">, Record<string
       const [x, y, w, h] = sp.ids.get(i)!;
       const c: Pt = (({ top: [x + w / 2, y], bottom: [x + w / 2, y + h], left: [x, y + h / 2], right: [x + w, y + h / 2] }) as Record<string, Pt>)[side]!;
       g.sort((p, q) => cmpTuple(p[0], q[0]));
+      const available: number[] = [];
       if (sp.lines.some(([, ps]) => [ps[0]!, ps.at(-1)!].some((pt) => dist(c, pt) <= ARROW_PAD + 0.01))) { // 中央はほかの線の端
         for (const [halfB, lo] of [[false, 0], [true, 0.5]] as [boolean, number][]) {
           const part = g.filter((t) => t[0][0] === halfB);
-          part.forEach((t, n) => set(t[1], t[2], lo + (0.5 * (n + 1)) / (part.length + 1)));
+          part.forEach((_, n) => available.push(lo + (0.5 * (n + 1)) / (part.length + 1)));
         }
-      } else g.forEach((t, n) => set(t[1], t[2], (n + 1) / (g.length + 1)));
+      } else g.forEach((_, n) => available.push((n + 1) / (g.length + 1)));
+      // 指定済みの端点に最も近い枠を先に取り、自動の端点は残りに順番に割り当てる。
+      const automatic = g.filter(([, e, k]) => {
+        const shift = k === "from" ? e.fromOffset : e.toOffset;
+        if (shift === undefined) return true;
+        const t = 0.5 + shift / (TB.includes(side) ? w : h);
+        set(e, k, t);
+        available.splice(available.indexOf(minBy(available, v => Math.abs(v - t))), 1);
+        return false;
+      });
+      automatic.forEach(([, e, k], n) => set(e, k, available[n]!));
     }
     sp.slots = slots;
   }
@@ -244,8 +255,7 @@ export function uTurn(sp: ElementLayout, e: ElementOf<"arrow">, loc: string, fa:
   const near = (r: Rect): number => Math.min(out([r[0], r[1]]), out([r[0] + r[2], r[1] + r[3]]));
   const point = (i: string, k: string): Pt => {
     const [x, y, w, h] = sp.ids.get(i)!;
-    const shift = k === "from" ? e.fromOffset : e.toOffset;
-    const t = shift === undefined ? uSlots(sp).get(e)![k]! : 0.5 + shift / (flat ? w : h);
+    const t = uSlots(sp).get(e)![k]!;
     return (({ top: [x + w * t, y], bottom: [x + w * t, y + h], left: [x, y + h * t], right: [x + w, y + h * t] }) as Record<string, Pt>)[side]!;
   };
   const p1 = point(fa, "from"), p2 = point(fb, "to");
@@ -402,12 +412,14 @@ export function arrowMarks(sp: ElementLayout): void {
       const cut = tip ? ` excluding the arrowhead (${fixed(tip)} in)` : "";
       sp.warn(`${loc} (arrow).num: no segment${side} fits the number circle. The longest usable span${cut} is ${fixed(Math.max(...order.map(room)))} in. The circle may be too close to an endpoint or arrowhead. `
         + `Move the boxes apart along a segment${side} to leave at least ${fixed(2 * end)} in${cut}` + (side ? " or change labelSide" : ""));
-    } else if (!clear(c, i) || nearBorder(c)) {
+    }
+    if (nearBorder(c) || (roomy.length && !clear(c, i))) {
       let found = false;
       // 従来の位置が安全なら維持する。枠を避けきれないときだけ、矢じりを除く両端の余白を縮める。
       const passes = [[end, false], [end, true], [r + g, true]] as const;
       search: for (const [margin, avoidBorder] of passes) {
-        for (const j of roomy) {
+        for (const j of order) {
+          if (room(j) < 2 * margin) continue;
           const runs = free(j, margin, avoidBorder);
           if (!runs.length) continue;
           const run = maxBy(runs, (x) => x.length);

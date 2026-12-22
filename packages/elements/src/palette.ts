@@ -59,10 +59,10 @@ export const COLOR_VALUE: Record<string, string> = {
   INVERSE, BACKGROUND, INVERSE_ACCENT, PANEL, INVERSE_BLOCK, STAGE_GA, ACCENT_TEXT, STAGE_PREVIEW, MUTED, STAGE_OSS, ACCENT, ON_INVERSE: WHITE, STAGE_PUBLIC_PREVIEW,
   TEXT, RULE, ACCENT_SOFT, ON_STAGE, DECORATION, HEADING, CARD, ON_INVERSE_MUTED, ON_ACCENT,
 };
-export const ON_FILL: Record<string, [string, string]> = { INVERSE: ["ON_INVERSE", "INVERSE_ACCENT"], INVERSE_BLOCK: ["ON_INVERSE", "INVERSE_ACCENT"], ACCENT: ["ON_ACCENT", "ON_ACCENT"], STAGE_OSS: ["ON_INVERSE", "ON_INVERSE"] };
+export const ON_FILL: Record<string, [RoleColor, RoleColor]> = { INVERSE: ["ON_INVERSE", "INVERSE_ACCENT"], INVERSE_BLOCK: ["ON_INVERSE", "INVERSE_ACCENT"], ACCENT: ["ON_ACCENT", "ON_ACCENT"], STAGE_OSS: ["ON_INVERSE", "ON_INVERSE"] };
 // 淡い札の地。濃い地（ON_FILL）と違い、カードの見出しや stat の色は替えない
-const ON_STAGE_FILL: Record<string, [string, string]> = { STAGE_GA: ["ON_STAGE", "ON_STAGE"], STAGE_PREVIEW: ["ON_STAGE", "ON_STAGE"], STAGE_PUBLIC_PREVIEW: ["ON_STAGE", "ON_STAGE"] };
+const ON_STAGE_FILL: Record<string, [RoleColor, RoleColor]> = { STAGE_GA: ["ON_STAGE", "ON_STAGE"], STAGE_PREVIEW: ["ON_STAGE", "ON_STAGE"], STAGE_PUBLIC_PREVIEW: ["ON_STAGE", "ON_STAGE"] };
 /** 地 g の上の文字の色と強調の色（内部の名前）。 */
-export const onGround = (g: string | null | undefined): [string, string] => (g && (Object.hasOwn(ON_FILL, g) ? ON_FILL[g] : Object.hasOwn(ON_STAGE_FILL, g) ? ON_STAGE_FILL[g] : null)) || ["TEXT", "ACCENT_TEXT"];
+export const onGround = (g: string | null | undefined): [RoleColor, RoleColor] => (g && (Object.hasOwn(ON_FILL, g) ? ON_FILL[g] : Object.hasOwn(ON_STAGE_FILL, g) ? ON_STAGE_FILL[g] : null)) || ["TEXT", "ACCENT_TEXT"];
 export const B_SERIES: [string, string][] = [["INVERSE", "ON_INVERSE"], ["STAGE_OSS", "ON_INVERSE"], ["STAGE_GA", "ON_STAGE"], ["MUTED", "ON_INVERSE"]];
 export const GANTT_STATUS: Record<string, string> = { plan: "INVERSE", tbd: "CARD", done: "PANEL", critical: "ACCENT_SOFT" };

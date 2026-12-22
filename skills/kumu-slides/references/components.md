@@ -375,7 +375,7 @@ Use a group to move a boundary, its heading and its contents together in the JSO
   {"type": "card", "id": "api", "title": "API", "x": 0.2, "y": 0.6, "w": 3.6, "h": 0.8}]}
 ```
 
-Keys: `items` and `h` (required), `title`, `icon`, `iconColor`, `borderColor` (default `RULE`), `borderWidth`, `dash`, `backgroundColor`. Use the same coordinates as a frame, measured from the outer top left. Leave the first 0.5 in clear for the optional heading. IDs are unique across the page. Aim at the group ID to connect to its outline or a child ID to connect across boundaries.
+Keys: `items` and `h` (required), `title`, `icon`, `iconColor` (defaults to the text color for the effective background), `borderColor` (default `RULE`), `borderWidth`, `dash`, `backgroundColor`. Use the same coordinates as a frame, measured from the outer top left. Leave the first 0.5 in clear for the optional heading. IDs are unique across the page. Aim at the group ID to connect to its outline or a child ID to connect across boundaries.
 
 ### `frame`
 

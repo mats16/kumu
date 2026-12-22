@@ -2,6 +2,8 @@
 
 ## Next release notes
 
+- **Slides.** Numbered arrows now move their circles away from borders, including existing standalone `box` outlines. Moving a circle changes the page hash even when the JSON is unchanged. Run `kumu plan deck.json` before updating. Rebuilding affected pages can detach Google Slides comments.
+
 - **Breaking (Slides).** Rows with arrows between items now reject gaps of 0.16 in or less because the arrows would disappear or reverse. Keep the default 0.6 in gap and [adjust card text sizes](../skills/kumu-slides/references/visual-design.md#text-sizes) if needed. Lint warns when a row arrow or a straight arrow between IDs has too little room for its shaft.
 
 - **Breaking (Slides).** A `stack` or page body that contains an arrow between two of its own items now defaults to the same 0.6 in gap as a row with `arrows: true`, so vertical arrows keep a visible shaft. An explicit `gap` or a theme body gap still wins. Affected pages move down and get new page hashes, so `plan` rebuilds them and may detach comments.

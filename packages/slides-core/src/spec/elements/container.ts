@@ -1,4 +1,5 @@
 // row・stack・grid・frame と、部品を上から積む自動の配置（placeItems）。
+import { onGround } from "@kumu/elements/palette";
 import { KumuError } from "@kumu/core/errors";
 import { getOrigin, setOrigin } from "@kumu/core/origin";
 import { roundHalfEven, sum } from "@kumu/core/py";
@@ -66,7 +67,7 @@ export function placeGroup(sp: ElementLayout, e: ElementOf<"group">, x: number, 
   if (e.iconColor && !e.icon) throw new KumuError(`${loc} (group).iconColor: supply an icon or omit iconColor`);
   if (e.icon) {
     if (w < 0.64 || h < 0.5) throw new KumuError(`${loc} (group): enlarge the group to fit the icon or omit icon`);
-    sp.place({ type: "icon", icon: e.icon, size: 0.34, color: e.iconColor }, x + 0.15, y + 0.08, 0.34, 0.34, `${loc}.icon`);
+    sp.place({ type: "icon", icon: e.icon, size: 0.34, color: e.iconColor ?? onGround(sp.bg)[0] }, x + 0.15, y + 0.08, 0.34, 0.34, `${loc}.icon`);
   }
   if (e.title) {
     const left = e.icon ? 0.61 : 0.15, width = w - left - 0.15;

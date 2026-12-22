@@ -1,3 +1,4 @@
+import { specColor } from "@kumu/elements/spec/md";
 import { expect, test } from "bun:test";
 import { createSpecEnv, ElementLayout } from "../src/spec/element-layout.ts";
 import { connectArrows } from "../src/spec/elements/arrow.ts";
@@ -71,4 +72,30 @@ test("角丸の円弧からも番号を離す", () => {
   connectArrows(sp);
   const [x, y, w, h] = sp.placed.find(([kind]) => kind === "num")![2];
   expect(Math.abs(Math.hypot(x + w / 2 - 2, y + h / 2 - 1.5) - 0.5)).toBeGreaterThan(w / 2);
+});
+
+test("通常の余白が取れない短い線でも枠から番号を離す", () => {
+  const sp = layout({ ...a, h: 4 }, { type: "arrow", from: [1.8, 2], to: [2.3, 2], arrowhead: false, num: 1 });
+  const [x, , w] = sp.placed.find(([kind]) => kind === "num")![2];
+  expect(x).toBeGreaterThan(2.03);
+  expect(x + w).toBeLessThanOrEqual(2.3);
+});
+
+test("U 字で始点と終点の指定位置を自動配置に使わない", () => {
+  const u = { type: "arrow", from: "a.bottom", to: "b.bottom" };
+  const fixed = { ...u, fromOffset: 1 / 3, toOffset: 0.8 };
+  for (const arrows of [[u, fixed], [fixed, u]]) {
+    const sp = layout(a, { ...b, x: 4, h: 1 }, ...arrows);
+    const lines = sp.lines.map(([, pts]) => pts);
+    expect(lines.map(p => p[0]![0]).sort()).toEqual([2 / 3, 1 + 1 / 3]);
+    expect(lines.map(p => p.at(-1)![0]).sort()).toEqual([4 + 2 / 3, 5.8]);
+  }
+});
+
+test("暗い囲みの見出しアイコンは背景に合わせ、明示色を優先する", () => {
+  for (const iconColor of [undefined, "ACCENT"]) {
+    const sp = layout({ type: "group", backgroundColor: "INVERSE", icon: "tabler:server", ...(iconColor ? { iconColor } : {}),
+      title: "API", x: 0, y: 0, w: 4, h: 3, items: [{ ...a, x: 1, y: 1 }] });
+    expect(sp.out.find(c => c.call === "icon")!.color).toBe(sp.env.hexOf(specColor(iconColor ?? "ON_INVERSE")));
+  }
 });

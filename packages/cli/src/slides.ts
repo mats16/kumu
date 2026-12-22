@@ -41,6 +41,7 @@ import { slideArgs, pages, size, outDir, liveBrand, slideLoadOptions, targetThem
 import { dumpReferences, mergeReferences } from "./references.ts";
 import { listPages } from "./slide-pages.ts";
 import { lintSlides } from "./slide-lint.ts";
+import { slideComments } from "./slide-comments.ts";
 import { publishSlides } from "./slide-publish.ts";
 
 const sceneFonts = (scene: SceneDeck, selection?: number[]) => fontsFor(fontsCacheDir(), scene, selection);
@@ -131,6 +132,10 @@ export async function main(argv = process.argv.slice(2), providedClient?: Google
     case "update":
       if (a.pos.length > 1) throw new KumuError(`update takes no arguments (received ${a.pos.slice(1).join(" ")}). To install a specific version, pass KUMU_VERSION to install.sh`);
       return out(await update());
+    case "comments":
+      need(a, 2);
+      if (a.pos.length > 2) throw new KumuError("Pass one linked deck.json, Google Slides URL or ID to comments.");
+      return out(await slideComments(a.pos[1]!, client));
     case "inspect": {
       need(a, 2);
       return out({ file: await inspect(fileId(a.pos[1]!), outDir(a), client) });

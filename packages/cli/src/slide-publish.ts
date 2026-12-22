@@ -21,7 +21,7 @@ import { pages, slideLoadOptions, targetThemeOptions, type SlideArgs } from "./s
 import { relativePageFile } from "./slide-pages.ts";
 
 /** 書き出し先、テーマ、ページの並びには同じ版の deck.json を使う。 */
-function readDeckManifest(file: string, cmd: string, snapshot?: VirtualFS) {
+export function readDeckManifest(file: string, cmd: string, snapshot?: VirtualFS) {
   const disk = nodeFs();
   const fs = snapshot ?? overlayFs(disk, { [file]: inputFile(file, () => disk.readText(file)) });
   const data = readJson(file, fs);

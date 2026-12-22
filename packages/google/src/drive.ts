@@ -36,12 +36,11 @@ export async function trash(fid: string, client: GoogleClient): Promise<void> {
 }
 
 /** コメントを全ページ読む。途中で取れなければ guard も止め、不完全な一覧では安全と判定しない。 */
-export async function listComments(fid: string, client: GoogleClient, threads = false): Promise<any[]> {
-  const details = threads ? ",anchor,author(displayName),createdTime,replies(id,deleted,author(displayName),createdTime,content,action)" : "";
+async function listComments(fid: string, client: GoogleClient): Promise<any[]> {
   const comments: any[] = [];
   let page: string | undefined;
   do {
-    const r = await client.request("GET", `${DRIVE}/files/${fid}/comments?pageSize=100&fields=nextPageToken,comments(id,resolved,deleted,content,quotedFileContent(value)${details})` + (page ? `&pageToken=${encodeURIComponent(page)}` : ""));
+    const r = await client.request("GET", `${DRIVE}/files/${fid}/comments?pageSize=100&fields=nextPageToken,comments(id,resolved,deleted,content,quotedFileContent(value))` + (page ? `&pageToken=${encodeURIComponent(page)}` : ""));
     comments.push(...(r.comments ?? []));
     page = r.nextPageToken;
   } while (page);

@@ -430,34 +430,41 @@ test("comments は全スレッドを読み、Google の順と原稿の順、引�
   writeFileSync(file, JSON.stringify({ apiVersion: "slides/v1", kind: "deck", name: "レビュー", pages: [PAGE], remote: { google: { fileId: "pid" } } }));
   const slideId = `slide_k${pageKey("list")}h0123456789abcdef`;
   const text = { textElements: [{ textRun: { content: "対象" } }, { textRun: { content: "です\n" } }] };
-  const quotedFileContent = { value: "対象です" };
+  const plainTextQuote = "対象です";
+  const headPost = { content: "変更", author: { displayName: "著者" } };
+  const ranges = [{ startIndex: 0, endIndex: 2 }];
   const client = new GoogleClient({ token: "test", fetch: async (url, init) => {
     expect(init.method).toBe("GET");
-    if (url.startsWith(`${SLIDES}/pid?`)) return Response.json({ slides: [
-      { objectId: "p", pageElements: [{ objectId: "table1", shape: { text } }] },
-      { objectId: slideId, pageElements: [{ objectId: "table1:00001", table: { tableRows: [{ tableCells: [{ text }] }, {}] } }] },
-    ] });
-    expect(url).toStartWith(`${DRIVE}/files/pid/comments?`);
-    expect(url).toContain("replies(");
-    if (url.includes("pageToken=a%2Bb")) return Response.json({ comments: [
-      { id: "2", resolved: true, quotedFileContent }, { id: "3", anchor: '{"p":"removed"}' }, { deleted: true },
-    ] });
-    return Response.json({ nextPageToken: "a+b", comments: [
-      { id: "1", anchor: '{"p":"table1:00001"}', quotedFileContent, content: "変更", replies: [{ content: "確認" }, { deleted: true }] },
+    expect(url).toStartWith(`${SLIDES}/pid?commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED&fields=title,comments,slides(objectId,commentAnchors,`);
+    return Response.json({ slides: [
+      { objectId: "p", pageElements: [{ objectId: "table1", shape: { text } }],
+        commentAnchors: [{ anchorId: "shape", objectAnchors: [{ objectId: "table1", shapeTextAnchors: { ranges } }] }] },
+      { objectId: slideId, pageElements: [{ objectId: "table1:00001", table: { tableRows: [{ tableCells: [{ text }, { text }] }, {}] } }],
+        commentAnchors: [
+          { anchorId: "cell", objectAnchors: [{ objectId: "table1:00001", tableCellAnchors: { cellRanges: [{ cellLocation: { columnIndex: 1 }, ranges }] } }] },
+          { anchorId: "page", objectAnchors: [{ objectId: slideId }] },
+        ] },
+    ], comments: [
+      { commentId: "1", anchorId: "cell", plainTextQuote, headPost, replies: [{ content: "確認" }, { deleted: true }] },
+      { commentId: "2", status: "RESOLVED", plainTextQuote, headPost },
+      { commentId: "3", anchorId: "removed", headPost }, { headPost: { deleted: true } },
+      { commentId: "4", anchorId: "page", headPost }, { commentId: "5", anchorId: "shape", headPost },
     ] });
   } });
   let result: any;
   console.log = s => { result = JSON.parse(s); };
   await kumu(["comments", file], client);
-  const [a, b, c] = result.comments;
-  expect(result.comments).toHaveLength(3);
-  expect(a).toMatchObject({ resolved: false, content: "変更", replies: [{ content: "確認" }] });
+  const [a, b, c, page, shape] = result.comments;
+  expect(result.comments).toHaveLength(5);
+  expect(a).toMatchObject({ id: "1", author: "著者", resolved: false, content: "変更", replies: [{ content: "確認" }] });
   expect(a.location).toEqual({ match: "anchor", candidates: [{ page: 2, slideId, firstText: "対象です", source: { page: 1, file: expect.stringMatching(/list\.json$/) },
-    elements: [{ elementId: "table1:00001", row: 1, column: 1, text: "対象です" }] }] });
+    elements: [{ elementId: "table1:00001", row: 1, column: 2, ranges, text: "対象です" }] }] });
   expect(b.resolved).toBe(true);
   expect(b.location.match).toBe("quote");
   expect(b.location.candidates).toHaveLength(2);
   expect(c.location).toEqual({ match: "unknown", candidates: [] });
+  expect(page.location).toEqual({ match: "anchor", candidates: [{ ...a.location.candidates[0], elements: [] }] });
+  expect(shape.location.candidates[0].elements).toEqual([{ elementId: "table1", text: "対象です", ranges }]);
   await kumu(["comments", "https://docs.google.com/presentation/d/pid/edit"], client);
   expect(result.comments[0].location.candidates[0].source).toBeUndefined();
 });

@@ -3,7 +3,7 @@ import { KumuError } from "@kumu/core/errors";
 import { fileId } from "@kumu/core/remote";
 import { readPageSources } from "@kumu/slides-core/spec/read-pages";
 import { PAGE_KEY, pageKey } from "@kumu/slides-google/presentation/page-identity";
-import { listComments, SLIDES, type GoogleClient } from "@kumu/google";
+import { SLIDES, type GoogleClient } from "@kumu/google";
 import type { Dict } from "@kumu/elements/theme";
 import { requireRemoteFileId } from "./remote.ts";
 import { relativePageFile } from "./slide-pages.ts";
@@ -24,23 +24,23 @@ function targets(e: Dict) {
   return [{ elementId, text: textOf(e.shape?.text) || e.title || e.description || undefined }];
 }
 
-// アンカーのキーや ID の断片を別のページと誤認しないよう、文字列値全体で照合する。
-function anchorIds(anchor?: string) {
-  const ids = new Set<string>();
-  if (!anchor) return ids;
-  try {
-    JSON.parse(anchor, (_, value) => {
-      if (typeof value === "string") ids.add(value);
-      return value;
+function anchoredElements(anchor: Dict, slideId: string, items: Dict[]) {
+  return (anchor.objectAnchors ?? []).flatMap((obj: Dict) => {
+    const elementId = obj.objectId;
+    if (elementId === slideId) return [];
+    const cells = obj.tableCellAnchors?.cellRanges;
+    if (cells?.length) return cells.map(({ cellLocation, ranges }: Dict) => {
+      const row = (cellLocation?.rowIndex ?? 0) + 1, column = (cellLocation?.columnIndex ?? 0) + 1;
+      const cell = items.find(e => e.elementId === elementId && e.row === row && e.column === column);
+      return { elementId, row, column, ranges, text: cell?.text };
     });
-  } catch {
-    // 解釈できないアンカーは引用文で探す。
-  }
-  return ids;
+    const item = items.find(e => e.elementId === elementId && !e.row);
+    return [{ elementId, text: item?.text, ranges: obj.shapeTextAnchors?.ranges }];
+  });
 }
 
 function message(m: Dict) {
-  return { id: m.id, author: m.author?.displayName, createdTime: m.createdTime, content: m.content, action: m.action };
+  return { id: m.postId, author: m.author?.displayName, createdTime: m.createTime, content: m.content, action: m.commentAction };
 }
 
 export async function slideComments(input: string, client: GoogleClient) {
@@ -58,27 +58,25 @@ export async function slideComments(input: string, client: GoogleClient) {
     });
   }
   if (!/^[\w-]+$/.test(pid)) throw new KumuError("Pass a linked deck.json, Google Slides URL or presentation ID to comments.");
-  const [threads, deck] = await Promise.all([
-    listComments(pid, client, true),
-    client.request("GET", `${SLIDES}/${pid}?fields=title,slides(objectId,pageElements(objectId,title,description,shape(text),table(tableRows(tableCells(location,text))),elementGroup(children)))`),
-  ]);
+  const fields = "title,comments,slides(objectId,commentAnchors,pageElements(objectId,title,description,"
+    + "shape(text),table(tableRows(tableCells(location,text))),elementGroup(children)))";
+  const deck = await client.request("GET", `${SLIDES}/${pid}?commentsViewMode=COMMENTS_VIEW_MODE_INCLUDED&fields=${fields}`);
   const pages = ((deck.slides ?? []) as Dict[]).map((s: Dict, i: number) => {
     const slideId = s.objectId;
     const source = sources.get(PAGE_KEY.exec(slideId)?.[1] ?? "") ?? undefined;
     const items = elements(s.pageElements).flatMap(targets);
-    return { page: i + 1, slideId, source, firstText: items.find(e => e.text)?.text, items };
+    return { page: i + 1, slideId, source, firstText: items.find(e => e.text)?.text, items, anchors: (s.commentAnchors ?? []) as Dict[] };
   });
-  const comments = threads.filter(c => !c.deleted).map(c => {
-    const quote = c.quotedFileContent?.value;
-    const ids = anchorIds(c.anchor);
-    const anchored = pages.filter(p => ids.has(p.slideId) || p.items.some(e => ids.has(e.elementId)));
-    const candidates = (anchored.length ? anchored : pages).flatMap(({ items, ...page }) => {
-      const selected = items.filter(e => ids.has(e.elementId));
-      const matches = quote?.trim() ? (selected.length ? selected : items).filter(e => e.text?.includes(quote.trim())) : [];
-      if (!anchored.length && !matches.length) return [];
-      return [{ ...page, elements: matches.length ? matches : selected }];
+  const comments = ((deck.comments ?? []) as Dict[]).filter(c => !c.headPost.deleted).map(c => {
+    const quote = c.plainTextQuote;
+    const anchored = pages.flatMap(({ items, anchors, ...page }) =>
+      anchors.filter(a => a.anchorId && a.anchorId === c.anchorId)
+        .map(a => ({ ...page, elements: anchoredElements(a, page.slideId, items) })));
+    const candidates = anchored.length ? anchored : pages.flatMap(({ items, anchors, ...page }) => {
+      const matches = quote?.trim() ? items.filter(e => e.text?.includes(quote.trim())) : [];
+      return matches.length ? [{ ...page, elements: matches }] : [];
     });
-    return { ...message(c), resolved: !!c.resolved, quote, anchor: c.anchor,
+    return { ...message(c.headPost), id: c.commentId, resolved: c.status === "RESOLVED", quote, anchorId: c.anchorId,
       location: { match: anchored.length ? "anchor" : candidates.length ? "quote" : "unknown", candidates },
       replies: (c.replies ?? []).filter((r: Dict) => !r.deleted).map(message) };
   });

@@ -147,15 +147,20 @@ describe.skipIf(!FOLDER_ID)("Google の実環境", () => {
   }, LONG);
 
   test("未解決のコメントがあれば、書かずに止まる", async () => {
-    const c = (await liveClient.request("POST", `${DRIVE}/files/${pid}/comments?fields=id`, { content: "実環境の確認のコメント" })).id;
+    const slideId = (await snap(pid)).slides[0].id;
+    const content = "実環境の確認のコメント";
+    const url = `${SLIDES}/${pid}:batchUpdate`;
+    const result = await liveClient.request("POST", url, { requests: [{ insertComment: { objectId: slideId, content } }] });
+    const { commentId } = result.replies[0].insertComment.commentThread;
     try {
       const a = await snap(pid);
-      expect((await cli("comments", deck)).comments).toContainEqual(expect.objectContaining({ id: c, content: "実環境の確認のコメント", resolved: false }));
+      const thread = (await cli("comments", deck)).comments.find((c: any) => c.id === commentId);
+      expect(thread).toMatchObject({ content, resolved: false, location: { match: "anchor", candidates: [{ page: 1, slideId }] } });
       edit("cards.json", (p) => { p.lead = "コメントがあるので、組まれない"; });
       await expect(apply()).rejects.toThrow("unresolved comments: 1");
       expect(await snap(pid)).toEqual(a);
     } finally {
-      await liveClient.request("DELETE", `${DRIVE}/files/${pid}/comments/${c}`);
+      await liveClient.request("POST", url, { requests: [{ deleteComment: { commentId } }] });
     }
   }, LONG);
 

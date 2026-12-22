@@ -18,6 +18,7 @@
     "./kumu-docs",
     "./kumu-fact-check",
     "./kumu-help",
+    "./kumu-japanese-review",
     "./kumu-mode",
     "./kumu-number-check",
     "./kumu-principle-evidence",

@@ -18,7 +18,7 @@ Open the relevant linked file before answering. It owns the details. A skill is 
 | Where do I start a presentation? | [kumu-mode](../kumu-mode/SKILL.md) and the matching playbook. For an outline only use [storytelling](../kumu-storytelling/SKILL.md). |
 | Can I compare arguments or layouts before choosing? | [kumu-prototype](../kumu-prototype/SKILL.md) tests distinct visual approaches. [kumu-arena](../kumu-arena/SKILL.md) compares independent answers to one brief or judges existing prototypes. [Setup](../setup-kumu/SKILL.md#arena-preferences) controls contests. |
 | Which tool handles my format? | [JSON slides](../kumu-slides/SKILL.md), [Markdown documents](../kumu-docs/SKILL.md) or [JSON boards](../kumu-canvas/SKILL.md). For team components see [composers](../kumu-slides-composers/SKILL.md). |
-| How do I check a deck? | [Review](../kumu-review/SKILL.md) routes to reader, visual, evidence and numerical checks. [Rehearsal](../kumu-rehearse/SKILL.md) is for speaking time and objections. |
+| How do I check a deck? | [Review](../kumu-review/SKILL.md) routes to [audience roles](../kumu-reader-review/SKILL.md), [Japanese wording](../kumu-japanese-review/SKILL.md), visual, evidence and numerical checks. [Rehearsal](../kumu-rehearse/SKILL.md) is for speaking time and objections. |
 | How do I recover or export? | [Pickup](../kumu-mode/playbooks/pickup.md) for interrupted work, [lint](../kumu-slides/references/lint.md) for diagnostics, [delivery](../kumu-mode/playbooks/delivery.md) for a viewer or Google. |
 | How do I keep a preference? | [Recipes](../kumu-recipes/SKILL.md) for audience guidance, [reflection](../kumu-reflect/SKILL.md) for repeated corrections, [setup](../setup-kumu/SKILL.md) for host settings. |
 

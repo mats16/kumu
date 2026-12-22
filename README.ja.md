@@ -74,7 +74,7 @@ pi のスキルは 0.5.1 の次の npm リリースから利用できる（0.5.1
 | [skills/setup-kumu](skills/setup-kumu/SKILL.md) | 導入状況を診断し、初期設定やモデル・推論量の選択を支援する |
 | [skills/kumu-mode](skills/kumu-mode/SKILL.md) | 比較資料・提案・ワークショップ・中断した作業の再開など、目的に合わせて13種類の手順から選ぶ |
 
-部分的な依頼なら、[構成案](skills/kumu-storytelling/SKILL.md)、[数値の検算](skills/kumu-number-check/SKILL.md)、[事前説明なしでの画像の読み取り](skills/kumu-reader-review/SKILL.md)、[発表の時間配分](skills/kumu-rehearse/SKILL.md)などの専門スキルを直接呼び出せます。これらの確認だけで公開はしません。相互参照があるので、スキルはまとめて導入してください。
+部分的な依頼なら、[構成案](skills/kumu-storytelling/SKILL.md)、[数値の検算](skills/kumu-number-check/SKILL.md)、[役職別の初見レビュー](skills/kumu-reader-review/SKILL.md)、[日本語の表現チェック](skills/kumu-japanese-review/SKILL.md)、[発表の時間配分](skills/kumu-rehearse/SKILL.md)などの専門スキルを直接呼び出せます。これらの確認だけで公開はしません。相互参照があるので、スキルはまとめて導入してください。
 
 Claude プラグインと Live チャットには `kumu-agent` が含まれます。スキルのコピーや MCP では専用エージェントを登録せず、[共通指示](skills/kumu-mode/worker.md)を配布します。許可された委任・再委任ごとに最初に読むよう指示しますが、実行時に強制するものではありません。
 

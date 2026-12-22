@@ -30,7 +30,7 @@ test.each(["claude", "codex"])("%s プラグインでも同梱スキルがすべ
   expect(manifest.skills.sort()).toEqual([...readSkillBundle().keys()].map((name) => `./${name}`).sort());
 });
 
-test.each(["kumu-mode", "kumu-arena", "kumu-prototype", "kumu-help", "setup-kumu", "kumu-recipes", "kumu-review"])("%s は自動選択の対象になり、見本は独立したスキルとして探索されない", name => {
+test.each(["kumu-mode", "kumu-arena", "kumu-prototype", "kumu-help", "setup-kumu", "kumu-recipes", "kumu-review", "kumu-reader-review", "kumu-japanese-review"])("%s は自動選択の対象になり、見本は独立したスキルとして探索されない", name => {
   const files = readSkillBundle().get(name)!.files;
   const skill = Buffer.from(files.get("SKILL.md")!).toString();
   expect(Bun.YAML.parse(skill.split("---\n")[1]!)).toEqual({ name, description: expect.any(String) });

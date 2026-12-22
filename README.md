@@ -74,7 +74,7 @@ The pi skills require the next npm release after 0.5.1; 0.5.1 does not include t
 | [skills/setup-kumu](skills/setup-kumu/SKILL.md) | Check installation, configure authoring defaults and choose host model and effort preferences. |
 | [skills/kumu-mode](skills/kumu-mode/SKILL.md) | Choose among 13 playbooks by purpose, from a comparison or workshop to resuming an unfinished deck. |
 
-For a narrower task, call a specialist directly. [Storytelling](skills/kumu-storytelling/SKILL.md) develops the argument, [number-check](skills/kumu-number-check/SKILL.md) recalculates figures, [reader review](skills/kumu-reader-review/SKILL.md) interprets images without the answer key and [rehearsal](skills/kumu-rehearse/SKILL.md) budgets speaking time. These checks do not publish slides. Keep the skills together so relative links work.
+For a narrower task, call a specialist directly. [Storytelling](skills/kumu-storytelling/SKILL.md) develops the argument, [number-check](skills/kumu-number-check/SKILL.md) recalculates figures, [reader review](skills/kumu-reader-review/SKILL.md) interprets images separately for each audience, [Japanese review](skills/kumu-japanese-review/SKILL.md) flags misleading wording and [rehearsal](skills/kumu-rehearse/SKILL.md) budgets speaking time. These checks do not publish slides. Keep the skills together so relative links work.
 
 The Claude plugin and Live chat include `kumu-agent`. Copied skills and MCP resources provide the [shared worker instructions](skills/kumu-mode/worker.md) without registering an agent. Each authorized delegation, including nested work, starts with a request to read those instructions. This is guidance, not runtime enforcement.
 

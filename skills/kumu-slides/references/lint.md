@@ -83,6 +83,7 @@ A `deck.json` or any page JSON (`page`, `cover`, `divider`, `spotlight`, `blank`
 | The first page is not a cover, more than 12 pages without a divider, a chapter with only one page | json | `structure/no-cover` `structure/no-divider` `structure/short-chapter` |
 | Numbers without a source line (`citation`), a source line without a link, a link to a page not meant for people | json | `ref/no-citation` `ref/citation-link` `ref/feed-link` |
 | A font other than Noto Sans JP, Japanese in the monospace font (error) | json | `layout/font` `layout/mono-ja` (on a Google deck, also a font changed on screen) |
+| A short arrow between IDs or too little space for row arrows. Increase the distance between elements or omit the row gap (default 0.6 in with arrows) | json | `build/warning` |
 | A warning while building, including an element `badge` on a card or image without a border | json | `build/warning` |
 | A `suppress` entry that matched no finding (not suppressible) | json | `build/unused-suppress` |
 | Body text over 300 characters on a slide, a takeaway band that repeats the title or lead, takeaway bands on too many body pages | json | `layout/body-chars` `structure/takeaway-repeat` `structure/takeaway-overuse` |

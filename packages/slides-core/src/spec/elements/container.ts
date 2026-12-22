@@ -2,7 +2,7 @@
 import { KumuError } from "@kumu/core/errors";
 import { getOrigin } from "@kumu/core/origin";
 import { roundHalfEven, sum } from "@kumu/core/py";
-import { ARROW_PAD, GAP, GAP_ARROW, MARK_IMG, STRETCH, VALIGN_LAST } from "../../layout/constants.ts";
+import { ARROW_PAD, GAP, GAP_ARROW, minArrowSpan, MARK_IMG, STRETCH, VALIGN_LAST } from "../../layout/constants.ts";
 import { firstPt } from "../../measure.ts";
 import type { Pt } from "../geometry.ts";
 import { specBullets, specMd } from "@kumu/elements/spec/md";
@@ -110,6 +110,13 @@ export function placeRow(sp: ElementLayout, e: RowLike, x: number, y: number, w:
   if (rowsOf(e).some((r) => r.some((c) => c.type === "num" || c.type === "icon") && r.some((c) => c.type === "text" && !(truth(c.backgroundColor) || truth(c.borderColor)))))
     sp.warn(`${loc} (${kind}): placing a number or icon next to text in a ${kind} aligns their tops, leaving the text above the marker center. Use a list instead.`);
   const [ws, gap] = widths(sp, e, w, loc);
+  if (truth(e.arrows) && ws.length > 1) {
+    const span = gap - 2 * ARROW_PAD;
+    const fix = `Omit gap for the default ${GAP_ARROW} in or set gap to ${GAP_ARROW} if the theme overrides it.`;
+    if (span <= 0) throw new KumuError(`${loc} (row).gap: arrows would disappear or point backwards after padding. ${fix}`);
+    if (span < minArrowSpan())
+      sp.warn(`${loc} (row).gap: only ${fixed(span)} in remains for each arrow after padding. ${fix}`);
+  }
   if (kind === "row" && !truth(e.arrows) && Math.max(...ws) - Math.min(...ws) < 0.01 && !sp.quiet.has("unaligned-row")) { // 同じ形の列（unaligned-row）
     const cols = e.items!.filter((c) => c.type === "stack").map((c) => c.items.filter((t) => t.type !== "arrow"));
     const shapes = cols.map((c) => c.map((t) => t.type as string));

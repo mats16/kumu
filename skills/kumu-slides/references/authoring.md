@@ -179,7 +179,7 @@ Following these from the start cuts down on lint round trips. The rules target J
 - Within a bullet list, either end every item with 「。」 or none.
 - Give large numbers a unit, and add `citation` (the source line) to pages with numbers.
 - Empty phrases and hype such as 「〜を実現」「シームレス」「革新的」 are warns. Say what changes and how.
-- Keep text at 11pt or larger (9pt inside a filled shape such as a Gantt bar). Do not shrink `fontSize` to fit text.
+- Keep text at 11pt or larger (9pt inside a filled shape such as a Gantt bar). For cards, [choose heading and body sizes together](visual-design.md#text-sizes).
 
 ## Common mistakes
 
@@ -192,7 +192,7 @@ Following these from the start cuts down on lint round trips. The rules target J
 | Unknown image aspect ratio | Write `w` and `h` for URL images |
 | A dashed gray square appears in the image | Wrong icon name, or an image that cannot be read. Check the name on Iconify |
 | The title wraps to two lines | Shorten the statement; move details to `lead` or the body |
-| Body text overflows (`layout/text-overlap`, `layout/text-overflow`) | Cut text or split the page. Do not cram it in by lowering `fontSize` |
+| Body text overflows (`layout/text-overlap`, `layout/text-overflow`) | Check [card text sizes](visual-design.md#text-sizes), shorten text or split the page |
 
 ## Sources and facts (`refs`, `factIds`, `citation`)
 

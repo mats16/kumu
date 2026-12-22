@@ -30,6 +30,8 @@ export const GAP_BODY = 0.3, GAP = 0.24, GAP_ARROW = 0.6, ARROW_PAD = 0.08;
 export const BOX_IN = 0.08;
 export const EDGED = ["card", "box", "tag", "code", "stat", "table"] as const;
 export const MARK_CLEAR = 0.03, U_GAP = 0.25, NUM_END = 0.15, HEAD_IN = 0.09, LABEL_GAP = 0.04;
+// SVG の矢じりは最小 4 pt。軸にも矢じりと同じ長さを残す。
+export const minArrowSpan = (weight = 1.25): number => 2 * Math.max(HEAD_IN * weight, 4 / 72);
 export const MARK = 0.36, MARK_IMG = 0.5, MARK_IN = 0.18, MARK_GAP = 0.14;
 export const STAT_PAD = 0.2, HEAD_GAP = 0.06;
 export const LIST_GAP = 0.16;

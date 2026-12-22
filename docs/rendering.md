@@ -194,6 +194,8 @@ Calibration used Google and local lines on parity p19 and p20.
 
 ## Automatic arrow placement
 
+For a 1.25pt filled arrow, the Google PDF export shortened a 17.28pt shaft by 7.5pt but kept a 2.88pt shaft intact. For unattached ends on segments shorter than six stroke widths, the SVG renderer places the head's base at the endpoint. The 20° half-angle and half-stroke overlap give an outer length of 6.5 stroke widths. In a three-card row with a 0.2 in gap, the free tip can reach the next card, so keep the spacing warning even when both renderings agree. Attached tips stay on the shape boundary.
+
 The spec determines number circles and labels (`lineMarks` in `spec/elements/arrow.ts`) and U-turn depth (`uTurn`). Local and Google positions match on parity p18. Identical layout failures evade pixel comparisons, so `prepare-deck.test.ts` pins p18 positions and warnings for unavoidable collisions (`fixtures/parity/ng/arrows.json`).
 
 ## Fonts in index.html

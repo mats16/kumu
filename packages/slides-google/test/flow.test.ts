@@ -295,3 +295,29 @@ test.each([
 ])("止める: %#", async (flow, msg) => {
   await expect(build([{ type: "flow", ...flow }])).rejects.toThrow(msg);
 });
+
+test("行の矢印は短ければ間隔を保って警告し、消失や逆転は止める", async () => {
+  const row = (gap?: number, arrows = true) => build([{ type: "row", arrows, gap,
+    items: ["A", "B", "C"].map((title) => ({ type: "card", title })) }]);
+  const { warnings, els } = await row(0.2);
+  expect(warnings.filter((m) => m.includes("0.04 in remains"))).toHaveLength(1);
+  const lines = els.filter((e) => e.loc.includes(".arrows["));
+  expect(lines).toHaveLength(2);
+  for (const l of lines) expect(l.x2 - l.x1).toBeCloseTo(0.04);
+  for (const ok of [await row(), await row(0.4), await row(0.1, false)])
+    expect(ok.warnings.join()).not.toContain("after padding");
+  for (const gap of [0.16, 0.1]) await expect(row(gap)).rejects.toThrow("point backwards");
+});
+
+test("ID 間の短い直線は矢じりのある場合だけ線幅に応じて警告する", async () => {
+  const draw = (lineWidth: number, arrowhead = true, gap = 0.2) => build([
+    { type: "row", gap, items: ["a", "b"].map((id) => ({ type: "card", id, title: id })) },
+    { type: "arrow", from: "a", to: "b", lineWidth, arrowhead },
+  ]);
+  const short = (await draw(0.25, true, 0.05)).warnings.join();
+  expect(short).toContain("clear shaft");
+  expect(short).not.toContain("reduce lineWidth");
+  expect((await draw(1.25)).warnings.join()).toContain("reduce lineWidth");
+  expect((await draw(1)).warnings.join()).not.toContain("clear shaft");
+  expect((await draw(1.25, false)).warnings.join()).not.toContain("clear shaft");
+});

@@ -213,12 +213,17 @@ function drawTextNode(node: TextNode<"resolved">, opts: NodeSvgOptions): string 
   return drawLines(node.lines, node.textHeight ?? 0, frame, node.valign, opts);
 }
 
-export function arrowHead(kind: string | undefined, tip: [number, number], from: [number, number], wt: number, color: string): [string, number] {
+export function arrowHead(kind: string | undefined, tip: [number, number], from: [number, number], wt: number, color: string, connection?: LineNode["endConnection"]): [string, number] {
   if (!kind || kind === "NONE") return ["", 0];
   const len = Math.max(wt * 6.48, 4), half = len * 0.45;
   const dx = tip[0] - from[0], dy = tip[1] - from[1], dl = Math.hypot(dx, dy) || 1;
   const ux = dx / dl, uy = dy / dl, nx = -uy, ny = ux;
   const P = (a: number, b: number): string => `${num(tip[0] - ux * a + nx * b)} ${num(tip[1] - uy * a + ny * b)}`;
+  // 図形に接続しない矢印では Google は軸を線幅の 6 倍だけ詰められないとき、終点を矢じりの底辺の中心にする。
+  if (!connection && kind === "FILL_ARROW" && dl < 6 * wt) {
+    const side = 6.5 * wt * Math.tan(Math.PI / 9);
+    return [`<path d="M${P(-6 * wt, 0)}L${P(wt / 2, side)}L${P(wt / 2, -side)}Z" fill="${color}"/>`, 0];
+  }
   if (kind === "OPEN_ARROW") return [`<path d="M${P(len, half)}L${P(0, 0)}L${P(len, -half)}" fill="none" stroke="${color}" stroke-width="${num(wt)}"/>`, 0];
   return [`<path d="M${P(0, 0)}L${P(len, half)}L${P(len, -half)}Z" fill="${color}"/>`, len * 0.8];
 }
@@ -233,8 +238,8 @@ function drawLineNode(node: LineNode): string {
       ? (sv ? [[x1, y1], [x1, y2], [x2, y2]] : [[x1, y1], [x2, y1], [x2, y2]])
       : sv ? [[x1, y1], [x1, (y1 + y2) / 2], [x2, (y1 + y2) / 2], [x2, y2]] : [[x1, y1], [(x1 + x2) / 2, y1], [(x1 + x2) / 2, y2], [x2, y2]];
   const col = hexCss(node.color);
-  const [sh, ss] = arrowHead(node.startArrow, pts[0]!, pts[1]!, node.width, col);
-  const [eh, es] = arrowHead(node.endArrow, pts.at(-1)!, pts.at(-2)!, node.width, col);
+  const [sh, ss] = arrowHead(node.startArrow, pts[0]!, pts[1]!, node.width, col, node.startConnection);
+  const [eh, es] = arrowHead(node.endArrow, pts.at(-1)!, pts.at(-2)!, node.width, col, node.endConnection);
   const trim = (a: [number, number], b: [number, number], d: number): [number, number] => {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     return l > d && d > 0 ? [a[0] + ((b[0] - a[0]) * d) / l, a[1] + ((b[1] - a[1]) * d) / l] : a;

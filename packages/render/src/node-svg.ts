@@ -219,6 +219,11 @@ export function arrowHead(kind: string | undefined, tip: [number, number], from:
   const dx = tip[0] - from[0], dy = tip[1] - from[1], dl = Math.hypot(dx, dy) || 1;
   const ux = dx / dl, uy = dy / dl, nx = -uy, ny = ux;
   const P = (a: number, b: number): string => `${num(tip[0] - ux * a + nx * b)} ${num(tip[1] - uy * a + ny * b)}`;
+  // Google は軸を線幅の 6 倍だけ詰められないとき、終点を矢じりの底辺の中心にする。
+  if (kind === "FILL_ARROW" && dl < 6 * wt) {
+    const side = 6.5 * wt * Math.tan(Math.PI / 9);
+    return [`<path d="M${P(-6 * wt, 0)}L${P(wt / 2, side)}L${P(wt / 2, -side)}Z" fill="${color}"/>`, 0];
+  }
   if (kind === "OPEN_ARROW") return [`<path d="M${P(len, half)}L${P(0, 0)}L${P(len, -half)}" fill="none" stroke="${color}" stroke-width="${num(wt)}"/>`, 0];
   return [`<path d="M${P(0, 0)}L${P(len, half)}L${P(len, -half)}Z" fill="${color}"/>`, len * 0.8];
 }

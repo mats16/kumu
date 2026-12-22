@@ -2,6 +2,8 @@
 
 ## Next release notes
 
+- **Breaking (Slides).** Rows with arrows between items now reject gaps of 0.16 in or less because the arrows would disappear or reverse. Keep the default 0.6 in gap and [adjust card text sizes](../skills/kumu-slides/references/visual-design.md#text-sizes) if needed. Lint warns when a row arrow or a straight arrow between IDs has too little room for its shaft.
+
 - **Breaking (Slides themes).** Use [CSS](../skills/kumu-slides/references/themes.md) instead of JSON theme files or inline theme objects. `theme_file` and named theme lookup use `.css`; `theme` is a CSS string, including in the SDK. Built-in names are unchanged. CSS component rules are resolved locally, not copied to Google. A `requiresCss` theme marker prevents fallback to incomplete saved styling. Keep the stylesheet and check `plan` for page rebuilds that may detach comments. Canvas and Docs are unchanged.
 
 - **Breaking (Slides).** The CLI, Live and search now use [slides/v1 JSON](../skills/kumu-slides/SKILL.md) instead of HTML/CSS sources. Create `deck.json` with a `pages` array of JSON filenames. Use `kumu schema slides`, `kumu pages deck.json` and `kumu variants` for authoring. The `kumu html deck.json --out view` command still exports a standalone viewer. Existing HTML sources are not converted. Recreate pages in JSON, check `remote.google.fileId` and review `kumu plan deck.json` before updating an existing presentation. Rebuilt pages can lose comments. Refresh installed skills and workflow examples.

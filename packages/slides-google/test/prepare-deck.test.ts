@@ -103,6 +103,7 @@ describe("矢印の自動の配置", () => {
     const got = await marks("fixtures/parity/ng/arrows.json", []);
     const at = "fixtures/parity/ng/arrows.json.body[0].items";
     expect(got.warnings).toEqual([
+      `[p1] ${at}[6]: arrow is too short to show a clear shaft. Move the elements farther apart or reduce lineWidth.`,
       `[p1] ${at}[9]: the U-turn base and label extend 0.09 in beyond frame. Enlarge the frame and move the diagram inward or place the label inside the U-turn with labelSide`,
       `[p1] ${at}[3] (arrow).num: no space for the number circle and label with 0.03 in clearance from other lines, numbers and labels while avoiding partial overlaps with elements and keeping the label clear of adjacent segments. Placed at the midpoint. Move the boxes apart to lengthen the segment or shorten the label`,
       `[p1] ${at}[6] (arrow).num: no segment fits the number circle. The longest usable span excluding the arrowhead (0.11 in) is 0.09 in. The circle may be too close to an endpoint or arrowhead. Move the boxes apart along a segment to leave at least 0.52 in excluding the arrowhead (0.11 in)`,

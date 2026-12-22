@@ -2,7 +2,7 @@
 import { KumuError } from "@kumu/core/errors";
 import { childOrigin, cloneWithOrigins, getOrigin, setOrigin } from "@kumu/core/origin";
 import { ACCENT_TEXT, type RoleColor } from "@kumu/elements/palette";
-import { ARROW_PAD, HEAD_IN, LABEL_GAP, MARK_CLEAR, NUM, NUM_END, OUTLINE, SITE, U_GAP } from "../../layout/constants.ts";
+import { ARROW_PAD, HEAD_IN, minArrowSpan, LABEL_GAP, MARK_CLEAR, NUM, NUM_END, OUTLINE, SITE, U_GAP } from "../../layout/constants.ts";
 import { specTextW } from "../../measure.ts";
 import { dist, partly, rectCross, rectDist, rectIn, segCross, segDist, segHits, type Pt, type Rect } from "../geometry.ts";
 import { specColor, specMd } from "@kumu/elements/spec/md";
@@ -121,6 +121,8 @@ export function link(sp: ElementLayout, e: ElementOf<"arrow">, loc: string, orig
   }
   if (boxed && route === "straight" && !sided && Math.abs(x1 - x2) > 0.01 && Math.abs(y1 - y2) > 0.01)
     sp.warn(`${loc}: arrow will be diagonal. For branches, use "route": "bent" on all branches (aligned branches stay straight) or align both boxes at the same height.`);
+  if (strs && !bent && !elbow && (e.arrowhead ?? true) && Math.hypot(x2 - x1, y2 - y1) < minArrowSpan(e.lineWidth))
+    sp.warn(`${loc}: arrow is too short to show a clear shaft. Move the elements farther apart or reduce lineWidth.`);
   const color = e.color ?? "MUTED";
   sp.emit("arrow", loc, e, { x1, y1, x2, y2, color: specColor(color), head: e.arrowhead ?? true, dash: e.dash ?? false, weight: e.lineWidth ?? 1.25,
     ...(a && b ? { link: [a, sites![0], b, sites![1]], bent: bent || elbow } : {}) });

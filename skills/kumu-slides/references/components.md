@@ -352,6 +352,8 @@ Components side by side. `arrows: true` puts arrows between them (steps); `itemR
 {"type": "row", "arrows": true, "itemRatios": [1, 1, 2], "items": [{"type": "card", "title": "1"}, {"type": "card", "title": "2"}, {"type": "card", "title": "3"}]}
 ```
 
+With `arrows: true`, omit `gap` for the recommended 0.6 in. If cards feel crowded, [adjust card text sizes](visual-design.md#text-sizes). Each end reserves 0.08 in, so a 0.2 in gap leaves only 0.04 in for the entire arrow. Check theme CSS if the gap is still small.
+
 Keys: `items` (required), `gap` (in), `itemRatios`, `arrows`, `valign` (`top`/`middle`).
 
 ### `stack`

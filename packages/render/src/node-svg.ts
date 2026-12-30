@@ -2,7 +2,7 @@
 import { FONT } from "@kumu/core/brand";
 import { rootOrigin } from "@kumu/core/origin";
 import { codePoints } from "@kumu/core/py";
-import { CELL_X, CELL_Y, shapeTextFrame, TEXT_X, type IconNode, type ImageNode, type LineNode, type RectPt, type ResolvedColor, type ResolvedPiece, type ResolvedTextLine, type SceneNode, type SceneTransform, type ShapeNode, type StrokeStyle, type TableNode, type TextLink, type TextNode } from "@kumu/core/scene";
+import { defaultRoundRadius, CELL_X, CELL_Y, shapeTextFrame, TEXT_X, type IconNode, type ImageNode, type LineNode, type RectPt, type ResolvedColor, type ResolvedPiece, type ResolvedTextLine, type SceneNode, type SceneTransform, type ShapeNode, type StrokeStyle, type TableNode, type TextLink, type TextNode } from "@kumu/core/scene";
 
 
 import { accentBarSvg, esc, num, hexCss, type ResolveImage, type ResolveIcon } from "./svg.ts";
@@ -95,7 +95,7 @@ function drawShapeNode(node: ShapeNode, opts: NodeSvgOptions): string {
       body = `<path d="${polyPath([[x, y], [x + w, y], [x + w, y + h], [x, y + h]])}"${fill}${stroke}/>`;
       break;
     case "ROUND_RECTANGLE": {
-      const r = node.cornerRadius !== undefined ? node.cornerRadius : s * 0.16667;
+      const r = node.cornerRadius ?? defaultRoundRadius(node.rect);
       body = `<path d="${roundRectPath(x, y, w, h, r)}"${fill}${stroke}/>`;
       if (node.accentBar) body += accentBarSvg(node.rect, r, node.accentBar);
       break;

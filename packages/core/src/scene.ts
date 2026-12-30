@@ -116,6 +116,8 @@ export type StrokeStyle = {
   readonly dash?: "SOLID" | "DOT" | "DASH" | "DASH_DOT" | "LONG_DASH" | "LONG_DASH_DOT";
 };
 
+export const defaultRoundRadius = ({ w, h }: RectPt) => Math.min(w, h) * 0.16667;
+
 export type ShapeNode = {
   readonly kind: "shape";
   readonly id: string;

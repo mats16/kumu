@@ -74,6 +74,8 @@ kumu live-poll "<live-url>" --ack <id>
 
 ## Input
 
+For a card with a colored strip, set `"accentBar": {"side":"left","color":"ACCENT"}` or use `"side":"top"`. Add `"shape":"round-rectangle"` to follow the rounded corners. With an accent, omitting `shape` gives square corners. A `pill` skips the strip and emits a warning.
+
 ```json
 {
   "apiVersion": "canvas/v1",

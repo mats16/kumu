@@ -6,7 +6,7 @@ import { FONT } from "@kumu/core/brand";
 import { KumuError } from "@kumu/core/errors";
 import { roundHalfEven } from "@kumu/core/py";
 import {
-  assertSceneFormat, footerTextStyles, pageLinkIndex, type IconNode, type ImageNode, type LineNode, type RectPt, type ResolvedColor, type SceneDeck, type SceneNode, type ShapeNode, type TableNode, type TextLink, type TextNode, type TextParagraph, type TextRun,
+  assertSceneFormat, defaultRoundRadius, footerTextStyles, pageLinkIndex, type IconNode, type ImageNode, type LineNode, type RectPt, type ResolvedColor, type SceneDeck, type SceneNode, type ShapeNode, type TableNode, type TextLink, type TextNode, type TextParagraph, type TextRun,
 } from "@kumu/core/scene";
 import { SLOTS } from "@kumu/elements/palette";
 import { fitImage as fitPng } from "../fit-png.ts";
@@ -265,8 +265,8 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
 
     const encodeShape = (node: ShapeNode): string => {
       const { x, y, w, h } = node.rect;
-      const isSynthRound = node.shapeType === "ROUND_RECTANGLE" && node.cornerRadius !== undefined;
-      if (!isSynthRound) {
+      const radius = node.cornerRadius ?? (node.accentBar ? defaultRoundRadius(node.rect) : undefined);
+      if (node.shapeType !== "ROUND_RECTANGLE" || radius === undefined) {
         const oid = addShape(x, y, w, h, node.fill, node.stroke, node.shapeType, node.flipX ? -1 : 1, node.flipY ? -1 : 1);
         if (node.alt || node.title) reqs.push({ updatePageElementAltText: { objectId: oid, title: node.title ?? "", description: node.alt ?? "" } });
         idMap.set(node.id, oid);
@@ -274,9 +274,13 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
       }
       // 角丸の部品は in で組む（隅の円の重なりの判定を、保存した Google のデッキと同じ数え方にする）
       const X = x / 72, Y = y / 72, W = w / 72, H = h / 72, P = (v: number) => v * 72;
-      const r = Math.min(node.cornerRadius! / 72, W / 2, H / 2);
+      const r = Math.min(radius / 72, W / 2, H / 2);
       if (r <= 1e-8 || (!node.fill && !node.stroke)) {
         const oid = addShape(x, y, w, h, node.fill, node.stroke, "RECTANGLE");
+        if (node.accentBar && (node.fill || node.stroke)) {
+          const { left, width, color } = node.accentBar;
+          return group(node.id, [oid, addShape(x, y, left ? Math.min(w, width) : w, left ? h : Math.min(h, width), color, undefined)]);
+        }
         idMap.set(node.id, oid);
         return oid;
       }
@@ -316,7 +320,7 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
       }
       if (node.accentBar) {
         const { left, color } = node.accentBar;
-        const { r: outer, width, depth, length } = barGeometry(node.rect, node.cornerRadius!, node.accentBar);
+        const { r: outer, width, depth, length } = barGeometry(node.rect, radius, node.accentBar);
         // Slides では図形をクリップできない。内側の直線まで重ねて継ぎ目をなくす。
         const steps = Math.max(2, Math.ceil(depth / 0.25));
         for (let i = 0; i <= steps; i++) {

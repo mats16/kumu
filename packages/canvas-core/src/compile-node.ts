@@ -90,16 +90,16 @@ export function createNodeCompiler(options: NodeOptions, diagnostics: SceneDiagn
     const top = e.valign === "middle" ? (h - content) / 2 : pad;
     for (const row of rows) row.rect.y += top;
     const stroke = e.borderColor ?? (fill === "CARD" ? "RULE" : undefined);
-    const cornerRadius = Math.min(boxRadius(e.shape ?? (e.accentBar ? "rectangle" : undefined), w, h), w / 2, h / 2);
+    const cornerRadius = boxRadius(e.shape ?? (e.accentBar ? "rectangle" : undefined), w, h);
     const accentBar = e.accentBar && e.shape === "round-rectangle" && cornerRadius > 0
       ? { left: e.accentBar.side === "left", width: 4, color: { hex: color(e.accentBar.color) } } : undefined;
     const nodes: CanvasGraphic[] = [{ kind: "shape", rect: { x: 0, y: 0, w, h }, fill: color(fill), stroke: stroke && color(stroke),
-      cornerRadius, accentBar }, ...rows];
+      cornerRadius: accentBar ? Math.min(cornerRadius, w / 2, h / 2) : cornerRadius, accentBar }, ...rows];
     if (e.accentBar && e.shape === "pill") {
       diagnostics.push({ rule: "build/warning", layer: "json", severity: "warn", page: 0, origin: getOrigin(e), message: `${loc}: accentBar cannot be drawn with shape: pill. Use rectangle or round-rectangle` });
     } else if (e.accentBar && !accentBar) {
       const left = e.accentBar.side === "left";
-      nodes.push({ kind: "shape", rect: { x: 0, y: 0, w: left ? 4 : w, h: left ? h : 4 }, fill: color(e.accentBar.color) });
+      nodes.push({ kind: "shape", rect: { x: 0, y: 0, w: left ? Math.min(4, w) : w, h: left ? h : Math.min(4, h) }, fill: color(e.accentBar.color) });
     }
     const rect = { x: stacked ? (w - markWidth) / 2 : pad, y: top, w: markWidth, h: side };
     if (e.icon) {

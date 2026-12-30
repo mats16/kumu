@@ -39,6 +39,23 @@ test("角丸の半径が短辺の半分を超えても帯とカードの円弧�
   }
 });
 
+test("帯のないカードの半径は短辺で制限しない", async () => {
+  const { canvas } = await compileCanvas({ ...input(), theme: { cornerRadius: 0.5 }, nodes: [
+    { id: "a", type: "card", w: 3, h: 0.5, shape: "round-rectangle" },
+  ], edges: [] });
+  expect(renderCanvasToSvg(canvas!)).toContain('rx="36"');
+});
+
+test("半径ゼロや四角のカードでも帯を幅に収める", async () => {
+  for (const shape of ["round-rectangle", "rectangle", undefined]) {
+    const { canvas } = await compileCanvas({ ...input(), theme: { cornerRadius: 0 }, nodes: [
+      { id: "a", type: "card", w: 0.03, h: 1, ...(shape ? { shape } : {}), accentBar: { side: "left", color: "ACCENT" } },
+    ], edges: [] });
+    const shapes = canvas!.nodes[0]!.nodes.filter((n) => n.kind === "shape");
+    expect(shapes[1]!.rect.w).toBeCloseTo(2.16);
+  }
+});
+
 test.each(["mindmap", "flow", "whiteboard"])("Canvas スキルの見本 %s は指摘なしで描ける", async (name) => {
   const source = JSON.parse(readFileSync(join(ROOT, "skills/kumu-canvas/examples", name + ".json"), "utf8"));
   const { canvas, diagnostics } = await compileCanvas(source);

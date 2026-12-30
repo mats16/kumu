@@ -196,6 +196,18 @@ test("Google に書けない表の変形・グループ化と、入れ子の切�
   }
 });
 
+test("帯付きの角丸図形は半径を省略しても SVG と同じ既定値で組み、ゼロでも帯を残す", () => {
+  const empty = resolveTextLayout(fromGooglePresentation(presentation([])), new Faces([]));
+  const encode = (cornerRadius?: number) => {
+    const node: SceneNode<"resolved"> = { kind: "shape", id: "card", shapeType: "ROUND_RECTANGLE", cornerRadius,
+      rect: { x: 0, y: 0, w: 100, h: 60 }, fill: { hex: "FFFFFF" }, accentBar: { left: true, width: 4, color: { hex: "FF0000" } } };
+    return encodeGoogleSlides({ ...empty, pages: [{ ...empty.pages[0]!, nodes: [node] }] }, { run: "accent" }).requests;
+  };
+  expect(encode()).toEqual(encode(60 * 0.16667));
+  expect(encode().filter((r) => r.createShape).length).toBeGreaterThan(6);
+  expect(encode(0).filter((r) => r.createShape)).toHaveLength(2);
+});
+
 test("表を包む子 1 つのグループは展開し、転送される変形だけを検証する", () => {
   const empty = resolveTextLayout(fromGooglePresentation(presentation([])), new Faces([]));
   const table: TableNode<"resolved"> = { kind: "table", id: "table", rect: { x: 0, y: 0, w: 40, h: 20 }, colWidths: [40], rowHeights: [20], minRowHeights: [20], cells: [], origin: { file: "/scene.json", pointer: "/table" } };

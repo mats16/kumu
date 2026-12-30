@@ -90,11 +90,14 @@ export function createNodeCompiler(options: NodeOptions, diagnostics: SceneDiagn
     const top = e.valign === "middle" ? (h - content) / 2 : pad;
     for (const row of rows) row.rect.y += top;
     const stroke = e.borderColor ?? (fill === "CARD" ? "RULE" : undefined);
+    const cornerRadius = Math.min(boxRadius(e.shape ?? (e.accentBar ? "rectangle" : undefined), w, h), w / 2, h / 2);
+    const accentBar = e.accentBar && e.shape === "round-rectangle" && cornerRadius > 0
+      ? { left: e.accentBar.side === "left", width: 4, color: { hex: color(e.accentBar.color) } } : undefined;
     const nodes: CanvasGraphic[] = [{ kind: "shape", rect: { x: 0, y: 0, w, h }, fill: color(fill), stroke: stroke && color(stroke),
-      cornerRadius: boxRadius(e.shape ?? (e.accentBar ? "rectangle" : undefined), w, h) }, ...rows];
-    if (e.accentBar && e.shape && e.shape !== "rectangle") {
-      diagnostics.push({ rule: "build/warning", layer: "json", severity: "warn", page: 0, origin: getOrigin(e), message: `${loc}: accentBar requires a rectangular card. Set shape to rectangle` });
-    } else if (e.accentBar) {
+      cornerRadius, accentBar }, ...rows];
+    if (e.accentBar && e.shape === "pill") {
+      diagnostics.push({ rule: "build/warning", layer: "json", severity: "warn", page: 0, origin: getOrigin(e), message: `${loc}: accentBar cannot be drawn with shape: pill. Use rectangle or round-rectangle` });
+    } else if (e.accentBar && !accentBar) {
       const left = e.accentBar.side === "left";
       nodes.push({ kind: "shape", rect: { x: 0, y: 0, w: left ? 4 : w, h: left ? h : 4 }, fill: color(e.accentBar.color) });
     }

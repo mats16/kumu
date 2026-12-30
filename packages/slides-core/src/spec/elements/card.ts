@@ -18,21 +18,16 @@ import { imageSrc } from "./image.ts";
 export function checkCard(sp: ElementLayout, e: ElementOf<"card">, loc: string): void {
   checkNoEmphasis(e.title ?? "", `${loc} (card).title`, sp.originAt("title"));
   if (has(e, "numShape") && !has(e, "num")) throw new KumuError(`${loc} (card).numShape: specify num to use a number shape`);
-  if (cardBorder(e) && e.shape !== undefined && e.shape !== "rectangle")
-    sp.warn(`${loc} (card): accent bar (${cardBorder(e)}) requires a rectangular card and cannot be drawn with shape: ${e.shape}. Omit shape to draw the bar.`);
-  if (has(e, "num") && e.shape === "round-rectangle" && !has(e, "numShape"))
+  if (e.accentBar && e.shape === "pill")
+    sp.warn(`${loc} (card): accentBar cannot be drawn with shape: pill. Use rectangle or round-rectangle to draw the bar.`);
+  if (has(e, "num") && !e.accentBar && e.shape === "round-rectangle" && !has(e, "numShape"))
     sp.warn(`${loc} (card).shape: shape sets the card outline (round-rectangle for default rounded corners). Use numShape for the number.`);
 }
 
-export function cardBorder(e: ElementOf<"card">): string | undefined {
-  return has(e, "accentBar") ? "accentBar" : undefined;
-}
-
-/** カードの角と帯の、書いたときだけ渡す Deck の引数。帯は四角のカードにだけ描く（角丸に沿う帯は Slides で描けない）。 */
 export function cardEdge(e: ElementOf<"card">): Pick<CardOptions, "corner" | "edge" | "edge_color"> {
-  const s: string | undefined = e.shape, b = cardBorder(e);
+  const s = e.shape;
   const corner = s === undefined ? {} : { corner: ({ rectangle: "square", "round-rectangle": "round" } as Record<string, string>)[s] ?? s };
-  return b && (s === undefined || s === "rectangle") ? { ...corner, edge: e.accentBar!.side, edge_color: specColor(e.accentBar!.color) } : corner;
+  return e.accentBar && s !== "pill" ? { ...corner, edge: e.accentBar.side, edge_color: specColor(e.accentBar.color) } : corner;
 }
 
 /** 印のあるカード。h が null なら置かずに高さ（と最小の高さ least）を返す。 */
@@ -117,7 +112,7 @@ export function measureCard(sp: ElementLayout, e: ElementOf<"card">, w: number, 
 
 export function placeCard(sp: ElementLayout, e: ElementOf<"card">, x: number, y: number, w: number, h: number, loc: string): void {
   const style = sp.styles?.elements.get(e);
-  if (e.shape !== "rectangle" && !(e.shape === undefined && cardBorder(e))) {
+  if (e.shape !== "rectangle" && !(e.shape === undefined && e.accentBar)) {
     const bs = e.fontSize ?? 11;
     const pill = PILL_MAX * (1 + cardGrow(e.title ? Math.max(e.titleFontSize || bs, bs) : bs) / 0.18);
     const diameter = e.shape === "pill" ? Math.min(w, h) : Math.min((style?.radius ?? sp.env.theme.radius) * 2, w, h);

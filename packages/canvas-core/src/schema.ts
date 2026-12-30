@@ -22,7 +22,7 @@ export function canvasSchema(): Record<string, unknown> {
   const markup = "Use **bold**, <mark>emphasis</mark>, {32:text}, [name](https://example.com) or <br>. Only HTTP and HTTPS links are supported";
   // 記法は共通でも、寸法や装飾の既定値はホワイトボードに合わせる。
   const descriptions: Record<string, Record<string, string>> = {
-    card: { text: markup, items: "Heading and text pairs. Text supports markup", accentBar: "Decorative strip on a rectangular card", fontSize: "Body size in points. Defaults to 14", titleFontSize: "Heading size in points. Defaults to 16" },
+    card: { text: markup, items: "Heading and text pairs. Text supports markup", accentBar: "Decorative strip on a rectangle or round-rectangle card", fontSize: "Body size in points. Defaults to 14", titleFontSize: "Heading size in points. Defaults to 16" },
     stat: { unit: "Unit after the value", caption: "Description below the value" },
     code: { title: "Bold heading above the code", src: "Path relative to the Canvas JSON file" },
     image: { src: "Image URL, file path or asset: reference", fit: "contain shows the entire image. cover crops to fit the frame" },

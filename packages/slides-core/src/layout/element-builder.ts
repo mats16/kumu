@@ -204,6 +204,7 @@ export class ElementBuilder {
       rect,
       shapeType: custom && !synthRound ? "RECTANGLE" : kind,
       ...(synthRound ? { cornerRadius: Math.min(radius, w / 2, h / 2) * IN_PT } : {}),
+      ...(synthRound && o.accentBar ? { accentBar: o.accentBar } : {}),
       ...(fillCol ? { fill: fillCol } : {}),
       ...(stroke ? { stroke } : {}),
       ...(alt ? { alt } : {}),
@@ -350,14 +351,17 @@ export class ElementBuilder {
     let h = o.h ?? null;
     if (!(CORNERS as readonly string[]).includes(corner)) throw new KumuError(`Invalid card corner '${corner}'. Choose from ${CORNERS.join(", ")}.`);
     if (edge !== null && !(CARD_EDGES as readonly string[]).includes(edge)) throw new KumuError(`Invalid card edge '${edge}'. Choose from ${CARD_EDGES.join(", ")}.`);
-    if (edge !== null && corner !== "square") throw new KumuError(`Cards with an edge require square corners, got corner '${corner}'`);
+    if (edge !== null && corner === "pill") throw new KumuError("Cards with an edge require square or round corners.");
     if (h === null) {
       if (!(truthy(head) || truthy(body) || truthy(items))) throw new KumuError("Specify h for cards with custom content.");
       h = cardH(w, { head, body, items, step, bullets, size, hs: head_size }, this.theme.metrics);
     }
     const m = this.mark(sid);
-    const a = this.box(sid, { x, y, w, h, fill, line, kind: ({ square: "RECTANGLE", pill: "ROUND_RECTANGLE" } as Record<string, string>)[corner] ?? null, radius: corner === "pill" ? Math.min(w, h) / 2 : o.radius ?? this.radius });
-    if (edge !== null) this.box(sid, { x, y, w: edge === "left" ? Math.min(CARD_EDGE_W, w) : w, h: edge === "top" ? Math.min(CARD_EDGE_W, h) : h, fill: edge_color, kind: "RECTANGLE" });
+    const radius = corner === "pill" ? Math.min(w, h) / 2 : o.radius ?? this.radius;
+    const accentBar = edge && corner === "round" && radius > 0
+      ? { left: edge === "left", width: CARD_EDGE_W * IN_PT, color: this.resolveColor(edge_color) } : undefined;
+    const a = this.box(sid, { x, y, w, h, fill, line, kind: ({ square: "RECTANGLE", pill: "ROUND_RECTANGLE" } as Record<string, string>)[corner] ?? null, radius, accentBar });
+    if (edge !== null && !accentBar) this.box(sid, { x, y, w: edge === "left" ? Math.min(CARD_EDGE_W, w) : w, h: edge === "top" ? Math.min(CARD_EDGE_W, h) : h, fill: edge_color, kind: "RECTANGLE" });
     for (const frame of cardTextFrames({ x, y, w, h, head, body, items, step, bullets, size, hs: head_size }, this.theme.metrics))
       this.text(sid, o.ink ? { ...frame, color: o.ink } as TextOptions : frame as TextOptions);
     this.groupSince(sid, m, "card");

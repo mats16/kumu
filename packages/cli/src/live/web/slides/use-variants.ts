@@ -28,7 +28,7 @@ async function loadVariantFonts(svgs: string[]): Promise<void> {
 const variantText: Readonly<Record<string, [string, string]>> = {
   original: ["Original", "Current source JSON"],
   panel: ["Light background", "Group the content on a light PANEL background."],
-  "accent-bar": ["Left accent bar", "Add an ACCENT bar to the left edge of each rectangular card."],
+  "accent-bar": ["Left accent bar", "Add an ACCENT bar to the left edge of each card."],
   inverse: ["Dark background", "Use an INVERSE fill to emphasize the content."],
   align: ["Change alignment", "Switch between left and center alignment."],
   borders: ["Change borders", "Switch between grid lines and horizontal rules."],

@@ -96,3 +96,9 @@ test("表の縞模様は省略時の既定値も含め、実際の描画が変�
     expect(changed.scene!.pages).not.toEqual(original.scene!.pages);
   }
 });
+
+test("左帯の案は各カードの角丸指定を保つ", () => {
+  const items = cards.map((card, i) => ({ ...card, shape: i ? "rectangle" : "round-rectangle" }));
+  const variant = generateVariants({ type: "row", items }).find((v) => v.id === "accent-bar");
+  expect(variant?.value.items).toEqual(items.map((item) => ({ ...item, accentBar: { side: "left", color: "ACCENT" } })));
+});

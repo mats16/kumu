@@ -1,4 +1,5 @@
 // Canvas は箱の中身を計測してから箱と線を配置する。ビューアーでは行を組み直さない。
+import type { AccentBar } from "./accent-bar.ts";
 import type { ResolvedColor, SceneDiagnostic } from "./scene.ts";
 
 export type RectPt = { x: number; y: number; w: number; h: number };
@@ -9,7 +10,7 @@ export type CanvasText = {
 };
 export type CanvasGraphic =
   | CanvasText
-  | { kind: "shape"; rect: RectPt; fill?: string; stroke?: string; strokeWidth?: number; cornerRadius?: number; dashed?: boolean }
+  | { kind: "shape"; rect: RectPt; fill?: string; stroke?: string; strokeWidth?: number; cornerRadius?: number; accentBar?: AccentBar; dashed?: boolean }
   | { kind: "image"; rect: RectPt; ref: string; alt?: string; fit?: "cover" | "contain" }
   | { kind: "icon"; rect: RectPt; name: string; color: ResolvedColor }
   | { kind: "line"; x1: number; y1: number; x2: number; y2: number; color: string; dashed?: boolean }

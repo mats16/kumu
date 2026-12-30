@@ -677,7 +677,7 @@
       "color"
      ],
      "additionalProperties": false,
-     "description": "Decorative strip on a rectangular card"
+     "description": "Decorative strip on a rectangle or round-rectangle card"
     },
     "badge": {
      "anyOf": [
@@ -3622,7 +3622,7 @@
       "color"
      ],
      "additionalProperties": false,
-     "description": "Decorative strip on a rectangular card"
+     "description": "Decorative strip on a rectangle or round-rectangle card"
     },
     "badge": {
      "anyOf": [

@@ -136,7 +136,7 @@ export const SPEC_UNIT: Record<string, string> = {
   "tag.shape": "Defaults to round-rectangle. pill uses half the shorter side as its radius", "box.shape": "pill uses half the shorter side as its radius",
   "stat.shape": "Box shape. Defaults to round-rectangle", "code.shape": "Code box shape. Defaults to round-rectangle",
   "gantt.shape": "Gantt bar shape. Defaults to round-rectangle",
-  accentBar: "Decorative strip inside a rectangular card. Set side to left or top and color to a color role",
+  accentBar: "Decorative strip inside a rectangle or round-rectangle card. Set side to left or top and color to a color role",
   columnRatios: "Relative column widths. w sets total table width in inches", itemRatios: "Relative item widths. w sets total row width in inches",
   columnAlign: "Horizontal text alignment per column", "card.fontSize": "Body size in points. Defaults to 11",
   "card.titleFontSize": "Title size in points. Defaults to bold at the body size",

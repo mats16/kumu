@@ -156,7 +156,7 @@ Each is a default that appears whatever the subject. When you find one, keep it 
 | A wall of text in lines wider than the eye can follow | `layout/line-length`, `layout/body-chars` |
 | Accent color on many things at once | `layout/accent-overuse` |
 | Emoji or symbols standing in for icons; long dashes; uppercase labels (「KEY POINTS」); empty phrases (「〜を実現」「シームレス」) | `text/emoji`, `text/long-dash`, `text/caps-label`, `text/empty-phrase`, `text/hype` |
-| A stripe down one side of a rounded box | `accentBar` turns a `card` square; a card written as rounded skips the bar with a build warning |
+| A stripe on a pill | Use a `card` with `shape: "round-rectangle"` and `accentBar` to keep rounded corners |
 | An icon on every card that only decorates a noun; an icon in a colored tile above each heading | Look in the images; use `icon` where the mark carries meaning |
 | Number badges on items whose order means nothing | Look in the images; `num` is for steps and order |
 | Cards inside cards; shadows and glows; gradients and neon on dark grounds | kumu draws no shadows or gradients; keep nesting to an enclosure around peers |

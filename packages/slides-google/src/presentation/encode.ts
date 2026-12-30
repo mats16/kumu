@@ -1,6 +1,7 @@
 // SceneDeck<"resolved"> → Google Slides batchUpdate の要求。
 // 座標の pt → EMU（1 pt = 12,700 EMU）変換、角丸合成、物理 ID 発行、wsrv.nl Iconify URL 化、UTF-16 レンジ生成はすべてここに閉じる。
 import { randomBytes } from "node:crypto";
+import { barGeometry } from "@kumu/core/accent-bar";
 import { FONT } from "@kumu/core/brand";
 import { KumuError } from "@kumu/core/errors";
 import { roundHalfEven } from "@kumu/core/py";
@@ -312,6 +313,21 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
         solid(X + lw, Y + lw, W - 2 * lw, H - 2 * lw, Math.max(r - lw, 0), node.fill);
       } else if (node.stroke) {
         ring(node.stroke);
+      }
+      if (node.accentBar) {
+        const { left, color } = node.accentBar;
+        const { r: outer, width, depth, length } = barGeometry(node.rect, node.cornerRadius!, node.accentBar);
+        // Slides では図形をクリップできない。内側の直線まで重ねて継ぎ目をなくす。
+        const steps = Math.max(2, Math.ceil(depth / 0.25));
+        for (let i = 0; i <= steps; i++) {
+          const offset = depth * i / steps;
+          if (width - offset <= 1e-8) break;
+          const inset = outer - Math.sqrt(offset * (2 * outer - offset));
+          const span = length - 2 * inset;
+          if (span <= 1e-8) continue;
+          kids.push(left ? addShape(x + offset, y + inset, width - offset, span, color, undefined)
+            : addShape(x + inset, y + offset, span, width - offset, color, undefined));
+        }
       }
       return group(node.id, kids);
     };

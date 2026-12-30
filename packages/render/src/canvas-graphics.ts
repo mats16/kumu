@@ -2,7 +2,7 @@
 import { canvasGraphics, type CanvasGraphic, type CanvasScene } from "@kumu/core/canvas";
 import { fontUsage } from "./webfonts.ts";
 import { iconify } from "@kumu/core/icons";
-import { esc, num, type ResolveIcon, type ResolveImage } from "./svg.ts";
+import { accentBarSvg, esc, num, type ResolveIcon, type ResolveImage } from "./svg.ts";
 
 export type CanvasSvgOptions = { resolveImage?: ResolveImage; resolveIcon?: ResolveIcon; warnings?: string[]; crop?: string };
 const paint = (hex?: string) => hex && /^[a-f0-9]{6}$/i.test(hex) ? "#" + hex : "none";
@@ -27,7 +27,8 @@ export function drawGraphic(n: CanvasGraphic, opts: CanvasSvgOptions): string {
   }
   const rect = `x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}"`;
   if (n.kind === "shape")
-    return `<rect ${rect} rx="${num(n.cornerRadius ?? 0)}" fill="${paint(n.fill)}" stroke="${paint(n.stroke)}"${n.strokeWidth ? ` stroke-width="${num(n.strokeWidth)}"` : ""}${dash(n.dashed)}/>`;
+    return `<rect ${rect} rx="${num(n.cornerRadius ?? 0)}" fill="${paint(n.fill)}" stroke="${paint(n.stroke)}"${n.strokeWidth ? ` stroke-width="${num(n.strokeWidth)}"` : ""}${dash(n.dashed)}/>`
+      + (n.accentBar ? accentBarSvg(n.rect, n.cornerRadius ?? 0, n.accentBar) : "");
   const url = n.kind === "icon"
     ? opts.resolveIcon?.(n.name, n.color.hex) || opts.resolveImage?.(iconify(n.name, n.color.hex))
     : opts.resolveImage?.(n.ref);

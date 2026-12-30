@@ -22,13 +22,14 @@ function restyle(source: Dict, patch: DisplayPatch): Dict {
     if (patch[key] === undefined) delete next[key];
     else next[key] = patch[key];
   }
+  if (patch.accentBar && source.shape === "pill") next.shape = "rectangle";
   return next;
 }
 
 function surfacePatches(source: Dict): { id: string; label: string; description: string; patch: DisplayPatch }[] {
   const out = [];
   if (source.backgroundColor !== "PANEL") out.push({ id: "panel", label: "Use a light background (PANEL)", description: "Group content on a light background without borders", patch: { backgroundColor: "PANEL", borderColor: undefined, color: undefined, accentBar: undefined } });
-  if (source.type === "card" && !source.accentBar) out.push({ id: "accent-bar", label: "Add a left accent bar", description: "Add an ACCENT bar to the left edge of a rectangular card", patch: { shape: "rectangle", accentBar: { side: "left", color: "ACCENT" } } });
+  if (source.type === "card" && !source.accentBar) out.push({ id: "accent-bar", label: "Add a left accent bar", description: "Add an ACCENT bar to the left edge of a card", patch: { accentBar: { side: "left", color: "ACCENT" } } });
   if (source.backgroundColor !== "INVERSE" && source.itemPitch === undefined) out.push({ id: "inverse", label: "Use a dark background (INVERSE)", description: "Highlight the main point with reversed colors", patch: { backgroundColor: "INVERSE", borderColor: undefined, color: undefined, accentBar: undefined } });
   return out;
 }

@@ -1,4 +1,5 @@
 // 組む呼び出し（解いた形の els）: ElementLayout が emit で貯め、drawEls が SpecDeck の同じ名前のメソッドに渡す。長さは in、色は内部の名前。
+import type { AccentBar } from "@kumu/core/accent-bar";
 import type { Parts } from "@kumu/core/text";
 import type { Cell } from "@kumu/elements/spec/table";
 import type { TextFrameOptions } from "../measure.ts";
@@ -10,7 +11,7 @@ export type VAlign = "TOP" | "MIDDLE" | "BOTTOM";
 export type BoxOptions = {
   x: number; y: number; w: number; h: number;
   fill?: string | null; line?: string | null; kind?: string | null; radius?: number | null; dash?: boolean; weight?: number | null;
-  alt?: string | null; title?: string | null; inner?: number;
+  alt?: string | null; title?: string | null; inner?: number; accentBar?: AccentBar;
 };
 export type TextOptions = TextFrameOptions & {
   align?: Align; valign?: VAlign; color?: string; bold?: boolean; fit?: boolean; radius?: number | null; gap?: number; dash?: boolean; mono?: boolean; weight?: number | null;

@@ -1,11 +1,12 @@
 // SceneDeck<"resolved"> → Google Slides batchUpdate の要求。
 // 座標の pt → EMU（1 pt = 12,700 EMU）変換、角丸合成、物理 ID 発行、wsrv.nl Iconify URL 化、UTF-16 レンジ生成はすべてここに閉じる。
 import { randomBytes } from "node:crypto";
+import { barGeometry } from "@kumu/core/accent-bar";
 import { FONT } from "@kumu/core/brand";
 import { KumuError } from "@kumu/core/errors";
 import { roundHalfEven } from "@kumu/core/py";
 import {
-  assertSceneFormat, footerTextStyles, pageLinkIndex, type IconNode, type ImageNode, type LineNode, type RectPt, type ResolvedColor, type SceneDeck, type SceneNode, type ShapeNode, type TableNode, type TextLink, type TextNode, type TextParagraph, type TextRun,
+  assertSceneFormat, defaultRoundRadius, footerTextStyles, pageLinkIndex, type IconNode, type ImageNode, type LineNode, type RectPt, type ResolvedColor, type SceneDeck, type SceneNode, type ShapeNode, type TableNode, type TextLink, type TextNode, type TextParagraph, type TextRun,
 } from "@kumu/core/scene";
 import { SLOTS } from "@kumu/elements/palette";
 import { fitImage as fitPng } from "../fit-png.ts";
@@ -264,21 +265,17 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
 
     const encodeShape = (node: ShapeNode): string => {
       const { x, y, w, h } = node.rect;
-      const isSynthRound = node.shapeType === "ROUND_RECTANGLE" && node.cornerRadius !== undefined;
-      if (!isSynthRound) {
-        const oid = addShape(x, y, w, h, node.fill, node.stroke, node.shapeType, node.flipX ? -1 : 1, node.flipY ? -1 : 1);
-        if (node.alt || node.title) reqs.push({ updatePageElementAltText: { objectId: oid, title: node.title ?? "", description: node.alt ?? "" } });
-        idMap.set(node.id, oid);
-        return oid;
-      }
+      const finish = (kids: string[]) => {
+        // Slides のグループには代替テキストを付けられないため、先頭の部品に一度だけ付ける。
+        if (node.alt || node.title) reqs.push({ updatePageElementAltText: { objectId: kids[0], title: node.title ?? "", description: node.alt ?? "" } });
+        return group(node.id, kids);
+      };
+      const radius = node.cornerRadius ?? (node.accentBar ? defaultRoundRadius(node.rect) : undefined);
+      if (node.shapeType !== "ROUND_RECTANGLE" || radius === undefined)
+        return finish([addShape(x, y, w, h, node.fill, node.stroke, node.shapeType, node.flipX ? -1 : 1, node.flipY ? -1 : 1)]);
       // 角丸の部品は in で組む（隅の円の重なりの判定を、保存した Google のデッキと同じ数え方にする）
       const X = x / 72, Y = y / 72, W = w / 72, H = h / 72, P = (v: number) => v * 72;
-      const r = Math.min(node.cornerRadius! / 72, W / 2, H / 2);
-      if (r <= 1e-8 || (!node.fill && !node.stroke)) {
-        const oid = addShape(x, y, w, h, node.fill, node.stroke, "RECTANGLE");
-        idMap.set(node.id, oid);
-        return oid;
-      }
+      const r = Math.min(radius / 72, W / 2, H / 2);
       const kids: string[] = [];
       const solid = (x0: number, y0: number, w0: number, h0: number, r0: number, color: ResolvedColor): void => {
         if (r0 <= 1e-8) { kids.push(addShape(P(x0), P(y0), P(w0), P(h0), color, undefined)); return; }
@@ -303,7 +300,9 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
           kids.push(addShape(P(cx - r * sx), P(cy - r * sy), P(2 * r), P(2 * r), undefined, st, "ARC", sx, sy));
         }
       };
-      if (node.fill && node.stroke && (Math.min(w, h) <= 2 * node.stroke.width || (node.stroke.dash && node.stroke.dash !== "SOLID"))) {
+      if (r <= 1e-8 || (!node.fill && !node.stroke)) {
+        kids.push(addShape(x, y, w, h, node.fill, node.stroke, "RECTANGLE"));
+      } else if (node.fill && node.stroke && (Math.min(w, h) <= 2 * node.stroke.width || (node.stroke.dash && node.stroke.dash !== "SOLID"))) {
         solid(X, Y, W, H, r, node.fill);
         ring(node.stroke);
       } else if (node.fill) {
@@ -313,7 +312,24 @@ export function encodeGoogleSlides(scene: SceneDeck<"resolved">, opts: EncodeOpt
       } else if (node.stroke) {
         ring(node.stroke);
       }
-      return group(node.id, kids);
+      if (node.accentBar && (node.fill || node.stroke)) {
+        const { left, color } = node.accentBar;
+        const { r: outer, width, depth, length } = barGeometry(node.rect, r <= 1e-8 ? 0 : radius, node.accentBar);
+        // Slides では図形をクリップできない。内側の直線まで重ねて継ぎ目をなくす。
+        const flipped = left ? node.flipX : node.flipY;
+        const steps = depth > 0 ? Math.max(2, Math.ceil(depth / 0.25)) : 0;
+        for (let i = 0; i <= steps; i++) {
+          const offset = steps ? depth * i / steps : 0;
+          if (width - offset <= 1e-8) break;
+          const inset = outer - Math.sqrt(offset * (2 * outer - offset));
+          const span = length - 2 * inset;
+          if (span <= 1e-8) continue;
+          const across = flipped ? (left ? w : h) - width : offset;
+          kids.push(left ? addShape(x + across, y + inset, width - offset, span, color, undefined)
+            : addShape(x + inset, y + across, span, width - offset, color, undefined));
+        }
+      }
+      return finish(kids);
     };
 
     const encodeText = (node: TextNode<"resolved">): string => {

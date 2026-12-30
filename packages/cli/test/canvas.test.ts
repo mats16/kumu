@@ -15,6 +15,47 @@ import { listen } from "../src/live/server/listen.ts";
 import { CHROME, ROOT, firstSession, japaneseHome, liveEvents, openChrome, startLive } from "./live-server.ts";
 const input = () => ({ apiVersion: "canvas/v1", kind: "canvas", name: "図", layout: "mindmap", nodes: [{ id: "a", type: "card", title: "根" }, { id: "b", type: "card", title: "枝" }], edges: [{ id: "ab", from: "a", to: "b" }] });
 
+test("角丸カードの帯は左も上もカードの角と同じ半径で切り抜く", async () => {
+  for (const side of ["left", "top"]) {
+    const { canvas, diagnostics } = await compileCanvas({ ...input(), nodes: [
+      { id: "a", type: "card", title: "A", shape: "round-rectangle", accentBar: { side, color: "ACCENT" } },
+    ], edges: [] });
+    expect(diagnostics.some((d) => d.message.includes("accentBar"))).toBe(false);
+    const svg = renderCanvasToSvg(canvas!);
+    expect(svg).toContain('rx="10.8"');
+    expect(svg).toContain('M2.41 4V4A10.8 10.8 0 0 1 10.8 0H');
+    expect(svg.includes("matrix(0 1 1 0 0 0)")).toBe(side === "left");
+  }
+});
+
+test("角丸の半径が短辺の半分を超えても帯とカードの円弧を揃える", async () => {
+  for (const [side, w, h] of [["top", 3, 0.5], ["left", 0.5, 3]] as const) {
+    const { canvas } = await compileCanvas({ ...input(), theme: { cornerRadius: 0.5 }, nodes: [
+      { id: "a", type: "card", w, h, shape: "round-rectangle", accentBar: { side, color: "ACCENT" } },
+    ], edges: [] });
+    const svg = renderCanvasToSvg(canvas!);
+    expect(svg).toContain('rx="18"');
+    expect(svg).toContain("A18 18");
+  }
+});
+
+test("帯のないカードの半径は短辺で制限しない", async () => {
+  const { canvas } = await compileCanvas({ ...input(), theme: { cornerRadius: 0.5 }, nodes: [
+    { id: "a", type: "card", w: 3, h: 0.5, shape: "round-rectangle" },
+  ], edges: [] });
+  expect(renderCanvasToSvg(canvas!)).toContain('rx="36"');
+});
+
+test("半径ゼロや四角のカードでも帯を幅に収める", async () => {
+  for (const shape of ["round-rectangle", "rectangle", undefined]) {
+    const { canvas } = await compileCanvas({ ...input(), theme: { cornerRadius: 0 }, nodes: [
+      { id: "a", type: "card", w: 0.03, h: 1, ...(shape ? { shape } : {}), accentBar: { side: "left", color: "ACCENT" } },
+    ], edges: [] });
+    const shapes = canvas!.nodes[0]!.nodes.filter((n) => n.kind === "shape");
+    expect(shapes[1]!.rect.w).toBeCloseTo(2.16);
+  }
+});
+
 test.each(["mindmap", "flow", "whiteboard"])("Canvas スキルの見本 %s は指摘なしで描ける", async (name) => {
   const source = JSON.parse(readFileSync(join(ROOT, "skills/kumu-canvas/examples", name + ".json"), "utf8"));
   const { canvas, diagnostics } = await compileCanvas(source);

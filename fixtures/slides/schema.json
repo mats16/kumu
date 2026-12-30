@@ -598,7 +598,7 @@
       "color"
      ],
      "additionalProperties": false,
-     "description": "Decorative strip inside a rectangular card. Set side to left or top and color to a color role"
+     "description": "Decorative strip inside a rectangle or round-rectangle card. Set side to left or top and color to a color role"
     },
     "badge": {
      "anyOf": [

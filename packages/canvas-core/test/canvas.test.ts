@@ -535,7 +535,7 @@ test("composer の text は枠の線種・太さ・上下位置と段落間隔�
   expect(label.lines[1]!.baseline - label.lines[0]!.baseline).toBeCloseTo(14 * 1.35 + 8);
 });
 
-test("角丸のカードの装飾帯は省き、棒の強調色と折れ線の印を箱に収める", async () => {
+test("ピルのカードの装飾帯は省き、棒の強調色と折れ線の印を箱に収める", async () => {
   const result = await compileCanvas({ ...basic(), nodes: [
     { id: "a", type: "card", title: "A", shape: "pill", accentBar: { side: "left", color: "ACCENT" } },
     { id: "b", type: "bars", items: [{ name: "A", value: 1, highlight: true }, { name: "B", value: 2 }], lineChart: { values: [1, 2] } },

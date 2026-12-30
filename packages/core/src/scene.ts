@@ -1,6 +1,7 @@
 // プラットフォーム中立な型付き Scene Graph IR（SceneDeck）と、実フォントによるテキスト行確定（resolveTextLayout）。
 // 座標単位はすべて pt。Layout は core/text.ts の見積もりで位置・大きさ・文節 \v を決め（SceneDeck<"estimated">）、
 // 実フォント（Node TTF Faces / ブラウザー DomGlyphs）を使うのは resolveTextLayout のみとする。
+import type { AccentBar } from "./accent-bar.ts";
 import { FONT, MONO_DEFAULT, MONO_EM } from "./brand.ts";
 import { KumuError } from "./errors.ts";
 import type { Metrics } from "./font.ts";
@@ -115,6 +116,8 @@ export type StrokeStyle = {
   readonly dash?: "SOLID" | "DOT" | "DASH" | "DASH_DOT" | "LONG_DASH" | "LONG_DASH_DOT";
 };
 
+export const defaultRoundRadius = ({ w, h }: RectPt) => Math.min(w, h) * 0.16667;
+
 export type ShapeNode = {
   readonly kind: "shape";
   readonly id: string;
@@ -122,6 +125,7 @@ export type ShapeNode = {
   readonly shapeType: string; // RECTANGLE, ROUND_RECTANGLE, ELLIPSE, CAN, CHEVRON, HOME_PLATE, FOLDED_CORNER, DIAMOND, TRIANGLE, RIGHT_TRIANGLE, ARC
   /** ROUND_RECTANGLE の固定角丸半径（pt）。undefined なら Google 既定の短い辺 × 1/6 */
   readonly cornerRadius?: number;
+  readonly accentBar?: AccentBar;
   readonly fill?: ResolvedColor;
   readonly stroke?: StrokeStyle;
   readonly flipX?: boolean;

@@ -10,7 +10,7 @@ const shapes = async (card: Record<string, unknown>, el = false) => {
   const rs = (await (el ? page(card) : load(card))).requests as any[];
   return rs.filter((r) => r.createShape).map(({ createShape: { objectId, shapeType, elementProperties: { size, transform } } }) => ({
     kind: shapeType as string,
-    box: [transform.translateX, transform.translateY, size.width.magnitude, size.height.magnitude].map((v: number) => Math.round((v / EMU) * 1000) / 1000),
+    box: [transform.translateX, transform.translateY, size.width.magnitude, size.height.magnitude].map((v: number) => Math.round((v / EMU) * 100000) / 100000),
     fill: rs.find((r) => r.updateShapeProperties?.objectId === objectId)?.updateShapeProperties.shapeProperties.shapeBackgroundFill?.solidFill?.color,
   }));
 };
@@ -44,14 +44,32 @@ test("帯は左か上の 1 つだけ。カードに描けない形は止める",
   await expect(load({ shape: "chevron" })).rejects.toThrow("shape");
 });
 
-test("帯は四角のカードにだけ描き、角丸・ピルのカードでは描かずに警告する", async () => {
-  const sq = await shapes({ shape: "rectangle", accentBar: { side: "left", color: "ACCENT" } });
-  expect(sq.filter((s) => s.kind === "RECTANGLE" && s.fill).length).toBe(2);
-  for (const shape of ["round-rectangle", "pill"]) {
-    const d = await load({ shape, accentBar: { side: "left", color: "ACCENT" } });
-    expect(d.requests).toEqual((await load({ shape })).requests);
-    expect(d.deck.warnings.join()).toContain(`cannot be drawn with shape: ${shape}`);
+test("角丸カードの帯は外側が角の円弧に沿い、内側は一直線になる", async () => {
+  for (const side of ["left", "top"]) {
+    const card = { shape: "round-rectangle", accentBar: { side, color: "INVERSE" }, ...(side === "top" ? { num: 1 } : {}) };
+    expect((await load(card)).deck.warnings).toEqual([]);
+    const shapesOnPage = await shapes(card);
+    const corner = shapesOnPage.find((s) => s.kind === "ELLIPSE")!.box;
+    const bars = shapesOnPage.filter((s) => s.fill?.themeColor === "DARK1");
+    expect(bars.length).toBeGreaterThan(1);
+    const across = side === "left" ? 0 : 1, along = 1 - across;
+    const r = corner[2]! / 2;
+    for (const { box } of bars) {
+      const depth = box[across]! - corner[across]!;
+      expect(depth + box[across + 2]!).toBeCloseTo(CARD_EDGE_W, 3);
+      expect(Math.hypot(r - depth, corner[along]! + r - box[along]!)).toBeCloseTo(r, 3);
+      expect(box[along]! + box[along + 2]! / 2).toBeCloseTo(bars[0]!.box[along]! + bars[0]!.box[along + 2]! / 2, 3);
+    }
   }
+});
+
+test("四角では帯を描き、ピルでは帯を省いて警告する", async () => {
+  const accentBar = { side: "left", color: "ACCENT" };
+  const sq = await shapes({ shape: "rectangle", accentBar });
+  expect(sq.filter((s) => s.kind === "RECTANGLE" && s.fill).length).toBe(2);
+  const d = await load({ shape: "pill", accentBar });
+  expect(d.requests).toEqual((await load({ shape: "pill" })).requests);
+  expect(d.deck.warnings.join()).toContain("cannot be drawn with shape: pill");
 });
 
 test("四角のカードは四角 1 つ、既定と round-rectangle は角丸（部品の組み合わせ）", async () => {

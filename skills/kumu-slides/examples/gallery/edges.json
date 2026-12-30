@@ -1,9 +1,9 @@
 {"apiVersion": "slides/v1", "kind": "page",
  "title": "カードの左か上に色の帯を引く", "lead": "注記や前提を本文から分けたいときは左、列の見出しをそろえたいときは上に帯を置く",
  "body": [
-  {"type": "card", "accentBar": {"side": "left", "color": "INVERSE"}, "backgroundColor": "PANEL", "text": "**本資料**　Production planning の Phase 1〜5（前半）。各 Phase のベストプラクティスは、Well-Architected に沿う"},
+  {"type": "card", "shape": "round-rectangle", "accentBar": {"side": "left", "color": "INVERSE"}, "backgroundColor": "PANEL", "text": "**本資料**　Production planning の Phase 1〜5（前半）。各 Phase のベストプラクティスは、Well-Architected に沿う"},
   {"type": "row", "items": [
-    {"type": "card", "accentBar": {"side": "top", "color": "ACCENT"}, "title": "取り込む", "text": "届いたままの形で残す"},
-    {"type": "card", "accentBar": {"side": "top", "color": "ACCENT"}, "title": "整える", "text": "- 型をそろえる\n- 重複を外す"},
-    {"type": "card", "accentBar": {"side": "top", "color": "INVERSE"}, "icon": "tabler:chart-bar", "title": "見る", "text": "ダッシュボード"}]}],
- "authorNotes": ["上は左の帯の注記のカード、下は上の帯のカードの列。帯のあるカードの角は四角になる（shape を round_rectangle・pill にすると帯は描かず、警告が出る）。"]}
+    {"type": "card", "shape": "round-rectangle", "accentBar": {"side": "top", "color": "ACCENT"}, "title": "取り込む", "text": "届いたままの形で残す"},
+    {"type": "card", "shape": "round-rectangle", "accentBar": {"side": "top", "color": "ACCENT"}, "title": "整える", "text": "- 型をそろえる\n- 重複を外す"},
+    {"type": "card", "shape": "round-rectangle", "accentBar": {"side": "top", "color": "INVERSE"}, "icon": "tabler:chart-bar", "title": "見る", "text": "ダッシュボード"}]}],
+ "authorNotes": ["上は左の帯の注記のカード、下は上の帯のカードの列。shape に round-rectangle を指定すると、帯の両端がカードの角の円弧に沿う。"]}

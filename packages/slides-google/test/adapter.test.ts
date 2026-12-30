@@ -208,6 +208,23 @@ test("帯付きの角丸図形は半径を省略しても SVG と同じ既定値
   expect(encode(0).filter((r) => r.createShape)).toHaveLength(2);
 });
 
+test("角丸の帯を反転しても元の枠内に収め、代替テキストを部品に一度だけ付ける", () => {
+  const empty = resolveTextLayout(fromGooglePresentation(presentation([])), new Faces([]));
+  for (const cornerRadius of [undefined, 8, 0]) for (const left of [true, false]) {
+    const node: SceneNode<"resolved"> = { kind: "shape", id: "card", shapeType: "ROUND_RECTANGLE", cornerRadius,
+      rect: { x: 12, y: 20, w: 100, h: 60 }, fill: { hex: "FFFFFF" }, accentBar: { left, width: 4, color: { hex: "FF0000" } },
+      title: "要点", alt: "説明", flipX: left, flipY: !left };
+    const { requests } = encodeGoogleSlides({ ...empty, pages: [{ ...empty.pages[0]!, nodes: [node] }] });
+    const shapes = requests.flatMap((r) => r.createShape ?? []);
+    const labels = requests.flatMap((r) => r.updatePageElementAltText ?? []);
+    expect(labels).toEqual([{ objectId: shapes[0].objectId, title: "要点", description: "説明" }]);
+    const strips = shapes.filter(({ elementProperties: { size } }) => (left ? size.width : size.height).magnitude <= 4 * 12700);
+    expect(strips.length).toBeGreaterThan(0);
+    for (const { elementProperties: { transform } } of strips)
+      expect((left ? transform.translateX : transform.translateY) / 12700).toBe(left ? 108 : 76);
+  }
+});
+
 test("表を包む子 1 つのグループは展開し、転送される変形だけを検証する", () => {
   const empty = resolveTextLayout(fromGooglePresentation(presentation([])), new Faces([]));
   const table: TableNode<"resolved"> = { kind: "table", id: "table", rect: { x: 0, y: 0, w: 40, h: 20 }, colWidths: [40], rowHeights: [20], minRowHeights: [20], cells: [], origin: { file: "/scene.json", pointer: "/table" } };
